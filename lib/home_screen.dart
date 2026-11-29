@@ -55,6 +55,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   File? _selectedVideo;
   VideoPlayerController? _controller;
+  bool _isVideoSelectedOnCanvas = false;
+
+  // Trim & Split state (in milliseconds)
+  double _totalDurationMs = 15000;
+  double _trimStartMs = 0;
+  double _trimEndMs = 15000;
+  double? _splitPointMs;
+  int _activeSegment = 1; // 1 = before split, 2 = after split
 
   static const List<_RatioOption> _allRatios = [
     _RatioOption(label: '9:16 Reels', shortTag: '9:16', ratio: 9 / 16, isQuick: true),
@@ -75,27 +83,36 @@ class _HomeScreenState extends State<HomeScreen> {
     _FilterPreset(
       name: 'Crisp Pop',
       matrix: [
-        1.18, 0, 0, 0, 6,
-        0, 1.15, 0, 0, 6,
-        0, 0, 1.18, 0, 6,
+        1.22, 0, 0, 0, 8,
+        0, 1.18, 0, 0, 8,
+        0, 0, 1.22, 0, 8,
         0, 0, 0, 1, 0,
       ],
     ),
     _FilterPreset(
       name: 'Warm Reel',
       matrix: [
-        1.22, 0.04, 0, 0, 8,
-        0, 1.06, 0, 0, 4,
-        0, 0, 0.88, 0, -4,
+        1.26, 0.05, 0, 0, 10,
+        0, 1.08, 0, 0, 5,
+        0, 0, 0.86, 0, -5,
         0, 0, 0, 1, 0,
       ],
     ),
     _FilterPreset(
       name: 'Moody',
       matrix: [
-        0.9, 0, 0, 0, -6,
-        0, 0.92, 0, 0, -4,
-        0, 0, 1.05, 0, 4,
+        0.88, 0, 0, 0, -8,
+        0, 0.90, 0, 0, -6,
+        0, 0, 1.10, 0, 5,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    _FilterPreset(
+      name: 'Golden Flash',
+      matrix: [
+        1.30, 0.08, 0, 0, 12,
+        0, 1.15, 0, 0, 6,
+        0, 0, 0.80, 0, -8,
         0, 0, 0, 1, 0,
       ],
     ),
@@ -142,19 +159,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _selectedFilterIndex = 0;
   double _brightnessOffset = 0.0;
+  bool _pulseEffectEnabled = false;
 
   String? _selectedAudioLabel;
   bool _isAudioPlaying = false;
   final Set<String> _addedStickers = {};
 
-  String _mainTab = 'Audio';
-  String _subTool = 'Music';
+  String _mainTab = 'Edit';
+  String _subTool = 'Trim';
 
   static const Map<String, List<String>> _tabSubTools = {
+    'Edit': ['Trim', 'Split', 'Delete'],
     'Audio': ['Music', 'Effect', 'Record', 'AI Speech'],
-    'Sticker': ['Stickers', 'Text', 'Caption', 'AI Speech', 'Detail', 'Doodle'],
-    'Text': ['Text', 'Caption', 'Stickers', 'AI Speech', 'Detail', 'Doodle'],
-    'Effect': ['Filter', 'Adjust', 'AI Effect'],
+    'Sticker': ['Stickers', 'Text', 'Caption', 'Detail', 'Doodle'],
+    'Text': ['Text', 'Caption', 'Stickers', 'Detail', 'Doodle'],
+    'Effect': ['Filter', 'Adjust', 'Glow FX'],
   };
 
   @override
@@ -168,6 +187,11 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  String _formatSec(double ms) {
+    final sec = (ms / 1000).clamp(0, 9999);
+    return '${sec.toStringAsFixed(1)}s';
+  }
+
   Future<void> _pickVideo() async {
     final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
     if (picked == null) return;
@@ -175,19 +199,98 @@ class _HomeScreenState extends State<HomeScreen> {
     await _controller?.dispose();
     final controller = VideoPlayerController.file(File(picked.path));
     await controller.initialize();
-    controller.setLooping(true);
+
+    final durationMs = controller.value.duration.inMilliseconds
+        .clamp(1000, 600000)
+        .toDouble();
+
+    controller.setLooping(false);
     await controller.setVolume(_isMuted ? 0.0 : 1.0);
     await controller.play();
 
     controller.addListener(() {
-      if (mounted) setState(() {});
+      if (!mounted || _controller == null || !_controller!.value.isInitialized) {
+        return;
+      }
+      final pos = _controller!.value.position.inMilliseconds.toDouble();
+      final effectiveEnd = (_splitPointMs != null && _activeSegment == 1)
+          ? _splitPointMs!.clamp(_trimStartMs + 200, _trimEndMs)
+          : _trimEndMs;
+      final effectiveStart = (_splitPointMs != null && _activeSegment == 2)
+          ? _splitPointMs!.clamp(_trimStartMs, _trimEndMs - 200)
+          : _trimStartMs;
+
+      if (_controller!.value.isPlaying && pos >= effectiveEnd) {
+        _controller!.seekTo(Duration(milliseconds: effectiveStart.round()));
+      }
+      setState(() {});
     });
 
     if (!mounted) return;
     setState(() {
       _selectedVideo = File(picked.path);
       _controller = controller;
+      _isVideoSelectedOnCanvas = true;
+      _totalDurationMs = durationMs;
+      _trimStartMs = 0;
+      _trimEndMs = durationMs;
+      _splitPointMs = null;
+      _activeSegment = 1;
     });
+  }
+
+  void _deleteSelectedVideo() async {
+    await _controller?.pause();
+    await _controller?.dispose();
+    if (!mounted) return;
+    setState(() {
+      _controller = null;
+      _selectedVideo = null;
+      _isVideoSelectedOnCanvas = false;
+      _splitPointMs = null;
+      _activeSegment = 1;
+      _trimStartMs = 0;
+      _trimEndMs = 15000;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Video clip delete ho gayi.')),
+    );
+  }
+
+  Future<void> _setTrimStartToCurrent() async {
+    if (_controller == null) return;
+    final current = _controller!.value.position.inMilliseconds.toDouble();
+    final nextStart = current.clamp(0, (_trimEndMs - 300).clamp(0, _totalDurationMs));
+    setState(() => _trimStartMs = nextStart);
+    await _controller!.seekTo(Duration(milliseconds: nextStart.round()));
+  }
+
+  Future<void> _setTrimEndToCurrent() async {
+    if (_controller == null) return;
+    final current = _controller!.value.position.inMilliseconds.toDouble();
+    final nextEnd = current.clamp((_trimStartMs + 300).clamp(0, _totalDurationMs), _totalDurationMs);
+    setState(() => _trimEndMs = nextEnd);
+  }
+
+  Future<void> _splitAtCurrentPosition() async {
+    if (_controller == null) return;
+    final current = _controller!.value.position.inMilliseconds.toDouble();
+    final minSplit = _trimStartMs + 250;
+    final maxSplit = _trimEndMs - 250;
+    if (maxSplit <= minSplit) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Split ke liye clip thodi badi honi chahiye.')),
+      );
+      return;
+    }
+    final cutMs = current.clamp(minSplit, maxSplit);
+    setState(() {
+      _splitPointMs = cutMs;
+      _activeSegment = 1;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Clip split ho gayi at ${_formatSec(cutMs)}!')),
+    );
   }
 
   void _selectPresetTrack(String trackName) {
@@ -196,9 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _isAudioPlaying = false;
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Track "$trackName" selected.'),
-      ),
+      SnackBar(content: Text('Track "$trackName" selected.')),
     );
   }
 
@@ -250,7 +351,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _selectMainTab(String tab) {
-    final subs = _tabSubTools[tab] ?? ['Music'];
+    final subs = _tabSubTools[tab] ?? ['Trim'];
     setState(() {
       _mainTab = tab;
       _subTool = subs.first;
@@ -336,13 +437,303 @@ class _HomeScreenState extends State<HomeScreen> {
     adjusted[9] = adjusted[9] + _brightnessOffset;
     adjusted[14] = adjusted[14] + _brightnessOffset;
 
-    return ColorFiltered(
+    Widget filtered = ColorFiltered(
       colorFilter: ColorFilter.matrix(adjusted),
       child: child,
+    );
+
+    if (_pulseEffectEnabled) {
+      filtered = Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.amber.withValues(alpha: 0.75), width: 2),
+        ),
+        child: filtered,
+      );
+    }
+
+    return filtered;
+  }
+
+  Widget _buildClipTimelineStrip() {
+    final hasVideo = _controller != null && _controller!.value.isInitialized;
+    if (!hasVideo) return const SizedBox.shrink();
+
+    final currentMs = _controller!.value.position.inMilliseconds
+        .toDouble()
+        .clamp(0.0, _totalDurationMs);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF171A22),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: _isVideoSelectedOnCanvas ? Colors.amber : Colors.white12,
+          width: _isVideoSelectedOnCanvas ? 1.4 : 1,
+        ),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              GestureDetector(
+                onTap: () => setState(() => _isVideoSelectedOnCanvas = true),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.amber),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.movie, color: Colors.amber, size: 15),
+                      SizedBox(width: 4),
+                      Text(
+                        'Clip Selected',
+                        style: TextStyle(
+                          color: Colors.amber,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${_formatSec(_trimStartMs)} → ${_formatSec(_trimEndMs)}${_splitPointMs != null ? ' • Cut ${_formatSec(_splitPointMs!)}' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 11),
+                ),
+              ),
+              InkWell(
+                onTap: _deleteSelectedVideo,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.redAccent),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.delete_outline, color: Colors.redAccent, size: 15),
+                      SizedBox(width: 2),
+                      Text(
+                        'Delete',
+                        style: TextStyle(
+                          color: Colors.redAccent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 6,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+            ),
+            child: Slider(
+              value: currentMs,
+              min: 0,
+              max: _totalDurationMs,
+              activeColor: Colors.amber,
+              inactiveColor: Colors.white24,
+              onChanged: (val) async {
+                await _controller?.seekTo(Duration(milliseconds: val.round()));
+              },
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white24),
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                  ),
+                  onPressed: _setTrimStartToCurrent,
+                  icon: const Icon(Icons.start, size: 15, color: Colors.amber),
+                  label: const Text('Trim In', style: TextStyle(fontSize: 11)),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white24),
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                  ),
+                  onPressed: _setTrimEndToCurrent,
+                  icon: const Icon(Icons.keyboard_tab, size: 15, color: Colors.amber),
+                  label: const Text('Trim Out', style: TextStyle(fontSize: 11)),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.cyanAccent,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                  ),
+                  onPressed: _splitAtCurrentPosition,
+                  icon: const Icon(Icons.content_cut, size: 15),
+                  label: const Text(
+                    'Split',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_splitPointMs != null) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                ChoiceChip(
+                  label: Text('Part 1 (0s-${_formatSec(_splitPointMs!)})'),
+                  selected: _activeSegment == 1,
+                  onSelected: (_) async {
+                    setState(() => _activeSegment = 1);
+                    await _controller?.seekTo(
+                      Duration(milliseconds: _trimStartMs.round()),
+                    );
+                  },
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: Text('Part 2 (${_formatSec(_splitPointMs!)}-${_formatSec(_trimEndMs)})'),
+                  selected: _activeSegment == 2,
+                  onSelected: (_) async {
+                    setState(() => _activeSegment = 2);
+                    await _controller?.seekTo(
+                      Duration(milliseconds: _splitPointMs!.round()),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 
   Widget _buildSubToolControls() {
+    if (_subTool == 'Trim') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Trim Range: ${_formatSec(_trimStartMs)} se ${_formatSec(_trimEndMs)} tak (Total ${_formatSec(_totalDurationMs)})',
+            style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          Row(
+            children: [
+              const Text('Start', style: TextStyle(color: Colors.white70, fontSize: 11)),
+              Expanded(
+                child: Slider(
+                  value: _trimStartMs.clamp(0, (_trimEndMs - 200).clamp(0, _totalDurationMs)),
+                  min: 0,
+                  max: (_trimEndMs - 200).clamp(200, _totalDurationMs),
+                  activeColor: Colors.amber,
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) async {
+                    setState(() => _trimStartMs = v);
+                    await _controller?.seekTo(Duration(milliseconds: v.round()));
+                  },
+                ),
+              ),
+              Text(_formatSec(_trimStartMs), style: const TextStyle(color: Colors.white, fontSize: 11)),
+            ],
+          ),
+          Row(
+            children: [
+              const Text('End  ', style: TextStyle(color: Colors.white70, fontSize: 11)),
+              Expanded(
+                child: Slider(
+                  value: _trimEndMs.clamp((_trimStartMs + 200).clamp(0, _totalDurationMs), _totalDurationMs),
+                  min: (_trimStartMs + 200).clamp(0, (_totalDurationMs - 200).clamp(200, _totalDurationMs)),
+                  max: _totalDurationMs,
+                  activeColor: Colors.greenAccent,
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) => setState(() => _trimEndMs = v),
+                ),
+              ),
+              Text(_formatSec(_trimEndMs), style: const TextStyle(color: Colors.white, fontSize: 11)),
+            ],
+          ),
+        ],
+      );
+    }
+
+    if (_subTool == 'Split') {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Text(
+              _splitPointMs == null
+                  ? 'Jahan cut lagana ho wahan video rok kar Split dabayein'
+                  : 'Cut point set at ${_formatSec(_splitPointMs!)}',
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.cyanAccent,
+              foregroundColor: Colors.black,
+            ),
+            onPressed: _splitAtCurrentPosition,
+            icon: const Icon(Icons.content_cut, size: 16),
+            label: const Text('Split Now', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      );
+    }
+
+    if (_subTool == 'Delete') {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Text(
+              _selectedVideo == null
+                  ? 'Koi video clip select nahi hai'
+                  : 'Selected clip ko canvas se turant hatayein',
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: _selectedVideo == null ? null : _deleteSelectedVideo,
+            icon: const Icon(Icons.delete_forever, size: 18),
+            label: const Text('Delete Clip', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      );
+    }
+
     if (_subTool == 'Music') {
       const tracks = [
         'Lo-Fi Reel Beat',
@@ -596,10 +987,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_subTool == 'Adjust') {
       return Row(
         children: [
-          const Text(
-            'Light',
-            style: TextStyle(color: Colors.white70, fontSize: 12),
-          ),
+          const Text('Light', style: TextStyle(color: Colors.white70, fontSize: 12)),
           Expanded(
             child: Slider(
               value: _brightnessOffset,
@@ -613,6 +1001,23 @@ class _HomeScreenState extends State<HomeScreen> {
           Text(
             _brightnessOffset.round().toString(),
             style: const TextStyle(color: Colors.amber, fontSize: 12),
+          ),
+        ],
+      );
+    }
+
+    if (_subTool == 'Glow FX') {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const Text(
+            'Reel Border Glow Effect',
+            style: TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+          Switch(
+            value: _pulseEffectEnabled,
+            activeColor: Colors.amber,
+            onChanged: (v) => setState(() => _pulseEffectEnabled = v),
           ),
         ],
       );
@@ -675,19 +1080,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    if (_subTool == 'AI Speech' || _subTool == 'AI Effect') {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            '$_subTool — Agle phase mein clean add hoga',
-            style: const TextStyle(color: Colors.white60, fontSize: 12),
-          ),
-          const Icon(Icons.bolt, color: Colors.amber, size: 18),
-        ],
-      );
-    }
-
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -720,8 +1112,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ? _selectedRatio.ratio
         : (hasVideo ? _controller!.value.aspectRatio : _selectedRatio.ratio);
 
-    final subTools = _tabSubTools[_mainTab] ?? const ['Music'];
+    final subTools = _tabSubTools[_mainTab] ?? const ['Trim'];
     final mainTabs = [
+      ('Edit', Icons.cut),
       ('Audio', Icons.music_note),
       ('Sticker', Icons.emoji_emotions_outlined),
       ('Text', Icons.text_fields),
@@ -829,7 +1222,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Expanded(
               child: Container(
                 padding: const EdgeInsets.all(10),
@@ -841,210 +1234,219 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Center(
                   child: AspectRatio(
                     aspectRatio: activeAspect.clamp(0.4, 2.5),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.black,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.amber.withValues(alpha: 0.5)),
-                      ),
-                      child: hasVideo
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  _applyColorAndAdjust(
-                                    FittedBox(
-                                      fit: _fitMode ? BoxFit.contain : BoxFit.cover,
-                                      child: SizedBox(
-                                        width: _controller!.value.size.width,
-                                        height: _controller!.value.size.height,
-                                        child: VideoPlayer(_controller!),
+                    child: GestureDetector(
+                      onTap: () {
+                        if (hasVideo) {
+                          setState(() => _isVideoSelectedOnCanvas = true);
+                        }
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.black,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: (hasVideo && _isVideoSelectedOnCanvas)
+                                ? Colors.amber
+                                : Colors.amber.withValues(alpha: 0.45),
+                            width: (hasVideo && _isVideoSelectedOnCanvas) ? 2 : 1,
+                          ),
+                        ),
+                        child: hasVideo
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    _applyColorAndAdjust(
+                                      FittedBox(
+                                        fit: _fitMode ? BoxFit.contain : BoxFit.cover,
+                                        child: SizedBox(
+                                          width: _controller!.value.size.width,
+                                          height: _controller!.value.size.height,
+                                          child: VideoPlayer(_controller!),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  if (_showSafeZone && _selectedRatio.shortTag == '9:16')
-                                    IgnorePointer(
-                                      child: Container(
-                                        margin: const EdgeInsets.symmetric(
-                                          horizontal: 22,
-                                          vertical: 46,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          border: Border.all(
-                                            color: Colors.amber.withValues(alpha: 0.45),
-                                            width: 1.2,
+                                    if (_showSafeZone && _selectedRatio.shortTag == '9:16')
+                                      IgnorePointer(
+                                        child: Container(
+                                          margin: const EdgeInsets.symmetric(
+                                            horizontal: 22,
+                                            vertical: 46,
                                           ),
-                                          borderRadius: BorderRadius.circular(10),
+                                          decoration: BoxDecoration(
+                                            border: Border.all(
+                                              color: Colors.amber.withValues(alpha: 0.45),
+                                              width: 1.2,
+                                            ),
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  Positioned(
-                                    top: 8,
-                                    left: 8,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black54,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        _selectedAudioLabel == null
-                                            ? '${_fitMode ? 'Fit ${_selectedRatio.shortTag}' : 'Original'} • ${_filters[_selectedFilterIndex].name}'
-                                            : '♪ $_selectedAudioLabel',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (activeStickerItems.isNotEmpty)
                                     Positioned(
                                       top: 8,
-                                      right: 8,
-                                      child: Wrap(
-                                        spacing: 4,
-                                        runSpacing: 4,
-                                        children: activeStickerItems.map((st) {
-                                          return Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 3,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Colors.black.withValues(alpha: 0.72),
-                                              borderRadius: BorderRadius.circular(8),
-                                              border: Border.all(color: st.color, width: 1),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(st.icon, color: st.color, size: 14),
-                                                const SizedBox(width: 2),
-                                                Text(
-                                                  st.label,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                        }).toList(),
+                                      left: 8,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black54,
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          '${_formatSec(_trimStartMs)}-${_formatSec(_trimEndMs)} • ${_filters[_selectedFilterIndex].name}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  if (_showOverlayText &&
-                                      _textInputController.text.trim().isNotEmpty)
-                                    Align(
-                                      alignment: Alignment.bottomCenter,
-                                      child: Transform.translate(
-                                        offset: _textOffset,
-                                        child: GestureDetector(
-                                          onPanUpdate: (details) {
-                                            setState(() {
-                                              _textOffset += details.delta;
-                                            });
-                                          },
-                                          child: Container(
-                                            margin: const EdgeInsets.only(bottom: 58),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 5,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: _textHasBackground
-                                                  ? (_selectedTextColor == Colors.black
-                                                      ? Colors.white.withValues(alpha: 0.85)
-                                                      : Colors.black.withValues(alpha: 0.65))
-                                                  : Colors.transparent,
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            child: Text(
-                                              _textInputController.text.trim(),
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                color: _selectedTextColor,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: _textFontSize,
-                                                shadows: _textHasBackground
-                                                    ? null
-                                                    : const [
-                                                        Shadow(
-                                                          color: Colors.black,
-                                                          blurRadius: 6,
-                                                          offset: Offset(1, 1),
-                                                        ),
-                                                      ],
+                                    if (activeStickerItems.isNotEmpty)
+                                      Positioned(
+                                        top: 8,
+                                        right: 8,
+                                        child: Wrap(
+                                          spacing: 4,
+                                          runSpacing: 4,
+                                          children: activeStickerItems.map((st) {
+                                            return Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 6,
+                                                vertical: 3,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: Colors.black.withValues(alpha: 0.72),
+                                                borderRadius: BorderRadius.circular(8),
+                                                border: Border.all(color: st.color, width: 1),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(st.icon, color: st.color, size: 14),
+                                                  const SizedBox(width: 2),
+                                                  Text(
+                                                    st.label,
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                          }).toList(),
+                                        ),
+                                      ),
+                                    if (_showOverlayText &&
+                                        _textInputController.text.trim().isNotEmpty)
+                                      Align(
+                                        alignment: Alignment.bottomCenter,
+                                        child: Transform.translate(
+                                          offset: _textOffset,
+                                          child: GestureDetector(
+                                            onPanUpdate: (details) {
+                                              setState(() {
+                                                _textOffset += details.delta;
+                                              });
+                                            },
+                                            child: Container(
+                                              margin: const EdgeInsets.only(bottom: 58),
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 12,
+                                                vertical: 5,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: _textHasBackground
+                                                    ? (_selectedTextColor == Colors.black
+                                                        ? Colors.white.withValues(alpha: 0.85)
+                                                        : Colors.black.withValues(alpha: 0.65))
+                                                    : Colors.transparent,
+                                                borderRadius: BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                _textInputController.text.trim(),
+                                                textAlign: TextAlign.center,
+                                                style: TextStyle(
+                                                  color: _selectedTextColor,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: _textFontSize,
+                                                  shadows: _textHasBackground
+                                                      ? null
+                                                      : const [
+                                                          Shadow(
+                                                            color: Colors.black,
+                                                            blurRadius: 6,
+                                                            offset: Offset(1, 1),
+                                                          ),
+                                                        ],
+                                                ),
                                               ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  Center(
-                                    child: IconButton(
-                                      iconSize: 52,
-                                      color: Colors.white,
-                                      onPressed: () {
-                                        setState(() {
+                                    Center(
+                                      child: IconButton(
+                                        iconSize: 52,
+                                        color: Colors.white,
+                                        onPressed: () {
+                                          setState(() {
+                                            _controller!.value.isPlaying
+                                                ? _controller!.pause()
+                                                : _controller!.play();
+                                          });
+                                        },
+                                        icon: Icon(
                                           _controller!.value.isPlaying
-                                              ? _controller!.pause()
-                                              : _controller!.play();
-                                        });
-                                      },
-                                      icon: Icon(
-                                        _controller!.value.isPlaying
-                                            ? Icons.pause_circle_filled
-                                            : Icons.play_circle_filled,
+                                              ? Icons.pause_circle_filled
+                                              : Icons.play_circle_filled,
+                                        ),
                                       ),
                                     ),
+                                  ],
+                                ),
+                              )
+                            : Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.crop_free,
+                                    color: Colors.amber,
+                                    size: 40,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Frame: ${_selectedRatio.label}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  const Text(
+                                    'Shorts / Video pick karein',
+                                    style: TextStyle(
+                                      color: Colors.white54,
+                                      fontSize: 11,
+                                    ),
+                                    textAlign: TextAlign.center,
                                   ),
                                 ],
                               ),
-                            )
-                          : Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.crop_free,
-                                  color: Colors.amber,
-                                  size: 40,
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Frame: ${_selectedRatio.label}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _selectedVideo == null
-                                      ? 'Gallery se video pick karein'
-                                      : _selectedVideo!.path.split('/').last,
-                                  style: const TextStyle(
-                                    color: Colors.white54,
-                                    fontSize: 11,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 8),
+            _buildClipTimelineStrip(),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
@@ -1094,7 +1496,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(10),
                     onTap: () => _selectMainTab(label),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
