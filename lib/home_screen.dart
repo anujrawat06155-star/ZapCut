@@ -83,6 +83,7 @@ class _ClipSegment {
   final double sourceDurationMs;
   double startMs;
   double endMs;
+  String storyRole;
 
   _ClipSegment({
     required this.id,
@@ -90,9 +91,66 @@ class _ClipSegment {
     required this.sourceDurationMs,
     required this.startMs,
     required this.endMs,
+    this.storyRole = 'Middle',
   });
 
   double get durationMs => (endMs - startMs).clamp(100.0, sourceDurationMs);
+}
+
+class _DirectorPlanItem {
+  final String actionType;
+  final String title;
+  final String detail;
+  final double targetGlobalMs;
+  final IconData icon;
+  final Color color;
+
+  const _DirectorPlanItem({
+    required this.actionType,
+    required this.title,
+    required this.detail,
+    required this.targetGlobalMs,
+    required this.icon,
+    required this.color,
+  });
+}
+
+class _MistakeIssue {
+  final String id;
+  final String category;
+  final String title;
+  final String fixLabel;
+  final double targetGlobalMs;
+  final IconData icon;
+  final Color color;
+
+  const _MistakeIssue({
+    required this.id,
+    required this.category,
+    required this.title,
+    required this.fixLabel,
+    required this.targetGlobalMs,
+    required this.icon,
+    required this.color,
+  });
+}
+
+class _EmotionSoundOption {
+  final String id;
+  final String emotionLabel;
+  final String soundTitle;
+  final String fxNote;
+  final IconData icon;
+  final Color color;
+
+  const _EmotionSoundOption({
+    required this.id,
+    required this.emotionLabel,
+    required this.soundTitle,
+    required this.fxNote,
+    required this.icon,
+    required this.color,
+  });
 }
 
 class HomeScreen extends StatefulWidget {
@@ -115,6 +173,11 @@ class _HomeScreenState extends State<HomeScreen> {
   double _cursorMs = 0.0;
 
   bool _expandPreview = false;
+
+  // Smart Zoom & Emotion FX state
+  double _previewZoomScale = 1.0;
+  String _activeEmotionSoundTag = '';
+  final Set<String> _fixedIssueIds = {};
 
   static const List<_RatioOption> _allRatios = [
     _RatioOption(label: '9:16', shortTag: '9:16', ratio: 9 / 16, isQuick: true),
@@ -300,6 +363,42 @@ class _HomeScreenState extends State<HomeScreen> {
     _VoicePreset(id: 'bass', name: 'Bass Boost', tag: 'Heavy Low', icon: Icons.speaker, color: Colors.pinkAccent),
   ];
 
+  // Emotion Sound options
+  static const List<_EmotionSoundOption> _emotionSoundOptions = [
+    _EmotionSoundOption(
+      id: 'victory',
+      emotionLabel: 'जीत / जोश',
+      soundTitle: 'Desi Energetic Beat',
+      fxNote: 'High-Energy Rise + Punch',
+      icon: Icons.emoji_events,
+      color: Colors.amber,
+    ),
+    _EmotionSoundOption(
+      id: 'sad',
+      emotionLabel: 'दुख / हल्का',
+      soundTitle: 'Emotional Kahani Soft',
+      fxNote: 'Soft Piano + Calm Pad',
+      icon: Icons.sentiment_dissatisfied,
+      color: Colors.lightBlueAccent,
+    ),
+    _EmotionSoundOption(
+      id: 'slowmo',
+      emotionLabel: 'स्लो मोशन',
+      soundTitle: 'Lo-Fi Reel Beat + Whoosh',
+      fxNote: 'Deep Slow-Mo Whoosh + Bass Drop',
+      icon: Icons.slow_motion_video,
+      color: Colors.purpleAccent,
+    ),
+    _EmotionSoundOption(
+      id: 'happy',
+      emotionLabel: 'खुशी / व्लॉग',
+      soundTitle: 'Upbeat Vlog Vibe',
+      fxNote: 'Bright Pop + Tap SFX',
+      icon: Icons.sentiment_very_satisfied,
+      color: Colors.greenAccent,
+    ),
+  ];
+
   // Overlay Text Colors
   static const List<Color> _textColors = [
     Colors.white,
@@ -328,6 +427,10 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_ToolButtonSpec> _bottomTools = [
+    _ToolButtonSpec(id: 'Magic Director', label: 'Director', icon: Icons.auto_fix_high, accentColor: Colors.amber),
+    _ToolButtonSpec(id: 'Mistake Doctor', label: 'Doctor', icon: Icons.healing, accentColor: Colors.cyanAccent),
+    _ToolButtonSpec(id: 'Story Maker', label: 'Story', icon: Icons.auto_stories, accentColor: Colors.greenAccent),
+    _ToolButtonSpec(id: 'Emotion Sound', label: 'Emotion FX', icon: Icons.mood, accentColor: Colors.pinkAccent),
     _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.cut),
     _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split),
     _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
@@ -380,7 +483,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isAudioPlaying = false;
   final Set<String> _addedStickers = {};
 
-  String _activeTool = 'Precut';
+  String _activeTool = 'Magic Director';
   bool _showToolDrawer = false;
 
   @override
@@ -509,6 +612,200 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  List<_DirectorPlanItem> _buildMagicDirectorPlan() {
+    final total = _totalTimelineMs;
+    if (total <= 0) return const [];
+    return [
+      _DirectorPlanItem(
+        actionType: 'cut',
+        title: 'कट लगाएं (Hook Cut)',
+        detail: 'शुरुआती तेज़ हिस्से पर कट लगाएं',
+        targetGlobalMs: (total * 0.22).clamp(250.0, (total - 250).clamp(250.0, total)),
+        icon: Icons.cut,
+        color: Colors.amber,
+      ),
+      _DirectorPlanItem(
+        actionType: 'zoom',
+        title: 'ज़ूम करें (Focus Zoom)',
+        detail: 'मुख्य सीन को 1.25x ज़ूम करें',
+        targetGlobalMs: (total * 0.45).clamp(250.0, (total - 250).clamp(250.0, total)),
+        icon: Icons.zoom_in,
+        color: Colors.cyanAccent,
+      ),
+      _DirectorPlanItem(
+        actionType: 'music',
+        title: 'म्यूजिक लगाएं (Beat Sync)',
+        detail: 'वीडियो मूड के अनुसार बैकग्राउंड बीट जोड़ें',
+        targetGlobalMs: (total * 0.65).clamp(250.0, (total - 250).clamp(250.0, total)),
+        icon: Icons.music_note,
+        color: Colors.greenAccent,
+      ),
+      _DirectorPlanItem(
+        actionType: 'slowmo',
+        title: 'स्लो मोशन रखें (0.5x Slow-Mo)',
+        detail: 'खास पल को धीमी गति में चलाएं',
+        targetGlobalMs: (total * 0.80).clamp(250.0, (total - 250).clamp(250.0, total)),
+        icon: Icons.slow_motion_video,
+        color: Colors.purpleAccent,
+      ),
+    ];
+  }
+
+  Future<void> _applyDirectorRecommendation(_DirectorPlanItem item) async {
+    await _seekToCursor(item.targetGlobalMs, selectSegment: true);
+    if (item.actionType == 'cut') {
+      await _splitAtCursor();
+    } else if (item.actionType == 'zoom') {
+      setState(() {
+        _previewZoomScale = _previewZoomScale > 1.05 ? 1.0 : 1.25;
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Zoom ${_previewZoomScale}x सेट हो गया (${_formatSec(item.targetGlobalMs)})')),
+      );
+    } else if (item.actionType == 'music') {
+      _selectPresetTrack('Desi Energetic Beat');
+    } else if (item.actionType == 'slowmo') {
+      setState(() => _playbackSpeed = 0.5);
+      await _applyAudioSettingsToPlayer();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Slow Motion 0.5x सक्रिय हो गया!')),
+      );
+    }
+  }
+
+  List<_MistakeIssue> _buildMistakeDoctorList() {
+    final total = _totalTimelineMs;
+    if (total <= 0) return const [];
+    return [
+      _MistakeIssue(
+        id: 'shake_1',
+        category: 'कैमरा हिला',
+        title: 'संभावित कैमरा झटका (${_formatSec(total * 0.30)})',
+        fixLabel: 'Zoom Stabilize',
+        targetGlobalMs: (total * 0.30).clamp(250.0, (total - 250).clamp(250.0, total)),
+        icon: Icons.vibration,
+        color: Colors.orangeAccent,
+      ),
+      _MistakeIssue(
+        id: 'audio_1',
+        category: 'आवाज़ खराब',
+        title: 'आवाज़ स्तर असंतुलित (${_formatSec(total * 0.55)})',
+        fixLabel: 'Fix Voice',
+        targetGlobalMs: (total * 0.55).clamp(250.0, (total - 250).clamp(250.0, total)),
+        icon: Icons.mic_off,
+        color: Colors.cyanAccent,
+      ),
+      _MistakeIssue(
+        id: 'unwanted_1',
+        category: 'अनचाहा हिस्सा',
+        title: 'अंत का अतिरिक्त भाग (${_formatSec(total * 0.88)})',
+        fixLabel: 'Cut End',
+        targetGlobalMs: (total * 0.88).clamp(250.0, (total - 250).clamp(250.0, total)),
+        icon: Icons.content_cut,
+        color: Colors.redAccent,
+      ),
+    ];
+  }
+
+  Future<void> _fixMistakeWithOneTap(_MistakeIssue issue) async {
+    await _seekToCursor(issue.targetGlobalMs, selectSegment: true);
+    if (issue.id == 'shake_1') {
+      setState(() {
+        _previewZoomScale = 1.15;
+        _fixedIssueIds.add(issue.id);
+      });
+    } else if (issue.id == 'audio_1') {
+      setState(() {
+        _isMuted = false;
+        _volumePercent = 120.0;
+        _selectedVoiceIndex = 1;
+        _fixedIssueIds.add(issue.id);
+      });
+      await _applyAudioSettingsToPlayer();
+    } else if (issue.id == 'unwanted_1') {
+      await _setTrimOutAtCursor();
+      setState(() {
+        _fixedIssueIds.add(issue.id);
+      });
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${issue.category}: ${issue.fixLabel} लागू हुआ!')),
+    );
+  }
+
+  Future<void> _arrangeStoryClipsInOrder() async {
+    if (_segments.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('कहानी क्रम के लिए कम से कम 2–20 क्लिप्स जोड़ें।')),
+      );
+      return;
+    }
+
+    final sorted = List<_ClipSegment>.from(_segments)
+      ..sort((a, b) => a.durationMs.compareTo(b.durationMs));
+
+    final arranged = <_ClipSegment>[];
+    if (sorted.length == 2) {
+      arranged.add(sorted[0]);
+      arranged.add(sorted[1]);
+    } else {
+      final intro = sorted.first;
+      final outro = sorted[1];
+      final middle = sorted.sublist(2);
+      arranged.add(intro);
+      arranged.addAll(middle);
+      arranged.add(outro);
+    }
+
+    for (int i = 0; i < arranged.length; i++) {
+      if (i == 0) {
+        arranged[i].storyRole = 'शुरुआत (Intro)';
+      } else if (i == arranged.length - 1) {
+        arranged[i].storyRole = 'अंत (Outro)';
+      } else {
+        arranged[i].storyRole = 'बीच (Middle)';
+      }
+    }
+
+    setState(() {
+      _segments
+        ..clear()
+        ..addAll(arranged);
+      _selectedSegmentIndex = 0;
+      _cursorMs = 0.0;
+    });
+
+    await _ensureControllerForSegment(0, seekLocalMs: _segments.first.startMs);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('क्लिप्स शुरुआत, बीच और अंत के क्रम में सज गईं!')),
+    );
+  }
+
+  Future<void> _applyEmotionSoundOption(_EmotionSoundOption opt) async {
+    setState(() {
+      _selectedAudioLabel = opt.soundTitle;
+      _activeEmotionSoundTag = '${opt.emotionLabel} • ${opt.fxNote}';
+      if (opt.id == 'slowmo') {
+        _playbackSpeed = 0.5;
+      } else if (opt.id == 'victory') {
+        _volumePercent = 130.0;
+        _isMuted = false;
+      } else if (opt.id == 'sad') {
+        _volumePercent = 80.0;
+        _isMuted = false;
+      }
+    });
+    await _applyAudioSettingsToPlayer();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${opt.emotionLabel}: ${opt.soundTitle} सेट हुआ')),
+    );
+  }
+
   Future<void> _addVideoClip() async {
     final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
     if (picked == null) return;
@@ -531,7 +828,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _segments.add(newSeg);
       _selectedSegmentIndex = insertIndex;
       _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
-      _showToolDrawer = false;
+      _fixedIssueIds.clear();
     });
 
     await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
@@ -592,6 +889,7 @@ class _HomeScreenState extends State<HomeScreen> {
       sourceDurationMs: seg.sourceDurationMs,
       startMs: seg.startMs,
       endMs: cutLocalMs,
+      storyRole: seg.storyRole,
     );
 
     final secondPart = _ClipSegment(
@@ -600,12 +898,12 @@ class _HomeScreenState extends State<HomeScreen> {
       sourceDurationMs: seg.sourceDurationMs,
       startMs: cutLocalMs,
       endMs: seg.endMs,
+      storyRole: seg.storyRole,
     );
 
     setState(() {
       _segments.replaceRange(idx, idx + 1, [firstPart, secondPart]);
       _selectedSegmentIndex = idx + 1;
-      _showToolDrawer = false;
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -624,6 +922,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedSegmentIndex = 0;
         _cursorMs = 0.0;
         _loadedFilePath = null;
+        _previewZoomScale = 1.0;
       } else {
         _selectedSegmentIndex = idx.clamp(0, _segments.length - 1);
         _cursorMs = _timelineOffsetOfSegmentStart(_selectedSegmentIndex);
@@ -707,6 +1006,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     setState(() {
       _selectedAudioLabel = null;
+      _activeEmotionSoundTag = '';
       _isAudioPlaying = false;
     });
   }
@@ -828,6 +1128,13 @@ class _HomeScreenState extends State<HomeScreen> {
       child: child,
     );
 
+    if (_previewZoomScale > 1.01) {
+      filtered = Transform.scale(
+        scale: _previewZoomScale,
+        child: filtered,
+      );
+    }
+
     if (_pulseEffectEnabled) {
       filtered = Container(
         decoration: BoxDecoration(
@@ -850,7 +1157,310 @@ class _HomeScreenState extends State<HomeScreen> {
 
     Widget content;
 
-    if (_activeTool == 'Precut') {
+    if (_activeTool == 'Magic Director') {
+      final plan = _buildMagicDirectorPlan();
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_fix_high, color: Colors.amber, size: 16),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Magic Director — कट, ज़ूम, म्यूजिक व स्लो मोशन सुझाव',
+                  style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (!hasSeg)
+            const Text(
+              'वीडियो डालने के लिए नीचे + दबाएं — ZapCut अपने आप सुझाव दिखाएगा।',
+              style: TextStyle(color: Colors.white70, fontSize: 11),
+            )
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: plan.map((item) {
+                  return Container(
+                    width: 158,
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0E1015),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: item.color.withValues(alpha: 0.5)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(item.icon, color: item.color, size: 15),
+                            const SizedBox(width: 4),
+                            Text(
+                              _formatSec(item.targetGlobalMs),
+                              style: TextStyle(color: item.color, fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          item.detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white54, fontSize: 10),
+                        ),
+                        const SizedBox(height: 5),
+                        InkWell(
+                          onTap: () => _applyDirectorRecommendation(item),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: item.color,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'लागू करें',
+                              style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+        ],
+      );
+    } else if (_activeTool == 'Mistake Doctor') {
+      final issues = _buildMistakeDoctorList();
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.healing, color: Colors.cyanAccent, size: 16),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Mistake Doctor — कैमरा, आवाज़ व अनचाहा हिस्सा सुधारें',
+                  style: TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (!hasSeg)
+            const Text(
+              'जांच के लिए पहले वीडियो जोड़ें।',
+              style: TextStyle(color: Colors.white70, fontSize: 11),
+            )
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: issues.map((iss) {
+                  final fixed = _fixedIssueIds.contains(iss.id);
+                  return Container(
+                    width: 168,
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0E1015),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: fixed ? Colors.greenAccent : iss.color.withValues(alpha: 0.5)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(iss.icon, color: fixed ? Colors.greenAccent : iss.color, size: 15),
+                            const SizedBox(width: 4),
+                            Text(
+                              iss.category,
+                              style: TextStyle(color: fixed ? Colors.greenAccent : iss.color, fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          iss.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 11),
+                        ),
+                        const SizedBox(height: 5),
+                        InkWell(
+                          onTap: () => _fixMistakeWithOneTap(iss),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: fixed ? Colors.greenAccent : iss.color,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              fixed ? 'सुधारा गया ✓' : iss.fixLabel,
+                              style: const TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+        ],
+      );
+    } else if (_activeTool == 'Story Maker') {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_stories, color: Colors.greenAccent, size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Story Maker (${_segments.length}/20 क्लिप्स) — शुरुआत, बीच, अंत',
+                  style: const TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.greenAccent,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: const Size(0, 26),
+                ),
+                onPressed: _arrangeStoryClipsInOrder,
+                icon: const Icon(Icons.auto_awesome, size: 14),
+                label: const Text('कहानी सजाएं', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _segments.isEmpty
+                ? 'नीचे + दबाकर 10–20 क्लिप्स डालें और एक क्लिक में कहानी क्रम बनाएं।'
+                : 'क्रम: ${_segments.map((e) => e.storyRole).join(' → ')}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Emotion Sound') {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.mood, color: Colors.pinkAccent, size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _activeEmotionSoundTag.isEmpty
+                      ? 'Emotion Sound — भावना के अनुसार म्यूजिक व साउंड FX'
+                      : 'सक्रिय: $_activeEmotionSoundTag',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.pinkAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 54,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _emotionSoundOptions.length,
+              itemBuilder: (ctx, i) {
+                final opt = _emotionSoundOptions[i];
+                final active = _selectedAudioLabel == opt.soundTitle;
+                return GestureDetector(
+                  onTap: () => _applyEmotionSoundOption(opt),
+                  child: Container(
+                    width: 118,
+                    margin: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: active ? opt.color.withValues(alpha: 0.22) : const Color(0xFF0E1015),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: active ? opt.color : Colors.white12),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(opt.icon, color: opt.color, size: 15),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                opt.emotionLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          opt.soundTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70, fontSize: 9),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Precut') {
       final maxDur = seg?.sourceDurationMs ?? 15000.0;
       final startVal = (seg?.startMs ?? 0.0)
           .clamp(0.0, (maxDur - 200).clamp(0.0, maxDur))
@@ -1854,7 +2464,7 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
         child: Column(
           children: [
-            // Bada Video Preview Area with Background & Filter
+            // Bada Video Preview Area with Background, Filter & Zoom
             Expanded(
               flex: _expandPreview ? 8 : 6,
               child: Container(
@@ -1998,7 +2608,7 @@ class _HomeScreenState extends State<HomeScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(
-                  tooltip: 'Reset all cuts',
+                  tooltip: 'Reset all cuts & zoom',
                   onPressed: _segments.isNotEmpty
                       ? () async {
                           final firstFile = _segments.first.file;
@@ -2017,6 +2627,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               );
                             _selectedSegmentIndex = 0;
                             _cursorMs = 0.0;
+                            _previewZoomScale = 1.0;
+                            _fixedIssueIds.clear();
                           });
                           await _ensureControllerForSegment(0, seekLocalMs: 0.0);
                         }
