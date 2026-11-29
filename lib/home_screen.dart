@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:audioplayers/audioplayers.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
@@ -48,6 +50,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final ImagePicker _picker = ImagePicker();
+  final AudioPlayer _audioPlayer = AudioPlayer();
   final TextEditingController _textInputController =
       TextEditingController(text: 'ZapCut Reel');
 
@@ -99,17 +102,6 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
-  static const List<String> _musicTracks = [
-    'Lo-Fi Reel Beat',
-    'Desi Energetic',
-    'Emotional Kahani',
-    'Upbeat Vlog Vibe',
-    'Chill Groove',
-    'Phonk Hook Drop',
-    'Acoustic Morning',
-    'Suspense Rise',
-  ];
-
   static const List<Color> _textColors = [
     Colors.white,
     Colors.amber,
@@ -143,7 +135,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isSaving = false;
   bool _recordMarked = false;
 
-  // Text customization states
   bool _showOverlayText = true;
   Color _selectedTextColor = Colors.white;
   bool _textHasBackground = true;
@@ -153,11 +144,13 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedFilterIndex = 0;
   double _brightnessOffset = 0.0;
 
-  String? _selectedMusic;
+  String? _selectedAudioPath;
+  String? _selectedAudioName;
+  bool _isAudioPlaying = false;
   final Set<String> _addedStickers = {};
 
-  String _mainTab = 'Text';
-  String _subTool = 'Text';
+  String _mainTab = 'Audio';
+  String _subTool = 'Music';
 
   static const Map<String, List<String>> _tabSubTools = {
     'Audio': ['Music', 'Effect', 'Record', 'AI Speech'],
@@ -165,6 +158,17 @@ class _HomeScreenState extends State<HomeScreen> {
     'Text': ['Text', 'Caption', 'Stickers', 'AI Speech', 'Detail', 'Doodle'],
     'Effect': ['Filter', 'Adjust', 'AI Effect'],
   };
+
+  @override
+  void initState() {
+    super.initState();
+    _audioPlayer.onPlayerStateChanged.listen((state) {
+      if (!mounted) return;
+      setState(() {
+        _isAudioPlaying = state == PlayerState.playing;
+      });
+    });
+  }
 
   Future<void> _pickVideo() async {
     final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
@@ -185,6 +189,54 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _selectedVideo = File(picked.path);
       _controller = controller;
+    });
+  }
+
+  Future<void> _pickAudioFromPhone() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.audio,
+      );
+      if (result == null || result.files.isEmpty) return;
+
+      final path = result.files.single.path;
+      final name = result.files.single.name;
+      if (path == null) return;
+
+      await _audioPlayer.stop();
+      await _audioPlayer.setReleaseMode(ReleaseMode.loop);
+      await _audioPlayer.play(DeviceFileSource(path));
+
+      if (!mounted) return;
+      setState(() {
+        _selectedAudioPath = path;
+        _selectedAudioName = name;
+        _isAudioPlaying = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Audio pick nahi ho paya: $e')),
+      );
+    }
+  }
+
+  Future<void> _toggleAudioPlayPause() async {
+    if (_selectedAudioPath == null) return;
+    if (_isAudioPlaying) {
+      await _audioPlayer.pause();
+    } else {
+      await _audioPlayer.resume();
+    }
+  }
+
+  Future<void> _removeAudio() async {
+    await _audioPlayer.stop();
+    if (!mounted) return;
+    setState(() {
+      _selectedAudioPath = null;
+      _selectedAudioName = null;
+      _isAudioPlaying = false;
     });
   }
 
@@ -213,10 +265,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final nextMute = !_isMuted;
     setState(() => _isMuted = nextMute);
     await _controller?.setVolume(nextMute ? 0.0 : 1.0);
+    await _audioPlayer.setVolume(nextMute ? 0.0 : 1.0);
   }
 
   void _selectMainTab(String tab) {
-    final subs = _tabSubTools[tab] ?? ['Text'];
+    final subs = _tabSubTools[tab] ?? ['Music'];
     setState(() {
       _mainTab = tab;
       _subTool = subs.first;
@@ -309,6 +362,59 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSubToolControls() {
+    if (_subTool == 'Music') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.amber,
+                    foregroundColor: Colors.black,
+                  ),
+                  onPressed: _pickAudioFromPhone,
+                  icon: const Icon(Icons.library_music, size: 18),
+                  label: const Text(
+                    'Phone Se Gaana Chunein',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+              ),
+              if (_selectedAudioPath != null) ...[
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: _toggleAudioPlayPause,
+                  icon: Icon(
+                    _isAudioPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
+                    color: Colors.greenAccent,
+                    size: 28,
+                  ),
+                ),
+                IconButton(
+                  onPressed: _removeAudio,
+                  icon: const Icon(Icons.close, color: Colors.white70, size: 20),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _selectedAudioName == null
+                ? 'Apne phone mein save koi bhi audio/gaana chunein aur chalayein'
+                : 'Active Audio: $_selectedAudioName (${_isAudioPlaying ? "Playing" : "Paused"})',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: _selectedAudioName == null ? Colors.white60 : Colors.greenAccent,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      );
+    }
+
     if (_subTool == 'Text' || _subTool == 'Caption') {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,7 +443,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(width: 6),
               IconButton(
-                tooltip: 'Show/Hide Text',
                 onPressed: () => setState(() => _showOverlayText = !_showOverlayText),
                 icon: Icon(
                   _showOverlayText ? Icons.visibility : Icons.visibility_off,
@@ -346,7 +451,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               IconButton(
-                tooltip: 'Background Box',
                 onPressed: () => setState(() => _textHasBackground = !_textHasBackground),
                 icon: Icon(
                   _textHasBackground ? Icons.format_color_fill : Icons.text_format,
@@ -404,54 +508,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
-          ),
-        ],
-      );
-    }
-
-    if (_subTool == 'Music') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _selectedMusic == null
-                    ? 'Gaana / Music chunein:'
-                    : 'Selected: $_selectedMusic',
-                style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              if (_selectedMusic != null)
-                TextButton(
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(50, 24),
-                  ),
-                  onPressed: () => setState(() => _selectedMusic = null),
-                  child: const Text('Remove', style: TextStyle(color: Colors.white60, fontSize: 11)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _musicTracks.map((track) {
-                final isSelected = _selectedMusic == track;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    avatar: const Icon(Icons.music_note, size: 15),
-                    label: Text(track),
-                    selected: isSelected,
-                    onSelected: (_) {
-                      setState(() => _selectedMusic = track);
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
           ),
         ],
       );
@@ -658,6 +714,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _textInputController.dispose();
+    _audioPlayer.dispose();
     _controller?.dispose();
     super.dispose();
   }
@@ -670,7 +727,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ? _selectedRatio.ratio
         : (hasVideo ? _controller!.value.aspectRatio : _selectedRatio.ratio);
 
-    final subTools = _tabSubTools[_mainTab] ?? const ['Text'];
+    final subTools = _tabSubTools[_mainTab] ?? const ['Music'];
     final mainTabs = [
       ('Audio', Icons.music_note),
       ('Sticker', Icons.emoji_emotions_outlined),
@@ -842,9 +899,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
-                                        _selectedMusic == null
+                                        _selectedAudioName == null
                                             ? '${_fitMode ? 'Fit ${_selectedRatio.shortTag}' : 'Original'} • ${_filters[_selectedFilterIndex].name}'
-                                            : '♪ $_selectedMusic',
+                                            : '♪ $_selectedAudioName',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 11,
