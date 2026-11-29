@@ -54,6 +54,24 @@ class _ToolButtonSpec {
   });
 }
 
+class _ClipSegment {
+  final String id;
+  final File file;
+  final double sourceDurationMs;
+  double startMs;
+  double endMs;
+
+  _ClipSegment({
+    required this.id,
+    required this.file,
+    required this.sourceDurationMs,
+    required this.startMs,
+    required this.endMs,
+  });
+
+  double get durationMs => (endMs - startMs).clamp(100.0, sourceDurationMs);
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -67,17 +85,13 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _textInputController =
       TextEditingController(text: 'ZapCut Reel');
 
-  File? _selectedVideo;
   VideoPlayerController? _controller;
-  bool _isVideoSelectedOnCanvas = true;
-  bool _expandPreview = false;
+  String? _loadedFilePath;
+  final List<_ClipSegment> _segments = [];
+  int _selectedSegmentIndex = 0;
+  double _cursorMs = 0.0;
 
-  // Trim & Split state (in milliseconds)
-  double _totalDurationMs = 15000;
-  double _trimStartMs = 0;
-  double _trimEndMs = 15000;
-  double? _splitPointMs;
-  int _activeSegment = 1;
+  bool _expandPreview = false;
 
   static const List<_RatioOption> _allRatios = [
     _RatioOption(label: '9:16', shortTag: '9:16', ratio: 9 / 16, isQuick: true),
@@ -205,6 +219,14 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  double get _totalTimelineMs {
+    double sum = 0;
+    for (final s in _segments) {
+      sum += s.durationMs;
+    }
+    return sum;
+  }
+
   String _formatClock(double ms) {
     final totalSec = (ms / 1000).clamp(0, 359999);
     final mins = (totalSec ~/ 60).toString().padLeft(2, '0');
@@ -217,116 +239,244 @@ class _HomeScreenState extends State<HomeScreen> {
     return '${sec.toStringAsFixed(1)}s';
   }
 
-  Future<void> _pickVideo() async {
+  ({int index, double localMs}) _locateAtTimeline(double globalMs) {
+    if (_segments.isEmpty) return (index: 0, localMs: 0.0);
+    double acc = 0.0;
+    for (int i = 0; i < _segments.length; i++) {
+      final seg = _segments[i];
+      final nextAcc = acc + seg.durationMs;
+      if (globalMs <= nextAcc || i == _segments.length - 1) {
+        final offsetInSeg = (globalMs - acc).clamp(0.0, seg.durationMs).toDouble();
+        final localMs = (seg.startMs + offsetInSeg).clamp(seg.startMs, seg.endMs).toDouble();
+        return (index: i, localMs: localMs);
+      }
+      acc = nextAcc;
+    }
+    final last = _segments.last;
+    return (index: _segments.length - 1, localMs: last.endMs);
+  }
+
+  double _timelineOffsetOfSegmentStart(int segIndex) {
+    double acc = 0.0;
+    for (int i = 0; i < segIndex && i < _segments.length; i++) {
+      acc += _segments[i].durationMs;
+    }
+    return acc;
+  }
+
+  Future<void> _ensureControllerForSegment(int index, {double? seekLocalMs}) async {
+    if (index < 0 || index >= _segments.length) return;
+    final seg = _segments[index];
+
+    if (_loadedFilePath != seg.file.path || _controller == null) {
+      await _controller?.dispose();
+      final ctrl = VideoPlayerController.file(seg.file);
+      await ctrl.initialize();
+      ctrl.setLooping(false);
+      await ctrl.setVolume(_isMuted ? 0.0 : 1.0);
+      ctrl.addListener(_onPlayerTick);
+      _controller = ctrl;
+      _loadedFilePath = seg.file.path;
+    }
+
+    final targetMs = (seekLocalMs ?? seg.startMs).clamp(seg.startMs, seg.endMs).round();
+    await _controller?.seekTo(Duration(milliseconds: targetMs));
+  }
+
+  void _onPlayerTick() {
+    if (!mounted || _controller == null || !_controller!.value.isInitialized) return;
+    if (_segments.isEmpty) return;
+
+    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+    final seg = _segments[idx];
+    final posMs = _controller!.value.position.inMilliseconds.toDouble();
+    final segStartGlobal = _timelineOffsetOfSegmentStart(idx);
+
+    if (_controller!.value.isPlaying && posMs >= seg.endMs) {
+      if (idx + 1 < _segments.length) {
+        final nextIdx = idx + 1;
+        setState(() {
+          _selectedSegmentIndex = nextIdx;
+          _cursorMs = _timelineOffsetOfSegmentStart(nextIdx);
+        });
+        _ensureControllerForSegment(nextIdx, seekLocalMs: _segments[nextIdx].startMs)
+            .then((_) => _controller?.play());
+      } else {
+        _controller?.pause();
+        _controller?.seekTo(Duration(milliseconds: seg.startMs.round()));
+        setState(() {
+          _selectedSegmentIndex = 0;
+          _cursorMs = 0.0;
+        });
+      }
+      return;
+    }
+
+    final currentGlobal = (segStartGlobal + (posMs - seg.startMs).clamp(0.0, seg.durationMs))
+        .clamp(0.0, _totalTimelineMs)
+        .toDouble();
+
+    setState(() {
+      _cursorMs = currentGlobal;
+    });
+  }
+
+  Future<void> _addVideoClip() async {
     final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
     if (picked == null) return;
 
-    await _controller?.dispose();
-    final controller = VideoPlayerController.file(File(picked.path));
-    await controller.initialize();
+    final tempCtrl = VideoPlayerController.file(File(picked.path));
+    await tempCtrl.initialize();
+    final durMs = tempCtrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
+    await tempCtrl.dispose();
 
-    final durationMs = controller.value.duration.inMilliseconds
-        .clamp(1000, 600000)
-        .toDouble();
+    final newSeg = _ClipSegment(
+      id: '${DateTime.now().microsecondsSinceEpoch}',
+      file: File(picked.path),
+      sourceDurationMs: durMs,
+      startMs: 0.0,
+      endMs: durMs,
+    );
 
-    controller.setLooping(false);
-    await controller.setVolume(_isMuted ? 0.0 : 1.0);
-    await controller.play();
-
-    controller.addListener(() {
-      if (!mounted || _controller == null || !_controller!.value.isInitialized) {
-        return;
-      }
-      final pos = _controller!.value.position.inMilliseconds.toDouble();
-      final effectiveEnd = (_splitPointMs != null && _activeSegment == 1)
-          ? _splitPointMs!.clamp(_trimStartMs + 200, _trimEndMs).toDouble()
-          : _trimEndMs;
-      final effectiveStart = (_splitPointMs != null && _activeSegment == 2)
-          ? _splitPointMs!.clamp(_trimStartMs, _trimEndMs - 200).toDouble()
-          : _trimStartMs;
-
-      if (_controller!.value.isPlaying && pos >= effectiveEnd) {
-        _controller!.seekTo(Duration(milliseconds: effectiveStart.round()));
-      }
-      setState(() {});
-    });
-
-    if (!mounted) return;
+    final insertIndex = _segments.length;
     setState(() {
-      _selectedVideo = File(picked.path);
-      _controller = controller;
-      _isVideoSelectedOnCanvas = true;
-      _totalDurationMs = durationMs;
-      _trimStartMs = 0;
-      _trimEndMs = durationMs;
-      _splitPointMs = null;
-      _activeSegment = 1;
+      _segments.add(newSeg);
+      _selectedSegmentIndex = insertIndex;
+      _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
       _showToolDrawer = false;
     });
+
+    await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
+    await _controller?.play();
   }
 
-  void _deleteSelectedVideo() async {
+  Future<void> _seekToCursor(double globalMs, {bool selectSegment = false}) async {
+    if (_segments.isEmpty) return;
+    final clamped = globalMs.clamp(0.0, _totalTimelineMs).toDouble();
+    final loc = _locateAtTimeline(clamped);
+
+    setState(() {
+      _cursorMs = clamped;
+      if (selectSegment) {
+        _selectedSegmentIndex = loc.index;
+      }
+    });
+
+    await _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs);
+  }
+
+  Future<void> _splitAtCursor() async {
+    if (_segments.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pehle + se video add karein.')),
+      );
+      return;
+    }
+
+    final loc = _locateAtTimeline(_cursorMs);
+    final idx = loc.index;
+    final seg = _segments[idx];
+    final cutLocalMs = loc.localMs;
+
+    if ((cutLocalMs - seg.startMs) < 250 || (seg.endMs - cutLocalMs) < 250) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cursor ko clip ke andar rakhein jahan split karna hai.')),
+      );
+      return;
+    }
+
+    final firstPart = _ClipSegment(
+      id: '${seg.id}_a_${DateTime.now().microsecondsSinceEpoch}',
+      file: seg.file,
+      sourceDurationMs: seg.sourceDurationMs,
+      startMs: seg.startMs,
+      endMs: cutLocalMs,
+    );
+
+    final secondPart = _ClipSegment(
+      id: '${seg.id}_b_${DateTime.now().microsecondsSinceEpoch}',
+      file: seg.file,
+      sourceDurationMs: seg.sourceDurationMs,
+      startMs: cutLocalMs,
+      endMs: seg.endMs,
+    );
+
+    setState(() {
+      _segments.replaceRange(idx, idx + 1, [firstPart, secondPart]);
+      _selectedSegmentIndex = idx + 1;
+      _showToolDrawer = false;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Cursor par split ho gaya (${_formatSec(_cursorMs)})!')),
+    );
+  }
+
+  Future<void> _deleteSelectedSegment() async {
+    if (_segments.isEmpty) return;
+    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+
     await _controller?.pause();
-    await _controller?.dispose();
-    if (!mounted) return;
     setState(() {
-      _controller = null;
-      _selectedVideo = null;
-      _isVideoSelectedOnCanvas = false;
-      _splitPointMs = null;
-      _activeSegment = 1;
-      _trimStartMs = 0;
-      _trimEndMs = 15000;
+      _segments.removeAt(idx);
+      if (_segments.isEmpty) {
+        _selectedSegmentIndex = 0;
+        _cursorMs = 0.0;
+        _loadedFilePath = null;
+      } else {
+        _selectedSegmentIndex = idx.clamp(0, _segments.length - 1);
+        _cursorMs = _timelineOffsetOfSegmentStart(_selectedSegmentIndex);
+      }
       _showToolDrawer = false;
     });
+
+    if (_segments.isNotEmpty) {
+      await _ensureControllerForSegment(
+        _selectedSegmentIndex,
+        seekLocalMs: _segments[_selectedSegmentIndex].startMs,
+      );
+    } else {
+      await _controller?.dispose();
+      _controller = null;
+    }
+
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Clip delete ho gayi.')),
+      const SnackBar(content: Text('Selected clip hissa delete ho gaya.')),
     );
   }
 
-  Future<void> _setTrimStartToCurrent() async {
-    if (_controller == null) return;
-    final current = _controller!.value.position.inMilliseconds.toDouble();
-    final nextStart = current
-        .clamp(0.0, (_trimEndMs - 300).clamp(0.0, _totalDurationMs))
-        .toDouble();
-    setState(() => _trimStartMs = nextStart);
-    await _controller!.seekTo(Duration(milliseconds: nextStart.round()));
-  }
+  Future<void> _setTrimInAtCursor() async {
+    if (_segments.isEmpty) return;
+    final loc = _locateAtTimeline(_cursorMs);
+    final idx = loc.index;
+    final seg = _segments[idx];
+    final nextStart = loc.localMs.clamp(0.0, (seg.endMs - 250).clamp(0.0, seg.sourceDurationMs)).toDouble();
 
-  Future<void> _setTrimEndToCurrent() async {
-    if (_controller == null) return;
-    final current = _controller!.value.position.inMilliseconds.toDouble();
-    final nextEnd = current
-        .clamp((_trimStartMs + 300).clamp(0.0, _totalDurationMs), _totalDurationMs)
-        .toDouble();
-    setState(() => _trimEndMs = nextEnd);
-  }
-
-  Future<void> _splitAtCurrentPosition() async {
-    if (_controller == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pehle video clip chunein.')),
-      );
-      return;
-    }
-    final current = _controller!.value.position.inMilliseconds.toDouble();
-    final minSplit = _trimStartMs + 250;
-    final maxSplit = _trimEndMs - 250;
-    if (maxSplit <= minSplit) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Split ke liye clip thodi badi honi chahiye.')),
-      );
-      return;
-    }
-    final cutMs = current.clamp(minSplit, maxSplit).toDouble();
     setState(() {
-      _splitPointMs = cutMs;
-      _activeSegment = 1;
+      seg.startMs = nextStart;
+      _selectedSegmentIndex = idx;
+      _cursorMs = _timelineOffsetOfSegmentStart(idx);
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Split ho gaya at ${_formatSec(cutMs)}!')),
-    );
+    await _ensureControllerForSegment(idx, seekLocalMs: nextStart);
+  }
+
+  Future<void> _setTrimOutAtCursor() async {
+    if (_segments.isEmpty) return;
+    final loc = _locateAtTimeline(_cursorMs);
+    final idx = loc.index;
+    final seg = _segments[idx];
+    final nextEnd = loc.localMs
+        .clamp((seg.startMs + 250).clamp(0.0, seg.sourceDurationMs), seg.sourceDurationMs)
+        .toDouble();
+
+    setState(() {
+      seg.endMs = nextEnd;
+      _selectedSegmentIndex = idx;
+      _cursorMs = (_timelineOffsetOfSegmentStart(idx) + seg.durationMs)
+          .clamp(0.0, _totalTimelineMs)
+          .toDouble();
+    });
   }
 
   void _selectPresetTrack(String trackName) {
@@ -359,10 +509,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _saveToGallery() async {
-    if (_selectedVideo == null || _isSaving) return;
+    if (_segments.isEmpty || _isSaving) return;
+    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+    final fileToSave = _segments[idx].file;
+
     setState(() => _isSaving = true);
     try {
-      await Gal.putVideo(_selectedVideo!.path);
+      await Gal.putVideo(fileToSave.path);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -388,7 +541,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onBottomToolTap(String toolId) {
     if (toolId == 'Split') {
-      _splitAtCurrentPosition();
+      _splitAtCursor();
       setState(() {
         _activeTool = toolId;
         _showToolDrawer = false;
@@ -397,8 +550,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (toolId == 'Delete') {
-      if (_selectedVideo != null) {
-        _deleteSelectedVideo();
+      if (_segments.isNotEmpty) {
+        _deleteSelectedSegment();
       } else {
         setState(() {
           _activeTool = toolId;
@@ -462,19 +615,16 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildActiveToolDrawer() {
     if (!_showToolDrawer) return const SizedBox.shrink();
 
+    final hasSeg = _segments.isNotEmpty;
+    final seg = hasSeg
+        ? _segments[_selectedSegmentIndex.clamp(0, _segments.length - 1)]
+        : null;
+
     Widget content;
     if (_activeTool == 'Precut') {
-      final startVal = _trimStartMs
-          .clamp(0.0, (_trimEndMs - 200).clamp(0.0, _totalDurationMs))
-          .toDouble();
-      final startMax =
-          (_trimEndMs - 200).clamp(200.0, _totalDurationMs).toDouble();
-      final endVal = _trimEndMs
-          .clamp((_trimStartMs + 200).clamp(0.0, _totalDurationMs), _totalDurationMs)
-          .toDouble();
-      final endMin = (_trimStartMs + 200)
-          .clamp(0.0, (_totalDurationMs - 200).clamp(200.0, _totalDurationMs))
-          .toDouble();
+      final maxDur = seg?.sourceDurationMs ?? 15000.0;
+      final startVal = (seg?.startMs ?? 0.0).clamp(0.0, (maxDur - 200).clamp(0.0, maxDur)).toDouble();
+      final endVal = (seg?.endMs ?? maxDur).clamp((startVal + 200).clamp(0.0, maxDur), maxDur).toDouble();
 
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,19 +633,21 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Precut: ${_formatSec(_trimStartMs)} → ${_formatSec(_trimEndMs)}',
+                  hasSeg
+                      ? 'Cut/Trim Clip ${_selectedSegmentIndex + 1}: ${_formatSec(seg!.startMs)} → ${_formatSec(seg.endMs)}'
+                      : 'Pehle video add karein',
                   style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),
               TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(44, 22)),
-                onPressed: _setTrimStartToCurrent,
-                child: const Text('Set In', style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(52, 22)),
+                onPressed: hasSeg ? _setTrimInAtCursor : null,
+                child: const Text('Cut Left', style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
               ),
               TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(44, 22)),
-                onPressed: _setTrimEndToCurrent,
-                child: const Text('Set Out', style: TextStyle(color: Colors.greenAccent, fontSize: 11)),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(56, 22)),
+                onPressed: hasSeg ? _setTrimOutAtCursor : null,
+                child: const Text('Cut Right', style: TextStyle(color: Colors.greenAccent, fontSize: 11)),
               ),
               IconButton(
                 padding: EdgeInsets.zero,
@@ -505,35 +657,43 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          Row(
-            children: [
-              const Text('In', style: TextStyle(color: Colors.white70, fontSize: 11)),
-              Expanded(
-                child: Slider(
-                  value: startVal,
-                  min: 0.0,
-                  max: startMax,
-                  activeColor: Colors.amber,
-                  inactiveColor: Colors.white24,
-                  onChanged: (v) async {
-                    setState(() => _trimStartMs = v);
-                    await _controller?.seekTo(Duration(milliseconds: v.round()));
-                  },
+          if (hasSeg)
+            Row(
+              children: [
+                const Text('Start', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                Expanded(
+                  child: Slider(
+                    value: startVal,
+                    min: 0.0,
+                    max: (endVal - 200).clamp(200.0, maxDur).toDouble(),
+                    activeColor: Colors.amber,
+                    inactiveColor: Colors.white24,
+                    onChanged: (v) async {
+                      setState(() {
+                        seg!.startMs = v;
+                        _cursorMs = _timelineOffsetOfSegmentStart(_selectedSegmentIndex);
+                      });
+                      await _controller?.seekTo(Duration(milliseconds: v.round()));
+                    },
+                  ),
                 ),
-              ),
-              const Text('Out', style: TextStyle(color: Colors.white70, fontSize: 11)),
-              Expanded(
-                child: Slider(
-                  value: endVal,
-                  min: endMin,
-                  max: _totalDurationMs,
-                  activeColor: Colors.greenAccent,
-                  inactiveColor: Colors.white24,
-                  onChanged: (v) => setState(() => _trimEndMs = v),
+                const Text('End', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                Expanded(
+                  child: Slider(
+                    value: endVal,
+                    min: (startVal + 200).clamp(0.0, maxDur).toDouble(),
+                    max: maxDur,
+                    activeColor: Colors.greenAccent,
+                    inactiveColor: Colors.white24,
+                    onChanged: (v) {
+                      setState(() {
+                        seg!.endMs = v;
+                      });
+                    },
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       );
     } else if (_activeTool == 'Effect') {
@@ -860,14 +1020,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildInShotTimelineRow() {
-    final hasVideo = _controller != null && _controller!.value.isInitialized;
-    final currentMs = hasVideo
-        ? _controller!.value.position.inMilliseconds
-            .toDouble()
-            .clamp(0.0, _totalDurationMs)
-            .toDouble()
-        : 0.0;
+  Widget _buildInShotFilmstripTrack() {
+    final hasVideo = _segments.isNotEmpty;
+    final totalMs = _totalTimelineMs;
+    final safeCursor = totalMs > 0 ? _cursorMs.clamp(0.0, totalMs).toDouble() : 0.0;
+    final ratioFraction = totalMs > 0 ? (safeCursor / totalMs).clamp(0.0, 1.0) : 0.0;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
@@ -880,12 +1037,12 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              // Red '+' button
+              // '+' button (add video / second video)
               GestureDetector(
-                onTap: _pickVideo,
+                onTap: _addVideoClip,
                 child: Container(
                   width: 38,
-                  height: 44,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: Colors.redAccent,
                     borderRadius: BorderRadius.circular(12),
@@ -894,13 +1051,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              // Mute Clip button (InShot style)
+              // 'Mute Clip' button
               GestureDetector(
                 onTap: hasVideo ? _toggleMuteClip : null,
                 child: Container(
                   width: 48,
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
                     color: _isMuted
                         ? Colors.amber.withValues(alpha: 0.16)
@@ -930,93 +1087,132 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              // Clip Track Strip
+              // Filmstrip with vertical cursor line (InShot style)
               Expanded(
                 child: GestureDetector(
-                  onTap: () {
-                    if (hasVideo) setState(() => _isVideoSelectedOnCanvas = true);
-                  },
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: hasVideo ? const Color(0xFF1E2330) : const Color(0xFF181B24),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: (hasVideo && _isVideoSelectedOnCanvas)
-                            ? Colors.white
-                            : Colors.white12,
-                        width: 1.5,
-                      ),
-                    ),
-                    child: hasVideo
-                        ? Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  _splitPointMs == null
-                                      ? 'Clip ${_formatSec(_trimStartMs)} - ${_formatSec(_trimEndMs)}'
-                                      : 'P1 (${_formatSec(_splitPointMs!)}) | P2 (${_formatSec(_trimEndMs)})',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
-                                ),
-                              ),
-                              if (_splitPointMs != null) ...[
-                                InkWell(
-                                  onTap: () async {
-                                    setState(() => _activeSegment = 1);
-                                    await _controller?.seekTo(Duration(milliseconds: _trimStartMs.round()));
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                    margin: const EdgeInsets.only(right: 4),
-                                    decoration: BoxDecoration(
-                                      color: _activeSegment == 1 ? Colors.amber : Colors.white12,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      '1',
-                                      style: TextStyle(
-                                        color: _activeSegment == 1 ? Colors.black : Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
+                  onHorizontalDragUpdate: hasVideo
+                      ? (details) {
+                          final box = context.findRenderObject() as RenderBox?;
+                          final width = (box?.size.width ?? 260) - 104;
+                          if (width <= 10) return;
+                          final deltaMs = (details.delta.dx / width) * totalMs;
+                          _seekToCursor(_cursorMs + deltaMs);
+                        }
+                      : null,
+                  onTapDown: hasVideo
+                      ? (details) {
+                          final renderBox = context.findRenderObject() as RenderBox?;
+                          final width = (renderBox?.size.width ?? 260) - 104;
+                          if (width <= 10) return;
+                          final localX = details.localPosition.dx.clamp(0.0, width);
+                          final targetMs = (localX / width) * totalMs;
+                          _seekToCursor(targetMs, selectSegment: true);
+                        }
+                      : null,
+                  child: SizedBox(
+                    height: 52,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: hasVideo
+                              ? Row(
+                                  children: List.generate(_segments.length, (i) {
+                                    final seg = _segments[i];
+                                    final isSelected = i == _selectedSegmentIndex;
+                                    final flexVal =
+                                        (seg.durationMs / 100).round().clamp(1, 1000);
+                                    return Expanded(
+                                      flex: flexVal,
+                                      child: GestureDetector(
+                                        onTap: () => _seekToCursor(
+                                          _timelineOffsetOfSegmentStart(i),
+                                          selectSegment: true,
+                                        ),
+                                        child: Container(
+                                          margin: const EdgeInsets.symmetric(horizontal: 1),
+                                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              colors: isSelected
+                                                  ? [const Color(0xFF2B3245), const Color(0xFF1D2230)]
+                                                  : [const Color(0xFF1C202B), const Color(0xFF151821)],
+                                            ),
+                                            borderRadius: BorderRadius.circular(6),
+                                            border: Border.all(
+                                              color: isSelected ? Colors.white : Colors.white24,
+                                              width: isSelected ? 1.8 : 1.0,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                Icons.movie_creation_outlined,
+                                                size: 13,
+                                                color: isSelected ? Colors.amber : Colors.white54,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Expanded(
+                                                child: Text(
+                                                  'Clip ${i + 1} (${_formatSec(seg.durationMs)})',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: isSelected ? Colors.white : Colors.white70,
+                                                    fontSize: 10,
+                                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
+                                    );
+                                  }),
+                                )
+                              : Container(
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF181B24),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.white12),
+                                  ),
+                                  child: const Center(
+                                    child: Text(
+                                      '+ dabakar short ya badi video add karein',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: Colors.white54, fontSize: 11),
                                     ),
                                   ),
                                 ),
-                                InkWell(
-                                  onTap: () async {
-                                    setState(() => _activeSegment = 2);
-                                    await _controller?.seekTo(Duration(milliseconds: _splitPointMs!.round()));
-                                  },
+                        ),
+                        // Lamba sa vertical cursor line (InShot jaisa)
+                        if (hasVideo)
+                          LayoutBuilder(
+                            builder: (ctx, constraints) {
+                              final lineX = (constraints.maxWidth * ratioFraction)
+                                  .clamp(0.0, constraints.maxWidth - 3);
+                              return Positioned(
+                                left: lineX,
+                                top: -2,
+                                bottom: -2,
+                                child: IgnorePointer(
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                    width: 3,
                                     decoration: BoxDecoration(
-                                      color: _activeSegment == 2 ? Colors.amber : Colors.white12,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      '2',
-                                      style: TextStyle(
-                                        color: _activeSegment == 2 ? Colors.black : Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(2),
+                                      boxShadow: const [
+                                        BoxShadow(color: Colors.black87, blurRadius: 3),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              ],
-                            ],
-                          )
-                        : const Center(
-                            child: Text(
-                              'Shorts / Video lagane ke liye + dabayein',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: Colors.white54, fontSize: 11),
-                            ),
+                              );
+                            },
                           ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1028,15 +1224,13 @@ class _HomeScreenState extends State<HomeScreen> {
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
             ),
             child: Slider(
-              value: currentMs,
+              value: safeCursor,
               min: 0.0,
-              max: _totalDurationMs,
+              max: totalMs > 0 ? totalMs : 1.0,
               activeColor: Colors.white,
               inactiveColor: Colors.white24,
               onChanged: hasVideo
-                  ? (val) async {
-                      await _controller?.seekTo(Duration(milliseconds: val.round()));
-                    }
+                  ? (val) => _seekToCursor(val)
                   : null,
             ),
           ),
@@ -1045,11 +1239,11 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               const Text('00:00', style: TextStyle(color: Colors.white54, fontSize: 10)),
               Text(
-                _formatClock(currentMs),
+                _formatClock(safeCursor),
                 style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
               ),
               Text(
-                _formatClock(hasVideo ? _totalDurationMs : 0),
+                _formatClock(totalMs),
                 style: const TextStyle(color: Colors.white54, fontSize: 10),
               ),
             ],
@@ -1069,7 +1263,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasVideo = _controller != null && _controller!.value.isInitialized;
+    final hasVideo = _segments.isNotEmpty &&
+        _controller != null &&
+        _controller!.value.isInitialized;
     final activeAspect = _fitMode
         ? _selectedRatio.ratio
         : (hasVideo ? _controller!.value.aspectRatio : _selectedRatio.ratio);
@@ -1105,14 +1301,14 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.only(right: 10),
             child: TextButton.icon(
               style: TextButton.styleFrom(
-                backgroundColor: (_selectedVideo != null && !_isSaving)
+                backgroundColor: (_segments.isNotEmpty && !_isSaving)
                     ? Colors.amber
                     : Colors.white12,
                 foregroundColor: Colors.black,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              onPressed: (_selectedVideo != null && !_isSaving) ? _saveToGallery : null,
+              onPressed: (_segments.isNotEmpty && !_isSaving) ? _saveToGallery : null,
               icon: _isSaving
                   ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.save_alt, size: 16),
@@ -1128,7 +1324,7 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
         child: Column(
           children: [
-            // Upar Bada & Clean Video Preview
+            // Bada Video Preview Area
             Expanded(
               flex: _expandPreview ? 8 : 6,
               child: Container(
@@ -1137,143 +1333,152 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Center(
                   child: AspectRatio(
                     aspectRatio: activeAspect.clamp(0.45, 2.2).toDouble(),
-                    child: GestureDetector(
-                      onTap: () {
-                        if (hasVideo) setState(() => _isVideoSelectedOnCanvas = true);
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.black,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: hasVideo
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    _applyColorAndAdjust(
-                                      FittedBox(
-                                        fit: _fitMode ? BoxFit.contain : BoxFit.cover,
-                                        child: SizedBox(
-                                          width: _controller!.value.size.width,
-                                          height: _controller!.value.size.height,
-                                          child: VideoPlayer(_controller!),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: hasVideo
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  _applyColorAndAdjust(
+                                    FittedBox(
+                                      fit: _fitMode ? BoxFit.contain : BoxFit.cover,
+                                      child: SizedBox(
+                                        width: _controller!.value.size.width,
+                                        height: _controller!.value.size.height,
+                                        child: VideoPlayer(_controller!),
+                                      ),
+                                    ),
+                                  ),
+                                  if (_showSafeZone && _selectedRatio.shortTag == '9:16')
+                                    IgnorePointer(
+                                      child: Container(
+                                        margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 34),
+                                        decoration: BoxDecoration(
+                                          border: Border.all(color: Colors.amber.withValues(alpha: 0.35)),
+                                          borderRadius: BorderRadius.circular(8),
                                         ),
                                       ),
                                     ),
-                                    if (_showSafeZone && _selectedRatio.shortTag == '9:16')
-                                      IgnorePointer(
-                                        child: Container(
-                                          margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 34),
-                                          decoration: BoxDecoration(
-                                            border: Border.all(color: Colors.amber.withValues(alpha: 0.35)),
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                        ),
+                                  if (activeStickerItems.isNotEmpty)
+                                    Positioned(
+                                      top: 8,
+                                      right: 8,
+                                      child: Wrap(
+                                        spacing: 4,
+                                        runSpacing: 4,
+                                        children: activeStickerItems.map((st) {
+                                          return Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: Colors.black.withValues(alpha: 0.72),
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(color: st.color),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(st.icon, color: st.color, size: 13),
+                                                const SizedBox(width: 2),
+                                                Text(st.label, style: const TextStyle(color: Colors.white, fontSize: 10)),
+                                              ],
+                                            ),
+                                          );
+                                        }).toList(),
                                       ),
-                                    if (activeStickerItems.isNotEmpty)
-                                      Positioned(
-                                        top: 8,
-                                        right: 8,
-                                        child: Wrap(
-                                          spacing: 4,
-                                          runSpacing: 4,
-                                          children: activeStickerItems.map((st) {
-                                            return Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: Colors.black.withValues(alpha: 0.72),
-                                                borderRadius: BorderRadius.circular(8),
-                                                border: Border.all(color: st.color),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(st.icon, color: st.color, size: 13),
-                                                  const SizedBox(width: 2),
-                                                  Text(st.label, style: const TextStyle(color: Colors.white, fontSize: 10)),
-                                                ],
-                                              ),
-                                            );
-                                          }).toList(),
-                                        ),
-                                      ),
-                                    if (_showOverlayText && _textInputController.text.trim().isNotEmpty)
-                                      Align(
-                                        alignment: Alignment.bottomCenter,
-                                        child: Transform.translate(
-                                          offset: _textOffset,
-                                          child: GestureDetector(
-                                            onPanUpdate: (d) => setState(() => _textOffset += d.delta),
-                                            child: Container(
-                                              margin: const EdgeInsets.only(bottom: 36),
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                              decoration: BoxDecoration(
-                                                color: _textHasBackground
-                                                    ? (_selectedTextColor == Colors.black
-                                                        ? Colors.white.withValues(alpha: 0.85)
-                                                        : Colors.black.withValues(alpha: 0.65))
-                                                    : Colors.transparent,
-                                                borderRadius: BorderRadius.circular(8),
-                                              ),
-                                              child: Text(
-                                                _textInputController.text.trim(),
-                                                textAlign: TextAlign.center,
-                                                style: TextStyle(
-                                                  color: _selectedTextColor,
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: _textFontSize,
-                                                ),
+                                    ),
+                                  if (_showOverlayText && _textInputController.text.trim().isNotEmpty)
+                                    Align(
+                                      alignment: Alignment.bottomCenter,
+                                      child: Transform.translate(
+                                        offset: _textOffset,
+                                        child: GestureDetector(
+                                          onPanUpdate: (d) => setState(() => _textOffset += d.delta),
+                                          child: Container(
+                                            margin: const EdgeInsets.only(bottom: 36),
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: _textHasBackground
+                                                  ? (_selectedTextColor == Colors.black
+                                                      ? Colors.white.withValues(alpha: 0.85)
+                                                      : Colors.black.withValues(alpha: 0.65))
+                                                  : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              _textInputController.text.trim(),
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                color: _selectedTextColor,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: _textFontSize,
                                               ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                  ],
-                                ),
-                              )
-                            : Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.video_library_outlined, color: Colors.amber, size: 42),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    'Shorts / Video chunein',
-                                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.amber,
-                                      foregroundColor: Colors.black,
                                     ),
-                                    onPressed: _pickVideo,
-                                    icon: const Icon(Icons.add_circle_outline, size: 18),
-                                    label: const Text('Pick Video', style: TextStyle(fontWeight: FontWeight.bold)),
-                                  ),
                                 ],
                               ),
-                      ),
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.video_library_outlined, color: Colors.amber, size: 42),
+                                const SizedBox(height: 8),
+                                const Text(
+                                  'Short ya badi video add karein',
+                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                                ),
+                                const SizedBox(height: 8),
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.amber,
+                                    foregroundColor: Colors.black,
+                                  ),
+                                  onPressed: _addVideoClip,
+                                  icon: const Icon(Icons.add_circle_outline, size: 18),
+                                  label: const Text('Add Video', style: TextStyle(fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
                     ),
                   ),
                 ),
               ),
             ),
 
-            // Video ke neeche Play / Undo / Expand row
+            // Play / Undo / Expand row
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(
-                  tooltip: 'Reset Trim / Split',
-                  onPressed: hasVideo
-                      ? () => setState(() {
-                            _trimStartMs = 0;
-                            _trimEndMs = _totalDurationMs;
-                            _splitPointMs = null;
-                            _activeSegment = 1;
-                          })
+                  tooltip: 'Reset all cuts',
+                  onPressed: _segments.isNotEmpty
+                      ? () async {
+                          final firstFile = _segments.first.file;
+                          final firstDur = _segments.first.sourceDurationMs;
+                          setState(() {
+                            _segments
+                              ..clear()
+                              ..add(
+                                _ClipSegment(
+                                  id: 'reset_${DateTime.now().microsecondsSinceEpoch}',
+                                  file: firstFile,
+                                  sourceDurationMs: firstDur,
+                                  startMs: 0.0,
+                                  endMs: firstDur,
+                                ),
+                              );
+                            _selectedSegmentIndex = 0;
+                            _cursorMs = 0.0;
+                          });
+                          await _ensureControllerForSegment(0, seekLocalMs: 0.0);
+                        }
                       : null,
                   icon: const Icon(Icons.undo, color: Colors.white70, size: 20),
                 ),
@@ -1288,7 +1493,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 : _controller!.play();
                           });
                         }
-                      : _pickVideo,
+                      : _addVideoClip,
                   icon: Icon(
                     (hasVideo && _controller!.value.isPlaying)
                         ? Icons.pause
@@ -1307,7 +1512,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
 
-            // Jab koi tool khula ho tabhi uska drawer dikhega
+            // Sirf tool tap karne par khulne wala drawer
             _buildActiveToolDrawer(),
 
             // Neeche Clean Tools Bar
@@ -1351,8 +1556,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Sabse neeche '+' | 'Mute Clip' | Clip Strip + Time Scale
-            _buildInShotTimelineRow(),
+            // Sabse neeche '+' | 'Mute Clip' | Filmstrip + Vertical Cursor
+            _buildInShotFilmstripTrack(),
           ],
         ),
       ),
