@@ -26,6 +26,29 @@ class _FilterPreset {
   const _FilterPreset({required this.name, this.matrix});
 }
 
+class _BackgroundPreset {
+  final String name;
+  final List<Color> colors;
+
+  const _BackgroundPreset({required this.name, required this.colors});
+}
+
+class _VoicePreset {
+  final String id;
+  final String name;
+  final String tag;
+  final IconData icon;
+  final Color color;
+
+  const _VoicePreset({
+    required this.id,
+    required this.name,
+    required this.tag,
+    required this.icon,
+    required this.color,
+  });
+}
+
 class _StickerItem {
   final String id;
   final String label;
@@ -107,6 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _RatioOption(label: '1:2', shortTag: '1:2', ratio: 1 / 2),
   ];
 
+  // 15 Filters
   static const List<_FilterPreset> _filters = [
     _FilterPreset(name: 'Clean', matrix: null),
     _FilterPreset(
@@ -145,17 +169,135 @@ class _HomeScreenState extends State<HomeScreen> {
         0, 0, 0, 1, 0,
       ],
     ),
+    _FilterPreset(
+      name: 'Cyber Neon',
+      matrix: [
+        1.20, 0, 0.25, 0, 4,
+        0, 0.95, 0.15, 0, 0,
+        0.22, 0, 1.35, 0, 12,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    _FilterPreset(
+      name: 'Vintage Film',
+      matrix: [
+        1.12, 0.06, 0.02, 0, 12,
+        0.04, 1.02, 0.02, 0, 8,
+        0.02, 0.02, 0.82, 0, -6,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    _FilterPreset(
+      name: 'Emerald Lush',
+      matrix: [
+        0.92, 0.05, 0, 0, -2,
+        0.05, 1.28, 0.04, 0, 8,
+        0, 0.04, 0.94, 0, 0,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    _FilterPreset(
+      name: 'Sunset Glow',
+      matrix: [
+        1.35, 0.10, 0, 0, 10,
+        0.05, 1.02, 0, 0, 2,
+        0, 0, 0.84, 0, -4,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    _FilterPreset(
+      name: 'Ice Blue',
+      matrix: [
+        0.84, 0, 0.05, 0, -4,
+        0, 1.02, 0.08, 0, 4,
+        0.05, 0.10, 1.32, 0, 14,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    _FilterPreset(
+      name: 'Sepia Story',
+      matrix: [
+        0.393, 0.769, 0.189, 0, 6,
+        0.349, 0.686, 0.168, 0, 4,
+        0.272, 0.534, 0.131, 0, 0,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    _FilterPreset(
+      name: 'Dramatic B&W',
+      matrix: [
+        0.35, 0.35, 0.35, 0, -6,
+        0.35, 0.35, 0.35, 0, -6,
+        0.35, 0.35, 0.35, 0, -6,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    _FilterPreset(
+      name: 'Candy Pop',
+      matrix: [
+        1.28, 0.06, 0.12, 0, 8,
+        0.04, 1.16, 0.06, 0, 6,
+        0.10, 0.04, 1.24, 0, 8,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    _FilterPreset(
+      name: 'Royal Purple',
+      matrix: [
+        1.16, 0, 0.18, 0, 4,
+        0, 0.92, 0.08, 0, -2,
+        0.18, 0, 1.28, 0, 10,
+        0, 0, 0, 1, 0,
+      ],
+    ),
+    _FilterPreset(
+      name: 'Teal & Orange',
+      matrix: [
+        1.25, 0.05, -0.05, 0, 6,
+        0, 1.10, 0.08, 0, 4,
+        -0.05, 0.08, 1.22, 0, 6,
+        0, 0, 0, 1, 0,
+      ],
+    ),
   ];
 
-  static const List<Color> _textColors = [
-    Colors.white,
-    Colors.amber,
-    Colors.redAccent,
-    Colors.greenAccent,
-    Colors.cyanAccent,
-    Colors.pinkAccent,
-    Colors.orangeAccent,
-    Colors.black,
+  // 45 Backgrounds
+  static final List<_BackgroundPreset> _backgrounds = List.generate(45, (idx) {
+    final num = (idx + 1).toString().padLeft(2, '0');
+    const palettes = [
+      [Color(0xFF141824), Color(0xFF28324B)],
+      [Color(0xFFFF512F), Color(0xFFDD2476)],
+      [Color(0xFF1FA2FF), Color(0xFF12D8FA)],
+      [Color(0xFF833AB4), Color(0xFFFD1D1D)],
+      [Color(0xFF11998E), Color(0xFF38EF7D)],
+      [Color(0xFFF7971E), Color(0xFFFFD200)],
+      [Color(0xFF654EA3), Color(0xFFEAAFC8)],
+      [Color(0xFF00B4DB), Color(0xFF0083B0)],
+      [Color(0xFFFF758C), Color(0xFFFF7EB3)],
+      [Color(0xFF2B5876), Color(0xFF4E4376)],
+      [Color(0xFF43C6AC), Color(0xFFF8FFAE)],
+      [Color(0xFFDA22FF), Color(0xFF9733EE)],
+      [Color(0xFFFF8008), Color(0xFFFFC837)],
+      [Color(0xFF0F2027), Color(0xFF2C5364)],
+      [Color(0xFFEC008C), Color(0xFFFC6767)],
+    ];
+    final pair = palettes[idx % palettes.length];
+    return _BackgroundPreset(
+      name: 'BG $num',
+      colors: [pair[0], pair[1]],
+    );
+  });
+
+  // Voice Enhance presets
+  static const List<_VoicePreset> _voicePresets = [
+    _VoicePreset(id: 'original', name: 'Clear Raw', tag: 'Natural', icon: Icons.graphic_eq, color: Colors.white),
+    _VoicePreset(id: 'studio', name: 'Studio Mic', tag: 'Pro Vocal', icon: Icons.mic, color: Colors.amber),
+    _VoicePreset(id: 'radio', name: 'Deep Radio', tag: 'Rich Bass', icon: Icons.radio, color: Colors.cyanAccent),
+    _VoicePreset(id: 'vlog', name: 'Bright Vlog', tag: 'Crisp High', icon: Icons.record_voice_over, color: Colors.greenAccent),
+    _VoicePreset(id: 'story', name: 'Warm Story', tag: 'Emotional', icon: Icons.auto_stories, color: Colors.orangeAccent),
+    _VoicePreset(id: 'news', name: 'Crisp News', tag: 'Punchy', icon: Icons.campaign, color: Colors.lightBlueAccent),
+    _VoicePreset(id: 'echo', name: 'Echo Hall', tag: 'Spacious', icon: Icons.surround_sound, color: Colors.purpleAccent),
+    _VoicePreset(id: 'bass', name: 'Bass Boost', tag: 'Heavy Low', icon: Icons.speaker, color: Colors.pinkAccent),
   ];
 
   static const List<_StickerItem> _stickersList = [
@@ -177,7 +319,11 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.cut),
     _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split),
     _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
-    _ToolButtonSpec(id: 'Effect', label: 'Effect', icon: Icons.auto_awesome),
+    _ToolButtonSpec(id: 'Volume', label: 'Volume', icon: Icons.volume_up),
+    _ToolButtonSpec(id: 'Speed', label: 'Speed', icon: Icons.speed),
+    _ToolButtonSpec(id: 'Voice Enhance', label: 'Voice FX', icon: Icons.graphic_eq),
+    _ToolButtonSpec(id: 'Filter', label: 'Filter', icon: Icons.filter_vintage),
+    _ToolButtonSpec(id: 'Background', label: 'Background', icon: Icons.wallpaper),
     _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio),
     _ToolButtonSpec(id: 'Audio', label: 'Audio', icon: Icons.music_note),
     _ToolButtonSpec(id: 'Sticker', label: 'Sticker', icon: Icons.emoji_emotions_outlined),
@@ -189,18 +335,35 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showSafeZone = false;
   bool _isMuted = false;
   bool _isSaving = false;
-  bool _recordMarked = false;
 
+  // Volume 0% to 200%
+  double _volumePercent = 100.0;
+
+  // Speed 0.25x to 3.0x
+  double _playbackSpeed = 1.0;
+
+  // Background (0..44 preset or custom gallery image)
+  int _selectedBgIndex = 0;
+  File? _customBgImage;
+  bool _useCustomBgImage = false;
+
+  // Voice Enhance
+  int _selectedVoiceIndex = 0;
+  double _voiceClarity = 50.0;
+
+  // Overlay Text
   bool _showOverlayText = false;
   Color _selectedTextColor = Colors.white;
   bool _textHasBackground = true;
   double _textFontSize = 18.0;
   Offset _textOffset = Offset.zero;
 
+  // Filter & Adjust
   int _selectedFilterIndex = 0;
   double _brightnessOffset = 0.0;
   bool _pulseEffectEnabled = false;
 
+  // Audio & Stickers
   String? _selectedAudioLabel;
   bool _isAudioPlaying = false;
   final Set<String> _addedStickers = {};
@@ -225,6 +388,18 @@ class _HomeScreenState extends State<HomeScreen> {
       sum += s.durationMs;
     }
     return sum;
+  }
+
+  double _effectiveVolumeGain() {
+    if (_isMuted || _volumePercent <= 0) return 0.0;
+    return (_volumePercent / 100.0).clamp(0.0, 1.0);
+  }
+
+  Future<void> _applyAudioSettingsToPlayer() async {
+    final gain = _effectiveVolumeGain();
+    await _controller?.setVolume(gain);
+    await _audioPlayer.setVolume(gain);
+    await _controller?.setPlaybackSpeed(_playbackSpeed);
   }
 
   String _formatClock(double ms) {
@@ -273,7 +448,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final ctrl = VideoPlayerController.file(seg.file);
       await ctrl.initialize();
       ctrl.setLooping(false);
-      await ctrl.setVolume(_isMuted ? 0.0 : 1.0);
+      await ctrl.setVolume(_effectiveVolumeGain());
+      await ctrl.setPlaybackSpeed(_playbackSpeed);
       ctrl.addListener(_onPlayerTick);
       _controller = ctrl;
       _loadedFilePath = seg.file.path;
@@ -348,6 +524,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
     await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
     await _controller?.play();
+  }
+
+  Future<void> _pickCustomBackgroundFromGallery() async {
+    final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
+    if (picked == null) return;
+    if (!mounted) return;
+    setState(() {
+      _customBgImage = File(picked.path);
+      _useCustomBgImage = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Gallery background set ho gaya!')),
+    );
   }
 
   Future<void> _seekToCursor(double globalMs, {bool selectSegment = false}) async {
@@ -451,7 +640,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final loc = _locateAtTimeline(_cursorMs);
     final idx = loc.index;
     final seg = _segments[idx];
-    final nextStart = loc.localMs.clamp(0.0, (seg.endMs - 250).clamp(0.0, seg.sourceDurationMs)).toDouble();
+    final nextStart = loc.localMs
+        .clamp(0.0, (seg.endMs - 250).clamp(0.0, seg.sourceDurationMs))
+        .toDouble();
 
     setState(() {
       seg.startMs = nextStart;
@@ -534,9 +725,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _toggleMuteClip() async {
     final nextMute = !_isMuted;
-    setState(() => _isMuted = nextMute);
-    await _controller?.setVolume(nextMute ? 0.0 : 1.0);
-    await _audioPlayer.setVolume(nextMute ? 0.0 : 1.0);
+    setState(() {
+      _isMuted = nextMute;
+      if (nextMute) {
+        _volumePercent = 0.0;
+      } else if (_volumePercent == 0.0) {
+        _volumePercent = 100.0;
+      }
+    });
+    await _applyAudioSettingsToPlayer();
   }
 
   void _onBottomToolTap(String toolId) {
@@ -581,6 +778,25 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Widget _buildBackgroundLayer() {
+    if (_useCustomBgImage && _customBgImage != null) {
+      return Image.file(
+        _customBgImage!,
+        fit: BoxFit.cover,
+      );
+    }
+    final bg = _backgrounds[_selectedBgIndex.clamp(0, _backgrounds.length - 1)];
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: bg.colors,
+        ),
+      ),
+    );
+  }
+
   Widget _applyColorAndAdjust(Widget child) {
     final base = _filters[_selectedFilterIndex].matrix ??
         const [
@@ -621,10 +837,15 @@ class _HomeScreenState extends State<HomeScreen> {
         : null;
 
     Widget content;
+
     if (_activeTool == 'Precut') {
       final maxDur = seg?.sourceDurationMs ?? 15000.0;
-      final startVal = (seg?.startMs ?? 0.0).clamp(0.0, (maxDur - 200).clamp(0.0, maxDur)).toDouble();
-      final endVal = (seg?.endMs ?? maxDur).clamp((startVal + 200).clamp(0.0, maxDur), maxDur).toDouble();
+      final startVal = (seg?.startMs ?? 0.0)
+          .clamp(0.0, (maxDur - 200).clamp(0.0, maxDur))
+          .toDouble();
+      final endVal = (seg?.endMs ?? maxDur)
+          .clamp((startVal + 200).clamp(0.0, maxDur), maxDur)
+          .toDouble();
 
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -635,7 +856,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text(
                   hasSeg
                       ? 'Cut/Trim Clip ${_selectedSegmentIndex + 1}: ${_formatSec(seg!.startMs)} → ${_formatSec(seg.endMs)}'
-                      : 'Pehle video add karein',
+                      : 'Pehle + se video add karein',
                   style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),
@@ -696,34 +917,19 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
         ],
       );
-    } else if (_activeTool == 'Effect') {
+    } else if (_activeTool == 'Volume') {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      ...List.generate(_filters.length, (i) {
-                        final f = _filters[i];
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            label: Text(f.name, style: const TextStyle(fontSize: 11)),
-                            selected: _selectedFilterIndex == i,
-                            onSelected: (_) => setState(() => _selectedFilterIndex = i),
-                          ),
-                        );
-                      }),
-                      FilterChip(
-                        label: const Text('Glow', style: TextStyle(fontSize: 11)),
-                        selected: _pulseEffectEnabled,
-                        onSelected: (v) => setState(() => _pulseEffectEnabled = v),
-                      ),
-                    ],
+                child: Text(
+                  'Volume: ${_volumePercent.round()}%${_volumePercent > 100 ? ' (Boost)' : ''}',
+                  style: TextStyle(
+                    color: _volumePercent > 100 ? Colors.greenAccent : Colors.amber,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
@@ -734,6 +940,235 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: const Icon(Icons.close, color: Colors.white54, size: 16),
               ),
             ],
+          ),
+          Row(
+            children: [
+              const Text('0%', style: TextStyle(color: Colors.white54, fontSize: 10)),
+              Expanded(
+                child: Slider(
+                  value: _volumePercent.clamp(0.0, 200.0).toDouble(),
+                  min: 0.0,
+                  max: 200.0,
+                  divisions: 40,
+                  activeColor: _volumePercent > 100 ? Colors.greenAccent : Colors.amber,
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) async {
+                    setState(() {
+                      _volumePercent = v;
+                      _isMuted = v <= 0.0;
+                    });
+                    await _applyAudioSettingsToPlayer();
+                  },
+                ),
+              ),
+              const Text('200%', style: TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [0.0, 50.0, 100.0, 150.0, 200.0].map((preset) {
+                final sel = (_volumePercent - preset).abs() < 2;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text('${preset.round()}%', style: const TextStyle(fontSize: 11)),
+                    selected: sel,
+                    onSelected: (_) async {
+                      setState(() {
+                        _volumePercent = preset;
+                        _isMuted = preset <= 0.0;
+                      });
+                      await _applyAudioSettingsToPlayer();
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Speed') {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Speed: ${_playbackSpeed.toStringAsFixed(2)}x (${_playbackSpeed < 1.0 ? 'Slow' : (_playbackSpeed > 1.0 ? 'Fast' : 'Normal')})',
+                  style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              const Text('0.25x', style: TextStyle(color: Colors.white54, fontSize: 10)),
+              Expanded(
+                child: Slider(
+                  value: _playbackSpeed.clamp(0.25, 3.0).toDouble(),
+                  min: 0.25,
+                  max: 3.0,
+                  divisions: 22,
+                  activeColor: Colors.amber,
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) async {
+                    setState(() => _playbackSpeed = v);
+                    await _applyAudioSettingsToPlayer();
+                  },
+                ),
+              ),
+              const Text('3.0x', style: TextStyle(color: Colors.amber, fontSize: 10)),
+            ],
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [0.5, 0.75, 1.0, 1.25, 1.5, 2.0].map((sp) {
+                final sel = (_playbackSpeed - sp).abs() < 0.03;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text('${sp}x', style: const TextStyle(fontSize: 11)),
+                    selected: sel,
+                    onSelected: (_) async {
+                      setState(() => _playbackSpeed = sp);
+                      await _applyAudioSettingsToPlayer();
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Voice Enhance') {
+      final activeVoice = _voicePresets[_selectedVoiceIndex.clamp(0, _voicePresets.length - 1)];
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Voice Enhance: ${activeVoice.name} (${activeVoice.tag})',
+                  style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 54,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _voicePresets.length,
+              itemBuilder: (ctx, i) {
+                final vp = _voicePresets[i];
+                final sel = _selectedVoiceIndex == i;
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedVoiceIndex = i),
+                  child: Container(
+                    width: 82,
+                    margin: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: sel ? Colors.amber.withValues(alpha: 0.22) : const Color(0xFF0E1015),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: sel ? Colors.amber : Colors.white12),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(vp.icon, color: vp.color, size: 18),
+                        const SizedBox(height: 2),
+                        Text(
+                          vp.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          Row(
+            children: [
+              const Text('Clarity', style: TextStyle(color: Colors.white70, fontSize: 11)),
+              Expanded(
+                child: Slider(
+                  value: _voiceClarity,
+                  min: 0,
+                  max: 100,
+                  activeColor: Colors.greenAccent,
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) => setState(() => _voiceClarity = v),
+                ),
+              ),
+              Text('${_voiceClarity.round()}%', style: const TextStyle(color: Colors.greenAccent, fontSize: 11)),
+            ],
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Filter') {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Filters (${_filters.length}): ${_filters[_selectedFilterIndex].name}',
+                  style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              FilterChip(
+                label: const Text('Glow', style: TextStyle(fontSize: 10)),
+                selected: _pulseEffectEnabled,
+                onSelected: (v) => setState(() => _pulseEffectEnabled = v),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: List.generate(_filters.length, (i) {
+                final f = _filters[i];
+                final sel = _selectedFilterIndex == i;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text(f.name, style: const TextStyle(fontSize: 11)),
+                    selected: sel,
+                    onSelected: (_) => setState(() => _selectedFilterIndex = i),
+                  ),
+                );
+              }),
+            ),
           ),
           Row(
             children: [
@@ -750,6 +1185,109 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               Text(_brightnessOffset.round().toString(), style: const TextStyle(color: Colors.amber, fontSize: 11)),
             ],
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Background') {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _useCustomBgImage && _customBgImage != null
+                      ? 'Background: Gallery Image'
+                      : 'Backgrounds (${_backgrounds.length}): ${_backgrounds[_selectedBgIndex].name}',
+                  style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.cyanAccent,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: const Size(0, 28),
+                ),
+                onPressed: _pickCustomBackgroundFromGallery,
+                icon: const Icon(Icons.photo_library, size: 14),
+                label: const Text('Gallery', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 46,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _backgrounds.length + 1,
+              itemBuilder: (ctx, i) {
+                if (i == 0) {
+                  final active = _useCustomBgImage && _customBgImage != null;
+                  return GestureDetector(
+                    onTap: _pickCustomBackgroundFromGallery,
+                    child: Container(
+                      width: 62,
+                      margin: const EdgeInsets.only(right: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0E1015),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: active ? Colors.cyanAccent : Colors.white24,
+                          width: active ? 2 : 1,
+                        ),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_photo_alternate, color: Colors.cyanAccent, size: 16),
+                          Text('Gallery', style: TextStyle(color: Colors.white, fontSize: 9)),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                final bgIdx = i - 1;
+                final bg = _backgrounds[bgIdx];
+                final active = !_useCustomBgImage && _selectedBgIndex == bgIdx;
+                return GestureDetector(
+                  onTap: () => setState(() {
+                    _useCustomBgImage = false;
+                    _selectedBgIndex = bgIdx;
+                  }),
+                  child: Container(
+                    width: 58,
+                    margin: const EdgeInsets.only(right: 6),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: bg.colors),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: active ? Colors.amber : Colors.white24,
+                        width: active ? 2 : 1,
+                      ),
+                    ),
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                        color: Colors.black45,
+                        child: Text(
+                          bg.name,
+                          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ],
       );
@@ -859,23 +1397,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               }).toList(),
             ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _recordMarked ? 'Voiceover marker ON' : 'Voiceover marker',
-                style: const TextStyle(color: Colors.white54, fontSize: 11),
-              ),
-              InkWell(
-                onTap: () => setState(() => _recordMarked = !_recordMarked),
-                child: Text(
-                  _recordMarked ? 'Unmark VO' : 'Mark VO',
-                  style: const TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
           ),
         ],
       );
@@ -1037,7 +1558,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              // '+' button (add video / second video)
+              // '+' button
               GestureDetector(
                 onTap: _addVideoClip,
                 child: Container(
@@ -1087,7 +1608,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              // Filmstrip with vertical cursor line (InShot style)
+              // Filmstrip with vertical cursor line
               Expanded(
                 child: GestureDetector(
                   onHorizontalDragUpdate: hasVideo
@@ -1186,7 +1707,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                         ),
-                        // Lamba sa vertical cursor line (InShot jaisa)
                         if (hasVideo)
                           LayoutBuilder(
                             builder: (ctx, constraints) {
@@ -1229,9 +1749,7 @@ class _HomeScreenState extends State<HomeScreen> {
               max: totalMs > 0 ? totalMs : 1.0,
               activeColor: Colors.white,
               inactiveColor: Colors.white24,
-              onChanged: hasVideo
-                  ? (val) => _seekToCursor(val)
-                  : null,
+              onChanged: hasVideo ? (val) => _seekToCursor(val) : null,
             ),
           ),
           Row(
@@ -1324,7 +1842,7 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
         child: Column(
           children: [
-            // Bada Video Preview Area
+            // Bada Video Preview Area with Background & Filter
             Expanded(
               flex: _expandPreview ? 8 : 6,
               child: Container(
@@ -1344,6 +1862,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
+                                  _buildBackgroundLayer(),
                                   _applyColorAndAdjust(
                                     FittedBox(
                                       fit: _fitMode ? BoxFit.contain : BoxFit.cover,
@@ -1425,26 +1944,36 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ],
                               ),
                             )
-                          : Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.video_library_outlined, color: Colors.amber, size: 42),
-                                const SizedBox(height: 8),
-                                const Text(
-                                  'Short ya badi video add karein',
-                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                                ),
-                                const SizedBox(height: 8),
-                                ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.amber,
-                                    foregroundColor: Colors.black,
+                          : ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  _buildBackgroundLayer(),
+                                  Container(color: Colors.black38),
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.video_library_outlined, color: Colors.amber, size: 42),
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                        'Short ya badi video add karein',
+                                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.amber,
+                                          foregroundColor: Colors.black,
+                                        ),
+                                        onPressed: _addVideoClip,
+                                        icon: const Icon(Icons.add_circle_outline, size: 18),
+                                        label: const Text('Add Video', style: TextStyle(fontWeight: FontWeight.bold)),
+                                      ),
+                                    ],
                                   ),
-                                  onPressed: _addVideoClip,
-                                  icon: const Icon(Icons.add_circle_outline, size: 18),
-                                  label: const Text('Add Video', style: TextStyle(fontWeight: FontWeight.bold)),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                     ),
                   ),
@@ -1512,10 +2041,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
 
-            // Sirf tool tap karne par khulne wala drawer
+            // Tool tap karne par khulne wala drawer
             _buildActiveToolDrawer(),
 
-            // Neeche Clean Tools Bar
+            // Neeche Icon + Label Tools Bar
             Container(
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
@@ -1530,7 +2059,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       borderRadius: BorderRadius.circular(8),
                       onTap: () => _onBottomToolTap(tool.id),
                       child: Container(
-                        width: 62,
+                        width: 66,
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
