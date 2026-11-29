@@ -300,6 +300,18 @@ class _HomeScreenState extends State<HomeScreen> {
     _VoicePreset(id: 'bass', name: 'Bass Boost', tag: 'Heavy Low', icon: Icons.speaker, color: Colors.pinkAccent),
   ];
 
+  // Overlay Text Colors
+  static const List<Color> _textColors = [
+    Colors.white,
+    Colors.amber,
+    Colors.redAccent,
+    Colors.greenAccent,
+    Colors.cyanAccent,
+    Colors.pinkAccent,
+    Colors.orangeAccent,
+    Colors.black,
+  ];
+
   static const List<_StickerItem> _stickersList = [
     _StickerItem(id: 'fire', label: 'Fire', icon: Icons.local_fire_department, color: Colors.deepOrange),
     _StickerItem(id: 'crown', label: 'Crown', icon: Icons.workspace_premium, color: Colors.amber),
