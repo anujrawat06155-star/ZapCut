@@ -214,10 +214,10 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       final pos = _controller!.value.position.inMilliseconds.toDouble();
       final effectiveEnd = (_splitPointMs != null && _activeSegment == 1)
-          ? _splitPointMs!.clamp(_trimStartMs + 200, _trimEndMs)
+          ? _splitPointMs!.clamp(_trimStartMs + 200, _trimEndMs).toDouble()
           : _trimEndMs;
       final effectiveStart = (_splitPointMs != null && _activeSegment == 2)
-          ? _splitPointMs!.clamp(_trimStartMs, _trimEndMs - 200)
+          ? _splitPointMs!.clamp(_trimStartMs, _trimEndMs - 200).toDouble()
           : _trimStartMs;
 
       if (_controller!.value.isPlaying && pos >= effectiveEnd) {
@@ -260,7 +260,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _setTrimStartToCurrent() async {
     if (_controller == null) return;
     final current = _controller!.value.position.inMilliseconds.toDouble();
-    final nextStart = current.clamp(0, (_trimEndMs - 300).clamp(0, _totalDurationMs));
+    final nextStart = current
+        .clamp(0.0, (_trimEndMs - 300).clamp(0.0, _totalDurationMs))
+        .toDouble();
     setState(() => _trimStartMs = nextStart);
     await _controller!.seekTo(Duration(milliseconds: nextStart.round()));
   }
@@ -268,7 +270,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _setTrimEndToCurrent() async {
     if (_controller == null) return;
     final current = _controller!.value.position.inMilliseconds.toDouble();
-    final nextEnd = current.clamp((_trimStartMs + 300).clamp(0, _totalDurationMs), _totalDurationMs);
+    final nextEnd = current
+        .clamp((_trimStartMs + 300).clamp(0.0, _totalDurationMs), _totalDurationMs)
+        .toDouble();
     setState(() => _trimEndMs = nextEnd);
   }
 
@@ -283,7 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
-    final cutMs = current.clamp(minSplit, maxSplit);
+    final cutMs = current.clamp(minSplit, maxSplit).toDouble();
     setState(() {
       _splitPointMs = cutMs;
       _activeSegment = 1;
@@ -460,7 +464,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final currentMs = _controller!.value.position.inMilliseconds
         .toDouble()
-        .clamp(0.0, _totalDurationMs);
+        .clamp(0.0, _totalDurationMs)
+        .toDouble();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -637,6 +642,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSubToolControls() {
     if (_subTool == 'Trim') {
+      final startSliderValue = _trimStartMs
+          .clamp(0.0, (_trimEndMs - 200).clamp(0.0, _totalDurationMs))
+          .toDouble();
+      final startSliderMax =
+          (_trimEndMs - 200).clamp(200.0, _totalDurationMs).toDouble();
+      final endSliderValue = _trimEndMs
+          .clamp((_trimStartMs + 200).clamp(0.0, _totalDurationMs), _totalDurationMs)
+          .toDouble();
+      final endSliderMin = (_trimStartMs + 200)
+          .clamp(0.0, (_totalDurationMs - 200).clamp(200.0, _totalDurationMs))
+          .toDouble();
+
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -649,9 +666,9 @@ class _HomeScreenState extends State<HomeScreen> {
               const Text('Start', style: TextStyle(color: Colors.white70, fontSize: 11)),
               Expanded(
                 child: Slider(
-                  value: _trimStartMs.clamp(0, (_trimEndMs - 200).clamp(0, _totalDurationMs)),
-                  min: 0,
-                  max: (_trimEndMs - 200).clamp(200, _totalDurationMs),
+                  value: startSliderValue,
+                  min: 0.0,
+                  max: startSliderMax,
                   activeColor: Colors.amber,
                   inactiveColor: Colors.white24,
                   onChanged: (v) async {
@@ -668,8 +685,8 @@ class _HomeScreenState extends State<HomeScreen> {
               const Text('End  ', style: TextStyle(color: Colors.white70, fontSize: 11)),
               Expanded(
                 child: Slider(
-                  value: _trimEndMs.clamp((_trimStartMs + 200).clamp(0, _totalDurationMs), _totalDurationMs),
-                  min: (_trimStartMs + 200).clamp(0, (_totalDurationMs - 200).clamp(200, _totalDurationMs)),
+                  value: endSliderValue,
+                  min: endSliderMin,
                   max: _totalDurationMs,
                   activeColor: Colors.greenAccent,
                   inactiveColor: Colors.white24,
@@ -1233,7 +1250,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 child: Center(
                   child: AspectRatio(
-                    aspectRatio: activeAspect.clamp(0.4, 2.5),
+                    aspectRatio: activeAspect.clamp(0.4, 2.5).toDouble(),
                     child: GestureDetector(
                       onTap: () {
                         if (hasVideo) {
