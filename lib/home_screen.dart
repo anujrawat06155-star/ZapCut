@@ -10,12 +10,16 @@ class _RatioOption {
   final String shortTag;
   final double ratio;
   final bool isQuick;
+  final IconData platformIcon;
+  final Color platformColor;
 
   const _RatioOption({
     required this.label,
     required this.shortTag,
     required this.ratio,
     this.isQuick = false,
+    this.platformIcon = Icons.aspect_ratio,
+    this.platformColor = Colors.amber,
   });
 }
 
@@ -165,6 +169,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final AudioPlayer _audioPlayer = AudioPlayer();
   final TextEditingController _textInputController =
       TextEditingController(text: 'ZapCut Reel');
+  final TextEditingController _thumbnailTitleController =
+      TextEditingController(text: 'BIG REVEAL!');
 
   VideoPlayerController? _controller;
   String? _loadedFilePath;
@@ -174,23 +180,152 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _expandPreview = false;
 
+  // Pro Thumbnail Studio state
+  bool _thumbnailModeActive = false;
+  bool _showThumbnailBanner = true;
+  String _thumbnailBadge = 'CLICKBAIT';
+  Alignment _thumbnailTitleAlign = Alignment.topLeft;
+  double _thumbnailFontSize = 15.0;
+  bool _thumbnailHighlightBox = true;
+  bool _isSavingThumbnail = false;
+
   // Smart Zoom & Emotion FX state
   double _previewZoomScale = 1.0;
   String _activeEmotionSoundTag = '';
   final Set<String> _fixedIssueIds = {};
 
+  // Zaroori Thumbnail & Canvas Sizes with Platform Icons
+  static const List<_RatioOption> _thumbnailSizes = [
+    _RatioOption(
+      label: '16:9 YouTube',
+      shortTag: '16:9',
+      ratio: 16 / 9,
+      isQuick: true,
+      platformIcon: Icons.smart_display,
+      platformColor: Colors.redAccent,
+    ),
+    _RatioOption(
+      label: '9:16 Reels/Shorts',
+      shortTag: '9:16',
+      ratio: 9 / 16,
+      isQuick: true,
+      platformIcon: Icons.play_circle_fill,
+      platformColor: Colors.pinkAccent,
+    ),
+    _RatioOption(
+      label: '4:5 Post',
+      shortTag: '4:5',
+      ratio: 4 / 5,
+      isQuick: true,
+      platformIcon: Icons.view_agenda,
+      platformColor: Colors.cyanAccent,
+    ),
+    _RatioOption(
+      label: '1:1 Square',
+      shortTag: '1:1',
+      ratio: 1 / 1,
+      isQuick: true,
+      platformIcon: Icons.crop_square,
+      platformColor: Colors.greenAccent,
+    ),
+    _RatioOption(
+      label: '3:4 Portrait',
+      shortTag: '3:4',
+      ratio: 3 / 4,
+      platformIcon: Icons.portrait,
+      platformColor: Colors.purpleAccent,
+    ),
+    _RatioOption(
+      label: '2.35:1 Cinema',
+      shortTag: '2.35:1',
+      ratio: 2.35 / 1,
+      platformIcon: Icons.movie_filter,
+      platformColor: Colors.amber,
+    ),
+  ];
+
   static const List<_RatioOption> _allRatios = [
-    _RatioOption(label: '9:16', shortTag: '9:16', ratio: 9 / 16, isQuick: true),
-    _RatioOption(label: '4:5', shortTag: '4:5', ratio: 4 / 5, isQuick: true),
-    _RatioOption(label: '1:1', shortTag: '1:1', ratio: 1 / 1, isQuick: true),
-    _RatioOption(label: '16:9', shortTag: '16:9', ratio: 16 / 9, isQuick: true),
-    _RatioOption(label: '3:4', shortTag: '3:4', ratio: 3 / 4),
-    _RatioOption(label: '4:3', shortTag: '4:3', ratio: 4 / 3),
-    _RatioOption(label: '2:3', shortTag: '2:3', ratio: 2 / 3),
-    _RatioOption(label: '3:2', shortTag: '3:2', ratio: 3 / 2),
-    _RatioOption(label: '2.35:1', shortTag: '2.35:1', ratio: 2.35 / 1),
-    _RatioOption(label: '2.1:1', shortTag: '2.1:1', ratio: 2.1 / 1),
-    _RatioOption(label: '1:2', shortTag: '1:2', ratio: 1 / 2),
+    _RatioOption(
+      label: '9:16 Reels/Shorts',
+      shortTag: '9:16',
+      ratio: 9 / 16,
+      isQuick: true,
+      platformIcon: Icons.play_circle_fill,
+      platformColor: Colors.pinkAccent,
+    ),
+    _RatioOption(
+      label: '16:9 YouTube',
+      shortTag: '16:9',
+      ratio: 16 / 9,
+      isQuick: true,
+      platformIcon: Icons.smart_display,
+      platformColor: Colors.redAccent,
+    ),
+    _RatioOption(
+      label: '4:5 Post',
+      shortTag: '4:5',
+      ratio: 4 / 5,
+      isQuick: true,
+      platformIcon: Icons.view_agenda,
+      platformColor: Colors.cyanAccent,
+    ),
+    _RatioOption(
+      label: '1:1 Square',
+      shortTag: '1:1',
+      ratio: 1 / 1,
+      isQuick: true,
+      platformIcon: Icons.crop_square,
+      platformColor: Colors.greenAccent,
+    ),
+    _RatioOption(
+      label: '3:4 Portrait',
+      shortTag: '3:4',
+      ratio: 3 / 4,
+      platformIcon: Icons.portrait,
+      platformColor: Colors.purpleAccent,
+    ),
+    _RatioOption(
+      label: '4:3 TV',
+      shortTag: '4:3',
+      ratio: 4 / 3,
+      platformIcon: Icons.tv,
+      platformColor: Colors.lightBlueAccent,
+    ),
+    _RatioOption(
+      label: '2:3 Photo',
+      shortTag: '2:3',
+      ratio: 2 / 3,
+      platformIcon: Icons.photo,
+      platformColor: Colors.orangeAccent,
+    ),
+    _RatioOption(
+      label: '3:2 Camera',
+      shortTag: '3:2',
+      ratio: 3 / 2,
+      platformIcon: Icons.camera_alt,
+      platformColor: Colors.tealAccent,
+    ),
+    _RatioOption(
+      label: '2.35:1 Cinema',
+      shortTag: '2.35:1',
+      ratio: 2.35 / 1,
+      platformIcon: Icons.movie_filter,
+      platformColor: Colors.amber,
+    ),
+    _RatioOption(
+      label: '2.1:1 Wide',
+      shortTag: '2.1:1',
+      ratio: 2.1 / 1,
+      platformIcon: Icons.panorama_wide_angle,
+      platformColor: Colors.indigoAccent,
+    ),
+    _RatioOption(
+      label: '1:2 Tall',
+      shortTag: '1:2',
+      ratio: 1 / 2,
+      platformIcon: Icons.stay_current_portrait,
+      platformColor: Colors.limeAccent,
+    ),
   ];
 
   // 15 Filters
@@ -427,6 +562,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_ToolButtonSpec> _bottomTools = [
+    _ToolButtonSpec(id: 'Thumbnail', label: 'Thumbnail', icon: Icons.add_photo_alternate, accentColor: Colors.orangeAccent),
     _ToolButtonSpec(id: 'Magic Director', label: 'Director', icon: Icons.auto_fix_high, accentColor: Colors.amber),
     _ToolButtonSpec(id: 'Mistake Doctor', label: 'Doctor', icon: Icons.healing, accentColor: Colors.cyanAccent),
     _ToolButtonSpec(id: 'Story Maker', label: 'Story', icon: Icons.auto_stories, accentColor: Colors.greenAccent),
@@ -483,7 +619,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isAudioPlaying = false;
   final Set<String> _addedStickers = {};
 
-  String _activeTool = 'Magic Director';
+  String _activeTool = 'Thumbnail';
   bool _showToolDrawer = false;
 
   @override
@@ -610,6 +746,49 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _cursorMs = currentGlobal;
     });
+  }
+
+  Future<void> _pickThumbnailPhotoFromGallery() async {
+    final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
+    if (picked == null) return;
+    if (!mounted) return;
+    setState(() {
+      _customBgImage = File(picked.path);
+      _useCustomBgImage = true;
+      _thumbnailModeActive = true;
+      _showThumbnailBanner = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Gallery se thumbnail photo set ho gayi!')),
+    );
+  }
+
+  Future<void> _saveThumbnailImage() async {
+    if (_isSavingThumbnail) return;
+    setState(() => _isSavingThumbnail = true);
+    try {
+      if (_useCustomBgImage && _customBgImage != null) {
+        await Gal.putImage(_customBgImage!.path);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Thumbnail (${_selectedRatio.label}) gallery mein save ho gayi!')),
+        );
+      } else {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Gallery photo add karke Save Thumb dabayein, ya preset canvas use karein.'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Thumbnail save nahi ho paya: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSavingThumbnail = false);
+    }
   }
 
   List<_DirectorPlanItem> _buildMagicDirectorPlan() {
@@ -1090,6 +1269,18 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Widget _buildRatioChip(_RatioOption sz, bool sel, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: ChoiceChip(
+        avatar: Icon(sz.platformIcon, size: 14, color: sz.platformColor),
+        label: Text(sz.label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+        selected: sel,
+        onSelected: (_) => onTap(),
+      ),
+    );
+  }
+
   Widget _buildBackgroundLayer() {
     if (_useCustomBgImage && _customBgImage != null) {
       return Image.file(
@@ -1157,7 +1348,184 @@ class _HomeScreenState extends State<HomeScreen> {
 
     Widget content;
 
-    if (_activeTool == 'Magic Director') {
+    if (_activeTool == 'Thumbnail') {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.add_photo_alternate, color: Colors.orangeAccent, size: 16),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'ZapCut Pro Thumbnail Studio',
+                  style: TextStyle(color: Colors.orangeAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.cyanAccent,
+                  side: const BorderSide(color: Colors.cyanAccent),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  minimumSize: const Size(0, 25),
+                ),
+                onPressed: _pickThumbnailPhotoFromGallery,
+                icon: const Icon(Icons.photo_library, size: 13),
+                label: const Text('Gallery Photo', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(width: 4),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.orangeAccent,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  minimumSize: const Size(0, 25),
+                ),
+                onPressed: _isSavingThumbnail ? null : _saveThumbnailImage,
+                icon: const Icon(Icons.download, size: 13),
+                label: Text(
+                  _isSavingThumbnail ? 'Saving' : 'Save Thumb',
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          // Zaroori Thumbnail Sizes Bar with Platform Icons
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _thumbnailSizes.map((sz) {
+                final sel = _selectedRatio.shortTag == sz.shortTag && _fitMode;
+                return _buildRatioChip(
+                  sz,
+                  sel,
+                  () => setState(() {
+                    _selectedRatio = sz;
+                    _fitMode = true;
+                    _thumbnailModeActive = true;
+                  }),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _thumbnailTitleController,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Thumbnail headline likhein...',
+                    hintStyle: const TextStyle(color: Colors.white38),
+                    filled: true,
+                    fillColor: const Color(0xFF0E1015),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+                  ),
+                  onChanged: (_) => setState(() {
+                    _thumbnailModeActive = true;
+                    _showThumbnailBanner = true;
+                  }),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: 'Box Toggle',
+                onPressed: () => setState(() => _thumbnailHighlightBox = !_thumbnailHighlightBox),
+                icon: Icon(
+                  Icons.highlight_alt,
+                  color: _thumbnailHighlightBox ? Colors.amber : Colors.white38,
+                  size: 18,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Show/Hide',
+                onPressed: () => setState(() => _showThumbnailBanner = !_showThumbnailBanner),
+                icon: Icon(
+                  _showThumbnailBanner ? Icons.visibility : Icons.visibility_off,
+                  color: Colors.orangeAccent,
+                  size: 18,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              ChoiceChip(
+                label: const Text('Top', style: TextStyle(fontSize: 10)),
+                selected: _thumbnailTitleAlign == Alignment.topLeft,
+                onSelected: (_) => setState(() {
+                  _thumbnailTitleAlign = Alignment.topLeft;
+                  _thumbnailModeActive = true;
+                }),
+              ),
+              const SizedBox(width: 4),
+              ChoiceChip(
+                label: const Text('Center', style: TextStyle(fontSize: 10)),
+                selected: _thumbnailTitleAlign == Alignment.center,
+                onSelected: (_) => setState(() {
+                  _thumbnailTitleAlign = Alignment.center;
+                  _thumbnailModeActive = true;
+                }),
+              ),
+              const SizedBox(width: 4),
+              ChoiceChip(
+                label: const Text('Bottom', style: TextStyle(fontSize: 10)),
+                selected: _thumbnailTitleAlign == Alignment.bottomLeft,
+                onSelected: (_) => setState(() {
+                  _thumbnailTitleAlign = Alignment.bottomLeft;
+                  _thumbnailModeActive = true;
+                }),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: ['CLICKBAIT', 'TRUTH', 'SECRET', 'VS', 'PRO TIP', 'LIVE'].map((badge) {
+                      final sel = _thumbnailBadge == badge;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 5),
+                        child: ChoiceChip(
+                          label: Text(badge, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
+                          selected: sel,
+                          onSelected: (_) => setState(() {
+                            _thumbnailBadge = badge;
+                            _thumbnailModeActive = true;
+                            _showThumbnailBanner = true;
+                          }),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(
+            height: 22,
+            child: Slider(
+              value: _thumbnailFontSize.clamp(12.0, 24.0).toDouble(),
+              min: 12.0,
+              max: 24.0,
+              activeColor: Colors.orangeAccent,
+              inactiveColor: Colors.white24,
+              onChanged: (v) => setState(() => _thumbnailFontSize = v),
+            ),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Magic Director') {
       final plan = _buildMagicDirectorPlan();
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1922,16 +2290,13 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Row(
                 children: _allRatios.map((r) {
                   final sel = _selectedRatio.label == r.label;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(r.label, style: const TextStyle(fontSize: 11)),
-                      selected: sel,
-                      onSelected: (_) => setState(() {
-                        _selectedRatio = r;
-                        _fitMode = true;
-                      }),
-                    ),
+                  return _buildRatioChip(
+                    r,
+                    sel,
+                    () => setState(() {
+                      _selectedRatio = r;
+                      _fitMode = true;
+                    }),
                   );
                 }).toList(),
               ),
@@ -2396,6 +2761,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _textInputController.dispose();
+    _thumbnailTitleController.dispose();
     _audioPlayer.dispose();
     _controller?.dispose();
     super.dispose();
@@ -2464,7 +2830,7 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
         child: Column(
           children: [
-            // Bada Video Preview Area with Background, Filter & Zoom
+            // Bada Video / Thumbnail Preview Area
             Expanded(
               flex: _expandPreview ? 8 : 6,
               child: Container(
@@ -2502,6 +2868,31 @@ class _HomeScreenState extends State<HomeScreen> {
                                         decoration: BoxDecoration(
                                           border: Border.all(color: Colors.amber.withValues(alpha: 0.35)),
                                           borderRadius: BorderRadius.circular(8),
+                                        ),
+                                      ),
+                                    ),
+                                  if (_thumbnailModeActive &&
+                                      _showThumbnailBanner &&
+                                      _thumbnailTitleController.text.trim().isNotEmpty)
+                                    Align(
+                                      alignment: _thumbnailTitleAlign,
+                                      child: Container(
+                                        margin: const EdgeInsets.all(8),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: _thumbnailHighlightBox
+                                            ? BoxDecoration(
+                                                color: Colors.redAccent.withValues(alpha: 0.92),
+                                                borderRadius: BorderRadius.circular(6),
+                                                border: Border.all(color: Colors.amber, width: 1.2),
+                                              )
+                                            : null,
+                                        child: Text(
+                                          '$_thumbnailBadge • ${_thumbnailTitleController.text.trim()}',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: _thumbnailFontSize,
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -2573,6 +2964,31 @@ class _HomeScreenState extends State<HomeScreen> {
                                 children: [
                                   _buildBackgroundLayer(),
                                   Container(color: Colors.black38),
+                                  if (_thumbnailModeActive &&
+                                      _showThumbnailBanner &&
+                                      _thumbnailTitleController.text.trim().isNotEmpty)
+                                    Align(
+                                      alignment: _thumbnailTitleAlign,
+                                      child: Container(
+                                        margin: const EdgeInsets.all(8),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        decoration: _thumbnailHighlightBox
+                                            ? BoxDecoration(
+                                                color: Colors.redAccent.withValues(alpha: 0.92),
+                                                borderRadius: BorderRadius.circular(6),
+                                                border: Border.all(color: Colors.amber, width: 1.2),
+                                              )
+                                            : null,
+                                        child: Text(
+                                          '$_thumbnailBadge • ${_thumbnailTitleController.text.trim()}',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: _thumbnailFontSize,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
