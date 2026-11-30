@@ -174,6 +174,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   VideoPlayerController? _controller;
   String? _loadedFilePath;
+  bool _isSwitchingController = false;
+  bool _isDraggingTimeline = false;
+
   final List<_ClipSegment> _segments = [];
   int _selectedSegmentIndex = 0;
   double _cursorMs = 0.0;
@@ -330,7 +333,6 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
-  // 15 Filters
   static const List<_FilterPreset> _filters = [
     _FilterPreset(name: 'Clean', matrix: null),
     _FilterPreset(
@@ -461,7 +463,6 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
-  // 45 Backgrounds
   static final List<_BackgroundPreset> _backgrounds = List.generate(45, (idx) {
     final num = (idx + 1).toString().padLeft(2, '0');
     const palettes = [
@@ -488,7 +489,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   });
 
-  // Voice Enhance presets
   static const List<_VoicePreset> _voicePresets = [
     _VoicePreset(id: 'original', name: 'Clear Raw', tag: 'Natural', icon: Icons.graphic_eq, color: Colors.white),
     _VoicePreset(id: 'studio', name: 'Studio Mic', tag: 'Pro Vocal', icon: Icons.mic, color: Colors.amber),
@@ -500,7 +500,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _VoicePreset(id: 'bass', name: 'Bass Boost', tag: 'Heavy Low', icon: Icons.speaker, color: Colors.pinkAccent),
   ];
 
-  // Emotion Sound options
   static const List<_EmotionSoundOption> _emotionSoundOptions = [
     _EmotionSoundOption(
       id: 'victory',
@@ -536,7 +535,6 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
-  // Overlay Text Colors
   static const List<Color> _textColors = [
     Colors.white,
     Colors.amber,
@@ -589,34 +587,26 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isMuted = false;
   bool _isSaving = false;
 
-  // Volume 0% to 200%
   double _volumePercent = 100.0;
-
-  // Speed 0.25x to 3.0x
   double _playbackSpeed = 1.0;
 
-  // Background (0..44 preset or custom gallery image)
   int _selectedBgIndex = 0;
   File? _customBgImage;
   bool _useCustomBgImage = false;
 
-  // Voice Enhance
   int _selectedVoiceIndex = 0;
   double _voiceClarity = 50.0;
 
-  // Overlay Text
   bool _showOverlayText = false;
   Color _selectedTextColor = Colors.white;
   bool _textHasBackground = true;
   double _textFontSize = 18.0;
   Offset _textOffset = Offset.zero;
 
-  // Filter & Adjust
   int _selectedFilterIndex = 0;
   double _brightnessOffset = 0.0;
   bool _pulseEffectEnabled = false;
 
-  // Audio & Stickers
   String? _selectedAudioLabel;
   bool _isAudioPlaying = false;
   final Set<String> _addedStickers = {};
@@ -697,15 +687,28 @@ class _HomeScreenState extends State<HomeScreen> {
     final seg = _segments[index];
 
     if (_loadedFilePath != seg.file.path || _controller == null) {
-      await _controller?.dispose();
+      final oldCtrl = _controller;
+      _controller = null;
+      _loadedFilePath = null;
+      if (mounted) {
+        setState(() => _isSwitchingController = true);
+      }
+      await oldCtrl?.dispose();
+
       final ctrl = VideoPlayerController.file(seg.file);
       await ctrl.initialize();
       ctrl.setLooping(false);
       await ctrl.setVolume(_effectiveVolumeGain());
       await ctrl.setPlaybackSpeed(_playbackSpeed);
       ctrl.addListener(_onPlayerTick);
+
+      if (!mounted) {
+        await ctrl.dispose();
+        return;
+      }
       _controller = ctrl;
       _loadedFilePath = seg.file.path;
+      setState(() => _isSwitchingController = false);
     }
 
     final targetMs = (seekLocalMs ?? seg.startMs).clamp(seg.startMs, seg.endMs).round();
@@ -713,7 +716,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onPlayerTick() {
-    if (!mounted || _controller == null || !_controller!.value.isInitialized) return;
+    if (!mounted || _isDraggingTimeline || _controller == null || !_controller!.value.isInitialized) {
+      return;
+    }
     if (_segments.isEmpty) return;
 
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
@@ -745,9 +750,11 @@ class _HomeScreenState extends State<HomeScreen> {
         .clamp(0.0, _totalTimelineMs)
         .toDouble();
 
-    setState(() {
-      _cursorMs = currentGlobal;
-    });
+    if ((currentGlobal - _cursorMs).abs() >= 60.0) {
+      setState(() {
+        _cursorMs = currentGlobal;
+      });
+    }
   }
 
   Future<void> _pickThumbnailPhotoFromGallery() async {
@@ -760,9 +767,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _thumbnailModeActive = true;
       _showThumbnailBanner = true;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Gallery se thumbnail photo set ho gayi!')),
-    );
   }
 
   Future<void> _saveThumbnailImage() async {
@@ -833,26 +837,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _applyDirectorRecommendation(_DirectorPlanItem item) async {
-    await _seekToCursor(item.targetGlobalMs, selectSegment: true);
+    await _commitSeekToCursor(item.targetGlobalMs, selectSegment: true);
     if (item.actionType == 'cut') {
       await _splitAtCursor();
     } else if (item.actionType == 'zoom') {
       setState(() {
         _previewZoomScale = _previewZoomScale > 1.05 ? 1.0 : 1.25;
       });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Zoom ${_previewZoomScale}x सेट हो गया (${_formatSec(item.targetGlobalMs)})')),
-      );
     } else if (item.actionType == 'music') {
       _selectPresetTrack('Desi Energetic Beat');
     } else if (item.actionType == 'slowmo') {
       setState(() => _playbackSpeed = 0.5);
       await _applyAudioSettingsToPlayer();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Slow Motion 0.5x सक्रिय हो गया!')),
-      );
     }
   }
 
@@ -891,7 +887,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _fixMistakeWithOneTap(_MistakeIssue issue) async {
-    await _seekToCursor(issue.targetGlobalMs, selectSegment: true);
+    await _commitSeekToCursor(issue.targetGlobalMs, selectSegment: true);
     if (issue.id == 'shake_1') {
       setState(() {
         _previewZoomScale = 1.15;
@@ -911,10 +907,6 @@ class _HomeScreenState extends State<HomeScreen> {
         _fixedIssueIds.add(issue.id);
       });
     }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${issue.category}: ${issue.fixLabel} लागू हुआ!')),
-    );
   }
 
   Future<void> _arrangeStoryClipsInOrder() async {
@@ -960,10 +952,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     await _ensureControllerForSegment(0, seekLocalMs: _segments.first.startMs);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('क्लिप्स शुरुआत, बीच और अंत के क्रम में सज गईं!')),
-    );
   }
 
   Future<void> _applyEmotionSoundOption(_EmotionSoundOption opt) async {
@@ -981,16 +969,13 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
     await _applyAudioSettingsToPlayer();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${opt.emotionLabel}: ${opt.soundTitle} सेट हुआ')),
-    );
   }
 
   Future<void> _addVideoClip() async {
     final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
     if (picked == null) return;
 
+    await _controller?.pause();
     final tempCtrl = VideoPlayerController.file(File(picked.path));
     await tempCtrl.initialize();
     final durMs = tempCtrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
@@ -1025,12 +1010,21 @@ class _HomeScreenState extends State<HomeScreen> {
       _customBgImage = File(picked.path);
       _useCustomBgImage = true;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Gallery background set ho gaya!')),
-    );
   }
 
-  Future<void> _seekToCursor(double globalMs, {bool selectSegment = false}) async {
+  // Fast cursor preview during drag without heavy seekTo on every micro-pixel
+  void _previewCursorDuringDrag(double globalMs) {
+    if (_segments.isEmpty) return;
+    final clamped = globalMs.clamp(0.0, _totalTimelineMs).toDouble();
+    final loc = _locateAtTimeline(clamped);
+    setState(() {
+      _cursorMs = clamped;
+      _selectedSegmentIndex = loc.index;
+    });
+  }
+
+  // Commit seek to player after tap or drag release
+  Future<void> _commitSeekToCursor(double globalMs, {bool selectSegment = false}) async {
     if (_segments.isEmpty) return;
     final clamped = globalMs.clamp(0.0, _totalTimelineMs).toDouble();
     final loc = _locateAtTimeline(clamped);
@@ -1043,6 +1037,17 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     await _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs);
+  }
+
+  Future<void> _selectSegmentAtIndex(int index) async {
+    if (index < 0 || index >= _segments.length) return;
+    await _controller?.pause();
+    final startGlobal = _timelineOffsetOfSegmentStart(index);
+    setState(() {
+      _selectedSegmentIndex = index;
+      _cursorMs = startGlobal;
+    });
+    await _ensureControllerForSegment(index, seekLocalMs: _segments[index].startMs);
   }
 
   Future<void> _splitAtCursor() async {
@@ -1087,10 +1092,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _segments.replaceRange(idx, idx + 1, [firstPart, secondPart]);
       _selectedSegmentIndex = idx + 1;
     });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Cursor par split ho gaya (${_formatSec(_cursorMs)})!')),
-    );
   }
 
   Future<void> _deleteSelectedSegment() async {
@@ -1121,11 +1122,6 @@ class _HomeScreenState extends State<HomeScreen> {
       await _controller?.dispose();
       _controller = null;
     }
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Selected clip hissa delete ho gaya.')),
-    );
   }
 
   Future<void> _setTrimInAtCursor() async {
@@ -1142,7 +1138,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _selectedSegmentIndex = idx;
       _cursorMs = _timelineOffsetOfSegmentStart(idx);
     });
-    await _ensureControllerForSegment(idx, seekLocalMs: nextStart);
+    await _controller?.seekTo(Duration(milliseconds: nextStart.round()));
   }
 
   Future<void> _setTrimOutAtCursor() async {
@@ -1168,9 +1164,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _selectedAudioLabel = trackName;
       _isAudioPlaying = false;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Track "$trackName" selected.')),
-    );
   }
 
   Future<void> _toggleAudioPlayPause() async {
@@ -2532,12 +2525,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSegmentFilmCells(_ClipSegment seg, bool isSelected, int index) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: isSelected
-              ? [const Color(0xFF283148), const Color(0xFF1A2030)]
-              : [const Color(0xFF1E2330), const Color(0xFF151822)],
+              ? [const Color(0xFF2D3854), const Color(0xFF1A2133)]
+              : [const Color(0xFF1E2433), const Color(0xFF151924)],
         ),
       ),
       child: Row(
@@ -2545,19 +2538,34 @@ class _HomeScreenState extends State<HomeScreen> {
           Icon(
             Icons.movie_creation_outlined,
             size: 14,
-            color: isSelected ? Colors.amber : Colors.white54,
+            color: isSelected ? Colors.amber : Colors.white60,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 5),
           Expanded(
-            child: Text(
-              'Clip ${index + 1} (${_formatSec(seg.durationMs)})',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: isSelected ? Colors.white : Colors.white70,
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Clip ${index + 1}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isSelected ? Colors.amber : Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  '${_formatSec(seg.startMs)} - ${_formatSec(seg.endMs)} (${_formatSec(seg.durationMs)})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 9,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -2632,99 +2640,126 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              // Interactive Scrubbing Timeline with White Cursor Line
+              // Scrollable Full-Clip Strip + Cursor Scrubbing
               Expanded(
                 child: LayoutBuilder(
                   builder: (ctx, constraints) {
-                    final trackWidth = constraints.maxWidth.clamp(40.0, 2000.0);
-                    return GestureDetector(
-                      onHorizontalDragStart: hasVideo
-                          ? (_) async {
-                              if (_controller != null && _controller!.value.isPlaying) {
-                                await _controller!.pause();
-                              }
-                            }
-                          : null,
-                      onHorizontalDragUpdate: hasVideo
-                          ? (details) {
-                              final deltaMs = (details.delta.dx / trackWidth) * totalMs;
-                              _seekToCursor(_cursorMs + deltaMs, selectSegment: true);
-                            }
-                          : null,
-                      onTapDown: hasVideo
-                          ? (details) {
-                              final localX = details.localPosition.dx.clamp(0.0, trackWidth);
-                              final targetMs = (localX / trackWidth) * totalMs;
-                              _seekToCursor(targetMs, selectSegment: true);
-                            }
-                          : null,
-                      child: SizedBox(
-                        height: 56,
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child: hasVideo
-                                  ? Row(
-                                      children: List.generate(_segments.length, (i) {
-                                        final seg = _segments[i];
-                                        final isSelected = i == _selectedSegmentIndex;
-                                        final flexVal =
-                                            (seg.durationMs / 100).round().clamp(1, 1000);
-                                        return Expanded(
-                                          flex: flexVal,
-                                          child: Container(
-                                            margin: const EdgeInsets.symmetric(horizontal: 1),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFF1A1E29),
-                                              borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(
-                                                color: isSelected ? Colors.white : Colors.white24,
-                                                width: isSelected ? 1.8 : 1.0,
+                    final viewportWidth = constraints.maxWidth.clamp(40.0, 2000.0);
+                    double totalStripWidth = viewportWidth;
+                    if (hasVideo) {
+                      double sumW = 0;
+                      for (final seg in _segments) {
+                        final w = (seg.durationMs / 1000.0) * 26.0;
+                        sumW += w.clamp(112.0, 260.0);
+                      }
+                      totalStripWidth = sumW < viewportWidth ? viewportWidth : sumW;
+                    }
+
+                    return SizedBox(
+                      height: 56,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: GestureDetector(
+                          onHorizontalDragStart: hasVideo
+                              ? (_) async {
+                                  _isDraggingTimeline = true;
+                                  if (_controller != null && _controller!.value.isPlaying) {
+                                    await _controller!.pause();
+                                  }
+                                }
+                              : null,
+                          onHorizontalDragUpdate: hasVideo
+                              ? (details) {
+                                  final deltaMs = (details.delta.dx / totalStripWidth) * totalMs;
+                                  _previewCursorDuringDrag(_cursorMs + deltaMs);
+                                }
+                              : null,
+                          onHorizontalDragEnd: hasVideo
+                              ? (_) async {
+                                  _isDraggingTimeline = false;
+                                  await _commitSeekToCursor(_cursorMs, selectSegment: true);
+                                }
+                              : null,
+                          onTapUp: hasVideo
+                              ? (details) async {
+                                  final localX = details.localPosition.dx.clamp(0.0, totalStripWidth);
+                                  final targetMs = (localX / totalStripWidth) * totalMs;
+                                  await _commitSeekToCursor(targetMs, selectSegment: true);
+                                }
+                              : null,
+                          child: SizedBox(
+                            width: totalStripWidth,
+                            height: 56,
+                            child: Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: hasVideo
+                                      ? Row(
+                                          children: List.generate(_segments.length, (i) {
+                                            final seg = _segments[i];
+                                            final isSelected = i == _selectedSegmentIndex;
+                                            final rawW = (seg.durationMs / 1000.0) * 26.0;
+                                            final segW = rawW.clamp(112.0, 260.0);
+                                            return GestureDetector(
+                                              onTap: () => _selectSegmentAtIndex(i),
+                                              child: Container(
+                                                width: segW,
+                                                height: 54,
+                                                margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFF1A1E29),
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  border: Border.all(
+                                                    color: isSelected ? Colors.amber : Colors.white24,
+                                                    width: isSelected ? 2.0 : 1.0,
+                                                  ),
+                                                ),
+                                                child: ClipRRect(
+                                                  borderRadius: BorderRadius.circular(5),
+                                                  child: _buildSegmentFilmCells(seg, isSelected, i),
+                                                ),
                                               ),
-                                            ),
-                                            child: ClipRRect(
-                                              borderRadius: BorderRadius.circular(5),
-                                              child: _buildSegmentFilmCells(seg, isSelected, i),
+                                            );
+                                          }),
+                                        )
+                                      : Container(
+                                          width: viewportWidth,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF181B24),
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: Colors.white12),
+                                          ),
+                                          child: const Center(
+                                            child: Text(
+                                              '+ dabakar short ya badi video add karein',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(color: Colors.white54, fontSize: 11),
                                             ),
                                           ),
-                                        );
-                                      }),
-                                    )
-                                  : Container(
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF181B24),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: Colors.white12),
-                                      ),
-                                      child: const Center(
-                                        child: Text(
-                                          '+ dabakar short ya badi video add karein',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(color: Colors.white54, fontSize: 11),
+                                        ),
+                                ),
+                                if (hasVideo)
+                                  Positioned(
+                                    left: (totalStripWidth * ratioFraction).clamp(0.0, totalStripWidth - 3),
+                                    top: -2,
+                                    bottom: -2,
+                                    child: IgnorePointer(
+                                      child: Container(
+                                        width: 3,
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(2),
+                                          boxShadow: const [
+                                            BoxShadow(color: Colors.black87, blurRadius: 3),
+                                          ],
                                         ),
                                       ),
                                     ),
-                            ),
-                            if (hasVideo)
-                              Positioned(
-                                left: (trackWidth * ratioFraction).clamp(0.0, trackWidth - 3),
-                                top: -3,
-                                bottom: -3,
-                                child: IgnorePointer(
-                                  child: Container(
-                                    width: 3,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(2),
-                                      boxShadow: const [
-                                        BoxShadow(color: Colors.black87, blurRadius: 3),
-                                      ],
-                                    ),
                                   ),
-                                ),
-                              ),
-                          ],
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     );
@@ -2744,7 +2779,18 @@ class _HomeScreenState extends State<HomeScreen> {
               max: totalMs > 0 ? totalMs : 1.0,
               activeColor: Colors.white,
               inactiveColor: Colors.white24,
-              onChanged: hasVideo ? (val) => _seekToCursor(val, selectSegment: true) : null,
+              onChanged: hasVideo
+                  ? (val) {
+                      _isDraggingTimeline = true;
+                      _previewCursorDuringDrag(val);
+                    }
+                  : null,
+              onChangeEnd: hasVideo
+                  ? (val) async {
+                      _isDraggingTimeline = false;
+                      await _commitSeekToCursor(val, selectSegment: true);
+                    }
+                  : null,
             ),
           ),
           Row(
@@ -2778,6 +2824,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final hasVideo = _segments.isNotEmpty &&
+        !_isSwitchingController &&
         _controller != null &&
         _controller!.value.isInitialized;
     final activeAspect = _fitMode
@@ -2838,7 +2885,6 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
         child: Column(
           children: [
-            // Bada Video / Thumbnail Preview Area
             Expanded(
               flex: _expandPreview ? 8 : 6,
               child: Container(
@@ -2865,7 +2911,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                       child: SizedBox(
                                         width: _controller!.value.size.width,
                                         height: _controller!.value.size.height,
-                                        child: VideoPlayer(_controller!),
+                                        child: VideoPlayer(
+                                          _controller!,
+                                          key: ValueKey(_loadedFilePath),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -2965,69 +3014,72 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ],
                               ),
                             )
-                          : ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  _buildBackgroundLayer(),
-                                  Container(color: Colors.black38),
-                                  if (_thumbnailModeActive &&
-                                      _showThumbnailBanner &&
-                                      _thumbnailTitleController.text.trim().isNotEmpty)
-                                    Align(
-                                      alignment: _thumbnailTitleAlign,
-                                      child: Container(
-                                        margin: const EdgeInsets.all(8),
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: _thumbnailHighlightBox
-                                            ? BoxDecoration(
-                                                color: Colors.redAccent.withValues(alpha: 0.92),
-                                                borderRadius: BorderRadius.circular(6),
-                                                border: Border.all(color: Colors.amber, width: 1.2),
-                                              )
-                                            : null,
-                                        child: Text(
-                                          '$_thumbnailBadge • ${_thumbnailTitleController.text.trim()}',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: _thumbnailFontSize,
-                                            fontWeight: FontWeight.bold,
+                          : _isSwitchingController
+                              ? const Center(
+                                  child: CircularProgressIndicator(color: Colors.amber),
+                                )
+                              : ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      _buildBackgroundLayer(),
+                                      Container(color: Colors.black38),
+                                      if (_thumbnailModeActive &&
+                                          _showThumbnailBanner &&
+                                          _thumbnailTitleController.text.trim().isNotEmpty)
+                                        Align(
+                                          alignment: _thumbnailTitleAlign,
+                                          child: Container(
+                                            margin: const EdgeInsets.all(8),
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                            decoration: _thumbnailHighlightBox
+                                                ? BoxDecoration(
+                                                    color: Colors.redAccent.withValues(alpha: 0.92),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    border: Border.all(color: Colors.amber, width: 1.2),
+                                                  )
+                                                : null,
+                                            child: Text(
+                                              '$_thumbnailBadge • ${_thumbnailTitleController.text.trim()}',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: _thumbnailFontSize,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ),
-                                  Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.video_library_outlined, color: Colors.amber, size: 42),
-                                      const SizedBox(height: 8),
-                                      const Text(
-                                        'Short ya badi video add karein',
-                                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      ElevatedButton.icon(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.amber,
-                                          foregroundColor: Colors.black,
-                                        ),
-                                        onPressed: _addVideoClip,
-                                        icon: const Icon(Icons.add_circle_outline, size: 18),
-                                        label: const Text('Add Video', style: TextStyle(fontWeight: FontWeight.bold)),
+                                      Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          const Icon(Icons.video_library_outlined, color: Colors.amber, size: 42),
+                                          const SizedBox(height: 8),
+                                          const Text(
+                                            'Short ya badi video add karein',
+                                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          ElevatedButton.icon(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor: Colors.amber,
+                                              foregroundColor: Colors.black,
+                                            ),
+                                            onPressed: _addVideoClip,
+                                            icon: const Icon(Icons.add_circle_outline, size: 18),
+                                            label: const Text('Add Video', style: TextStyle(fontWeight: FontWeight.bold)),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                ],
-                              ),
-                            ),
+                                ),
                     ),
                   ),
                 ),
               ),
             ),
 
-            // Play / Undo / Expand row
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -3089,10 +3141,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
 
-            // Tool tap karne par khulne wala drawer
             _buildActiveToolDrawer(),
 
-            // Neeche Icon + Label Tools Bar
             Container(
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
@@ -3133,7 +3183,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Sabse neeche '+' | 'Mute Clip' | Interactive Scrubbing Timeline + Cursor
             _buildInShotFilmstripTrack(),
           ],
         ),
