@@ -1,11 +1,9 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
 
 class _RatioOption {
   final String label;
@@ -90,7 +88,6 @@ class _ClipSegment {
   double startMs;
   double endMs;
   String storyRole;
-  List<Uint8List> stripFrames;
 
   _ClipSegment({
     required this.id,
@@ -99,7 +96,6 @@ class _ClipSegment {
     required this.startMs,
     required this.endMs,
     this.storyRole = 'Middle',
-    this.stripFrames = const [],
   });
 
   double get durationMs => (endMs - startMs).clamp(100.0, sourceDurationMs);
@@ -639,30 +635,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<List<Uint8List>> _extractFilmstripFrames(String videoPath, double durationMs) async {
-    final frames = <Uint8List>[];
-    final safeDur = durationMs.clamp(1000.0, 600000.0);
-    final frameCount = (safeDur / 1500.0).ceil().clamp(6, 24);
-
-    for (int i = 0; i < frameCount; i++) {
-      final frac = frameCount == 1 ? 0.0 : (i / (frameCount - 1));
-      final timeMs = (frac * (safeDur - 120)).clamp(0.0, safeDur).round();
-      try {
-        final bytes = await VideoThumbnail.thumbnailData(
-          video: videoPath,
-          imageFormat: ImageFormat.JPEG,
-          maxWidth: 110,
-          quality: 50,
-          timeMs: timeMs,
-        );
-        if (bytes != null && bytes.isNotEmpty) {
-          frames.add(bytes);
-        }
-      } catch (_) {}
-    }
-    return frames;
-  }
-
   double get _totalTimelineMs {
     double sum = 0;
     for (final s in _segments) {
@@ -1024,15 +996,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final durMs = tempCtrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
     await tempCtrl.dispose();
 
-    final extractedFrames = await _extractFilmstripFrames(picked.path, durMs);
-
     final newSeg = _ClipSegment(
       id: '${DateTime.now().microsecondsSinceEpoch}',
       file: File(picked.path),
       sourceDurationMs: durMs,
       startMs: 0.0,
       endMs: durMs,
-      stripFrames: extractedFrames,
     );
 
     final insertIndex = _segments.length;
@@ -1103,7 +1072,6 @@ class _HomeScreenState extends State<HomeScreen> {
       startMs: seg.startMs,
       endMs: cutLocalMs,
       storyRole: seg.storyRole,
-      stripFrames: seg.stripFrames,
     );
 
     final secondPart = _ClipSegment(
@@ -1113,7 +1081,6 @@ class _HomeScreenState extends State<HomeScreen> {
       startMs: cutLocalMs,
       endMs: seg.endMs,
       storyRole: seg.storyRole,
-      stripFrames: seg.stripFrames,
     );
 
     setState(() {
@@ -2563,48 +2530,34 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSegmentThumbnailsRow(_ClipSegment seg, bool isSelected) {
-    if (seg.stripFrames.isNotEmpty) {
-      return Row(
-        children: List.generate(seg.stripFrames.length, (fIdx) {
-          final bytes = seg.stripFrames[fIdx];
-          return Expanded(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 0.4),
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: isSelected ? Colors.white.withValues(alpha: 0.45) : Colors.black54,
-                  width: 0.6,
-                ),
-              ),
-              child: Image.memory(
-                bytes,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-              ),
-            ),
-          );
-        }),
-      );
-    }
-
+  Widget _buildSegmentFilmCells(_ClipSegment seg, bool isSelected, int index) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      color: const Color(0xFF232836),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isSelected
+              ? [const Color(0xFF283148), const Color(0xFF1A2030)]
+              : [const Color(0xFF1E2330), const Color(0xFF151822)],
+        ),
+      ),
       child: Row(
         children: [
           Icon(
             Icons.movie_creation_outlined,
-            size: 13,
+            size: 14,
             color: isSelected ? Colors.amber : Colors.white54,
           ),
           const SizedBox(width: 4),
           Expanded(
             child: Text(
-              _formatSec(seg.durationMs),
+              'Clip ${index + 1} (${_formatSec(seg.durationMs)})',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 10),
+              style: TextStyle(
+                color: isSelected ? Colors.white : Colors.white70,
+                fontSize: 10,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              ),
             ),
           ),
         ],
@@ -2679,7 +2632,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              // Interactive Scrubbing Filmstrip with Video Frames + White Cursor Line
+              // Interactive Scrubbing Timeline with White Cursor Line
               Expanded(
                 child: LayoutBuilder(
                   builder: (ctx, constraints) {
@@ -2731,7 +2684,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             ),
                                             child: ClipRRect(
                                               borderRadius: BorderRadius.circular(5),
-                                              child: _buildSegmentThumbnailsRow(seg, isSelected),
+                                              child: _buildSegmentFilmCells(seg, isSelected, i),
                                             ),
                                           ),
                                         );
@@ -3084,7 +3037,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ? () async {
                           final firstFile = _segments.first.file;
                           final firstDur = _segments.first.sourceDurationMs;
-                          final firstFrames = _segments.first.stripFrames;
                           setState(() {
                             _segments
                               ..clear()
@@ -3095,7 +3047,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   sourceDurationMs: firstDur,
                                   startMs: 0.0,
                                   endMs: firstDur,
-                                  stripFrames: firstFrames,
                                 ),
                               );
                             _selectedSegmentIndex = 0;
@@ -3182,7 +3133,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Sabse neeche '+' | 'Mute Clip' | Video Frames Filmstrip + Cursor
+            // Sabse neeche '+' | 'Mute Clip' | Interactive Scrubbing Timeline + Cursor
             _buildInShotFilmstripTrack(),
           ],
         ),
