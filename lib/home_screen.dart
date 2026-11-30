@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
 
 class _RatioOption {
   final String label;
@@ -88,6 +90,7 @@ class _ClipSegment {
   double startMs;
   double endMs;
   String storyRole;
+  List<Uint8List> stripFrames;
 
   _ClipSegment({
     required this.id,
@@ -96,6 +99,7 @@ class _ClipSegment {
     required this.startMs,
     required this.endMs,
     this.storyRole = 'Middle',
+    this.stripFrames = const [],
   });
 
   double get durationMs => (endMs - startMs).clamp(100.0, sourceDurationMs);
@@ -194,7 +198,6 @@ class _HomeScreenState extends State<HomeScreen> {
   String _activeEmotionSoundTag = '';
   final Set<String> _fixedIssueIds = {};
 
-  // Zaroori Thumbnail & Canvas Sizes with Platform Icons
   static const List<_RatioOption> _thumbnailSizes = [
     _RatioOption(
       label: '16:9 YouTube',
@@ -232,6 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
       label: '3:4 Portrait',
       shortTag: '3:4',
       ratio: 3 / 4,
+      isQuick: true,
       platformIcon: Icons.portrait,
       platformColor: Colors.purpleAccent,
     ),
@@ -239,6 +243,7 @@ class _HomeScreenState extends State<HomeScreen> {
       label: '2.35:1 Cinema',
       shortTag: '2.35:1',
       ratio: 2.35 / 1,
+      isQuick: true,
       platformIcon: Icons.movie_filter,
       platformColor: Colors.amber,
     ),
@@ -281,6 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
       label: '3:4 Portrait',
       shortTag: '3:4',
       ratio: 3 / 4,
+      isQuick: true,
       platformIcon: Icons.portrait,
       platformColor: Colors.purpleAccent,
     ),
@@ -562,16 +568,16 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_ToolButtonSpec> _bottomTools = [
-    _ToolButtonSpec(id: 'Thumbnail', label: 'Thumbnail', icon: Icons.add_photo_alternate, accentColor: Colors.orangeAccent),
-    _ToolButtonSpec(id: 'Magic Director', label: 'Director', icon: Icons.auto_fix_high, accentColor: Colors.amber),
-    _ToolButtonSpec(id: 'Mistake Doctor', label: 'Doctor', icon: Icons.healing, accentColor: Colors.cyanAccent),
-    _ToolButtonSpec(id: 'Story Maker', label: 'Story', icon: Icons.auto_stories, accentColor: Colors.greenAccent),
-    _ToolButtonSpec(id: 'Emotion Sound', label: 'Emotion FX', icon: Icons.mood, accentColor: Colors.pinkAccent),
     _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.cut),
     _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split),
     _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
     _ToolButtonSpec(id: 'Volume', label: 'Volume', icon: Icons.volume_up),
     _ToolButtonSpec(id: 'Speed', label: 'Speed', icon: Icons.speed),
+    _ToolButtonSpec(id: 'Thumbnail', label: 'Thumbnail', icon: Icons.add_photo_alternate, accentColor: Colors.orangeAccent),
+    _ToolButtonSpec(id: 'Magic Director', label: 'Director', icon: Icons.auto_fix_high, accentColor: Colors.amber),
+    _ToolButtonSpec(id: 'Mistake Doctor', label: 'Doctor', icon: Icons.healing, accentColor: Colors.cyanAccent),
+    _ToolButtonSpec(id: 'Story Maker', label: 'Story', icon: Icons.auto_stories, accentColor: Colors.greenAccent),
+    _ToolButtonSpec(id: 'Emotion Sound', label: 'Emotion FX', icon: Icons.mood, accentColor: Colors.pinkAccent),
     _ToolButtonSpec(id: 'Voice Enhance', label: 'Voice FX', icon: Icons.graphic_eq),
     _ToolButtonSpec(id: 'Filter', label: 'Filter', icon: Icons.filter_vintage),
     _ToolButtonSpec(id: 'Background', label: 'Background', icon: Icons.wallpaper),
@@ -619,7 +625,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isAudioPlaying = false;
   final Set<String> _addedStickers = {};
 
-  String _activeTool = 'Thumbnail';
+  String _activeTool = 'Precut';
   bool _showToolDrawer = false;
 
   @override
@@ -631,6 +637,30 @@ class _HomeScreenState extends State<HomeScreen> {
         _isAudioPlaying = state == PlayerState.playing;
       });
     });
+  }
+
+  Future<List<Uint8List>> _extractFilmstripFrames(String videoPath, double durationMs) async {
+    final frames = <Uint8List>[];
+    final safeDur = durationMs.clamp(1000.0, 600000.0);
+    final frameCount = (safeDur / 1500.0).ceil().clamp(6, 24);
+
+    for (int i = 0; i < frameCount; i++) {
+      final frac = frameCount == 1 ? 0.0 : (i / (frameCount - 1));
+      final timeMs = (frac * (safeDur - 120)).clamp(0.0, safeDur).round();
+      try {
+        final bytes = await VideoThumbnail.thumbnailData(
+          video: videoPath,
+          imageFormat: ImageFormat.JPEG,
+          maxWidth: 110,
+          quality: 50,
+          timeMs: timeMs,
+        );
+        if (bytes != null && bytes.isNotEmpty) {
+          frames.add(bytes);
+        }
+      } catch (_) {}
+    }
+    return frames;
   }
 
   double get _totalTimelineMs {
@@ -994,15 +1024,19 @@ class _HomeScreenState extends State<HomeScreen> {
     final durMs = tempCtrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
     await tempCtrl.dispose();
 
+    final extractedFrames = await _extractFilmstripFrames(picked.path, durMs);
+
     final newSeg = _ClipSegment(
       id: '${DateTime.now().microsecondsSinceEpoch}',
       file: File(picked.path),
       sourceDurationMs: durMs,
       startMs: 0.0,
       endMs: durMs,
+      stripFrames: extractedFrames,
     );
 
     final insertIndex = _segments.length;
+    if (!mounted) return;
     setState(() {
       _segments.add(newSeg);
       _selectedSegmentIndex = insertIndex;
@@ -1069,6 +1103,7 @@ class _HomeScreenState extends State<HomeScreen> {
       startMs: seg.startMs,
       endMs: cutLocalMs,
       storyRole: seg.storyRole,
+      stripFrames: seg.stripFrames,
     );
 
     final secondPart = _ClipSegment(
@@ -1078,6 +1113,7 @@ class _HomeScreenState extends State<HomeScreen> {
       startMs: cutLocalMs,
       endMs: seg.endMs,
       storyRole: seg.storyRole,
+      stripFrames: seg.stripFrames,
     );
 
     setState(() {
@@ -1398,7 +1434,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           const SizedBox(height: 5),
-          // Zaroori Thumbnail Sizes Bar with Platform Icons
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -2528,6 +2563,55 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildSegmentThumbnailsRow(_ClipSegment seg, bool isSelected) {
+    if (seg.stripFrames.isNotEmpty) {
+      return Row(
+        children: List.generate(seg.stripFrames.length, (fIdx) {
+          final bytes = seg.stripFrames[fIdx];
+          return Expanded(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 0.4),
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: isSelected ? Colors.white.withValues(alpha: 0.45) : Colors.black54,
+                  width: 0.6,
+                ),
+              ),
+              child: Image.memory(
+                bytes,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
+            ),
+          );
+        }),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      color: const Color(0xFF232836),
+      child: Row(
+        children: [
+          Icon(
+            Icons.movie_creation_outlined,
+            size: 13,
+            color: isSelected ? Colors.amber : Colors.white54,
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              _formatSec(seg.durationMs),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildInShotFilmstripTrack() {
     final hasVideo = _segments.isNotEmpty;
     final totalMs = _totalTimelineMs;
@@ -2550,7 +2634,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: _addVideoClip,
                 child: Container(
                   width: 38,
-                  height: 48,
+                  height: 54,
                   decoration: BoxDecoration(
                     color: Colors.redAccent,
                     borderRadius: BorderRadius.circular(12),
@@ -2564,7 +2648,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: hasVideo ? _toggleMuteClip : null,
                 child: Container(
                   width: 48,
-                  height: 48,
+                  height: 54,
                   padding: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
                     color: _isMuted
@@ -2595,114 +2679,85 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              // Filmstrip with vertical cursor line
+              // Interactive Scrubbing Filmstrip with Video Frames + White Cursor Line
               Expanded(
-                child: GestureDetector(
-                  onHorizontalDragUpdate: hasVideo
-                      ? (details) {
-                          final box = context.findRenderObject() as RenderBox?;
-                          final width = (box?.size.width ?? 260) - 104;
-                          if (width <= 10) return;
-                          final deltaMs = (details.delta.dx / width) * totalMs;
-                          _seekToCursor(_cursorMs + deltaMs);
-                        }
-                      : null,
-                  onTapDown: hasVideo
-                      ? (details) {
-                          final renderBox = context.findRenderObject() as RenderBox?;
-                          final width = (renderBox?.size.width ?? 260) - 104;
-                          if (width <= 10) return;
-                          final localX = details.localPosition.dx.clamp(0.0, width);
-                          final targetMs = (localX / width) * totalMs;
-                          _seekToCursor(targetMs, selectSegment: true);
-                        }
-                      : null,
-                  child: SizedBox(
-                    height: 52,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: hasVideo
-                              ? Row(
-                                  children: List.generate(_segments.length, (i) {
-                                    final seg = _segments[i];
-                                    final isSelected = i == _selectedSegmentIndex;
-                                    final flexVal =
-                                        (seg.durationMs / 100).round().clamp(1, 1000);
-                                    return Expanded(
-                                      flex: flexVal,
-                                      child: GestureDetector(
-                                        onTap: () => _seekToCursor(
-                                          _timelineOffsetOfSegmentStart(i),
-                                          selectSegment: true,
-                                        ),
-                                        child: Container(
-                                          margin: const EdgeInsets.symmetric(horizontal: 1),
-                                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              colors: isSelected
-                                                  ? [const Color(0xFF2B3245), const Color(0xFF1D2230)]
-                                                  : [const Color(0xFF1C202B), const Color(0xFF151821)],
+                child: LayoutBuilder(
+                  builder: (ctx, constraints) {
+                    final trackWidth = constraints.maxWidth.clamp(40.0, 2000.0);
+                    return GestureDetector(
+                      onHorizontalDragStart: hasVideo
+                          ? (_) async {
+                              if (_controller != null && _controller!.value.isPlaying) {
+                                await _controller!.pause();
+                              }
+                            }
+                          : null,
+                      onHorizontalDragUpdate: hasVideo
+                          ? (details) {
+                              final deltaMs = (details.delta.dx / trackWidth) * totalMs;
+                              _seekToCursor(_cursorMs + deltaMs, selectSegment: true);
+                            }
+                          : null,
+                      onTapDown: hasVideo
+                          ? (details) {
+                              final localX = details.localPosition.dx.clamp(0.0, trackWidth);
+                              final targetMs = (localX / trackWidth) * totalMs;
+                              _seekToCursor(targetMs, selectSegment: true);
+                            }
+                          : null,
+                      child: SizedBox(
+                        height: 56,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: hasVideo
+                                  ? Row(
+                                      children: List.generate(_segments.length, (i) {
+                                        final seg = _segments[i];
+                                        final isSelected = i == _selectedSegmentIndex;
+                                        final flexVal =
+                                            (seg.durationMs / 100).round().clamp(1, 1000);
+                                        return Expanded(
+                                          flex: flexVal,
+                                          child: Container(
+                                            margin: const EdgeInsets.symmetric(horizontal: 1),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF1A1E29),
+                                              borderRadius: BorderRadius.circular(6),
+                                              border: Border.all(
+                                                color: isSelected ? Colors.white : Colors.white24,
+                                                width: isSelected ? 1.8 : 1.0,
+                                              ),
                                             ),
-                                            borderRadius: BorderRadius.circular(6),
-                                            border: Border.all(
-                                              color: isSelected ? Colors.white : Colors.white24,
-                                              width: isSelected ? 1.8 : 1.0,
+                                            child: ClipRRect(
+                                              borderRadius: BorderRadius.circular(5),
+                                              child: _buildSegmentThumbnailsRow(seg, isSelected),
                                             ),
                                           ),
-                                          child: Row(
-                                            children: [
-                                              Icon(
-                                                Icons.movie_creation_outlined,
-                                                size: 13,
-                                                color: isSelected ? Colors.amber : Colors.white54,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Expanded(
-                                                child: Text(
-                                                  'Clip ${i + 1} (${_formatSec(seg.durationMs)})',
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    color: isSelected ? Colors.white : Colors.white70,
-                                                    fontSize: 10,
-                                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                        );
+                                      }),
+                                    )
+                                  : Container(
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF181B24),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(color: Colors.white12),
+                                      ),
+                                      child: const Center(
+                                        child: Text(
+                                          '+ dabakar short ya badi video add karein',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(color: Colors.white54, fontSize: 11),
                                         ),
                                       ),
-                                    );
-                                  }),
-                                )
-                              : Container(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF181B24),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: Colors.white12),
-                                  ),
-                                  child: const Center(
-                                    child: Text(
-                                      '+ dabakar short ya badi video add karein',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(color: Colors.white54, fontSize: 11),
                                     ),
-                                  ),
-                                ),
-                        ),
-                        if (hasVideo)
-                          LayoutBuilder(
-                            builder: (ctx, constraints) {
-                              final lineX = (constraints.maxWidth * ratioFraction)
-                                  .clamp(0.0, constraints.maxWidth - 3);
-                              return Positioned(
-                                left: lineX,
-                                top: -2,
-                                bottom: -2,
+                            ),
+                            if (hasVideo)
+                              Positioned(
+                                left: (trackWidth * ratioFraction).clamp(0.0, trackWidth - 3),
+                                top: -3,
+                                bottom: -3,
                                 child: IgnorePointer(
                                   child: Container(
                                     width: 3,
@@ -2715,12 +2770,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                   ),
                                 ),
-                              );
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -2736,7 +2791,7 @@ class _HomeScreenState extends State<HomeScreen> {
               max: totalMs > 0 ? totalMs : 1.0,
               activeColor: Colors.white,
               inactiveColor: Colors.white24,
-              onChanged: hasVideo ? (val) => _seekToCursor(val) : null,
+              onChanged: hasVideo ? (val) => _seekToCursor(val, selectSegment: true) : null,
             ),
           ),
           Row(
@@ -3029,6 +3084,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ? () async {
                           final firstFile = _segments.first.file;
                           final firstDur = _segments.first.sourceDurationMs;
+                          final firstFrames = _segments.first.stripFrames;
                           setState(() {
                             _segments
                               ..clear()
@@ -3039,6 +3095,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   sourceDurationMs: firstDur,
                                   startMs: 0.0,
                                   endMs: firstDur,
+                                  stripFrames: firstFrames,
                                 ),
                               );
                             _selectedSegmentIndex = 0;
@@ -3125,7 +3182,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Sabse neeche '+' | 'Mute Clip' | Filmstrip + Vertical Cursor
+            // Sabse neeche '+' | 'Mute Clip' | Video Frames Filmstrip + Cursor
             _buildInShotFilmstripTrack(),
           ],
         ),
