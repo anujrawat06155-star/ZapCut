@@ -649,7 +649,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   _RatioOption _selectedRatio = _allRatios.first;
-  bool _fitMode = true;
+  bool _fitMode = false;
   bool _showSafeZone = false;
   bool _isMuted = false;
   bool _isSaving = false;
@@ -690,6 +690,23 @@ class _HomeScreenState extends State<HomeScreen> {
         _isAudioPlaying = state == PlayerState.playing;
       });
     });
+  }
+
+  // Matches uploaded video's natural aspect ratio to closest Canvas ratio
+  _RatioOption _matchClosestRatio(double videoRatio) {
+    if (videoRatio <= 0 || videoRatio.isNaN || videoRatio.isInfinite) {
+      return _allRatios.first;
+    }
+    _RatioOption best = _allRatios.first;
+    double bestDiff = (videoRatio - best.ratio).abs();
+    for (final opt in _allRatios) {
+      final diff = (videoRatio - opt.ratio).abs();
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = opt;
+      }
+    }
+    return best;
   }
 
   double get _totalTimelineMs {
@@ -1244,7 +1261,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final tempCtrl = VideoPlayerController.file(File(picked.path));
     await tempCtrl.initialize();
     final durMs = tempCtrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
+    final vidW = tempCtrl.value.size.width;
+    final vidH = tempCtrl.value.size.height;
+    final vidRatio = (vidW > 0 && vidH > 0) ? (vidW / vidH) : _selectedRatio.ratio;
     await tempCtrl.dispose();
+
+    final matchedRatio = _matchClosestRatio(vidRatio);
 
     final newSeg = _ClipSegment(
       id: '${DateTime.now().microsecondsSinceEpoch}',
@@ -1262,10 +1284,23 @@ class _HomeScreenState extends State<HomeScreen> {
       _clipSelectedForMute = false;
       _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
       _fixedIssueIds.clear();
+      // Auto-match canvas size to uploaded video's exact size
+      _selectedRatio = matchedRatio;
+      _fitMode = false;
+      _cropZoomScale = 1.0;
+      _previewZoomScale = 1.0;
+      _quarterTurns = 0;
     });
 
     await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
     await _controller?.play();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Video ${matchedRatio.label} canvas size mein set ho gayi!'),
+      ),
+    );
   }
 
   Future<void> _pickCustomBackgroundFromGallery() async {
@@ -1779,8 +1814,16 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Canvas Size: ${_selectedRatio.label} (Active Size)',
+                  'Canvas: ${_selectedRatio.label} (${_fitMode ? 'Fit' : 'Exact Fill'})',
                   style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(52, 22)),
+                onPressed: () => setState(() => _fitMode = !_fitMode),
+                child: Text(
+                  _fitMode ? 'Exact Fill' : 'Fit View',
+                  style: const TextStyle(color: Colors.cyanAccent, fontSize: 11, fontWeight: FontWeight.bold),
                 ),
               ),
               IconButton(
@@ -1811,7 +1854,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   sel,
                   () => setState(() {
                     _selectedRatio = r;
-                    _fitMode = true;
+                    _fitMode = false;
                   }),
                 );
               }).toList(),
@@ -2108,7 +2151,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       _cropPresetTag = item.$1;
                       _cropZoomScale = item.$2;
                       _selectedRatio = item.$3;
-                      _fitMode = true;
+                      _fitMode = false;
                     }),
                   ),
                 );
@@ -2324,13 +2367,13 @@ class _HomeScreenState extends State<HomeScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: _thumbnailSizes.map((sz) {
-                final sel = _selectedRatio.shortTag == sz.shortTag && _fitMode;
+                final sel = _selectedRatio.shortTag == sz.shortTag;
                 return _buildRatioChip(
                   sz,
                   sel,
                   () => setState(() {
                     _selectedRatio = sz;
-                    _fitMode = true;
+                    _fitMode = false;
                     _thumbnailModeActive = true;
                   }),
                 );
@@ -3617,9 +3660,7 @@ class _HomeScreenState extends State<HomeScreen> {
         !_isSwitchingController &&
         _controller != null &&
         _controller!.value.isInitialized;
-    final activeAspect = _fitMode
-        ? _selectedRatio.ratio
-        : (hasVideo ? _controller!.value.aspectRatio : _selectedRatio.ratio);
+    final activeAspect = _selectedRatio.ratio;
 
     final activeStickerItems =
         _stickersList.where((s) => _addedStickers.contains(s.id)).toList();
