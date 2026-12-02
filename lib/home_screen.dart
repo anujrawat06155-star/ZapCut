@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
@@ -43,6 +44,8 @@ class _VoicePreset {
   final String tag;
   final IconData icon;
   final Color color;
+  final double pitchScale;
+  final double brightnessShift;
 
   const _VoicePreset({
     required this.id,
@@ -50,6 +53,22 @@ class _VoicePreset {
     required this.tag,
     required this.icon,
     required this.color,
+    this.pitchScale = 1.0,
+    this.brightnessShift = 0.0,
+  });
+}
+
+class _AnimPreset {
+  final String id;
+  final String name;
+  final String category; // In, Out, Combo, Loop
+  final IconData icon;
+
+  const _AnimPreset({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.icon,
   });
 }
 
@@ -88,6 +107,8 @@ class _ClipSegment {
   double startMs;
   double endMs;
   String storyRole;
+  bool isFreeze;
+  double? freezeAtMs;
 
   _ClipSegment({
     required this.id,
@@ -96,9 +117,24 @@ class _ClipSegment {
     required this.startMs,
     required this.endMs,
     this.storyRole = 'Middle',
+    this.isFreeze = false,
+    this.freezeAtMs,
   });
 
   double get durationMs => (endMs - startMs).clamp(100.0, sourceDurationMs);
+
+  _ClipSegment clone({String? newId}) {
+    return _ClipSegment(
+      id: newId ?? '${id}_copy_${DateTime.now().microsecondsSinceEpoch}',
+      file: file,
+      sourceDurationMs: sourceDurationMs,
+      startMs: startMs,
+      endMs: endMs,
+      storyRole: storyRole,
+      isFreeze: isFreeze,
+      freezeAtMs: freezeAtMs,
+    );
+  }
 }
 
 class _DirectorPlanItem {
@@ -176,6 +212,28 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _loadedFilePath;
   bool _isSwitchingController = false;
   bool _isDraggingTimeline = false;
+
+  // PIP controller & state
+  VideoPlayerController? _pipVideoController;
+  File? _pipMediaFile;
+  bool _pipIsVideo = false;
+  Offset _pipOffset = const Offset(70, -60);
+  double _pipScale = 0.34;
+  bool _pipShowBorder = true;
+
+  // Animation state (In / Out / Combo / Loop)
+  String _animTab = 'In';
+  String _selectedInAnim = 'Fade In';
+  String _selectedOutAnim = 'Fade Out';
+  String _selectedComboAnim = 'Zoom Pop';
+  String _selectedLoopAnim = 'Pulse';
+
+  // Crop & Rotate state
+  double _cropZoomScale = 1.0;
+  String _cropPresetTag = 'Auto';
+  int _quarterTurns = 0; // 0, 1, 2, 3 -> 0°, 90°, 180°, 270°
+  bool _flipHorizontal = false;
+  bool _flipVertical = false;
 
   final List<_ClipSegment> _segments = [];
   int _selectedSegmentIndex = 0;
@@ -340,6 +398,29 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
+  static const List<_AnimPreset> _animPresets = [
+    // In
+    _AnimPreset(id: 'Fade In', name: 'Fade In', category: 'In', icon: Icons.blur_on),
+    _AnimPreset(id: 'Slide Up', name: 'Slide Up', category: 'In', icon: Icons.arrow_upward),
+    _AnimPreset(id: 'Zoom In', name: 'Zoom In', category: 'In', icon: Icons.zoom_in),
+    _AnimPreset(id: 'Pop In', name: 'Pop In', category: 'In', icon: Icons.open_in_full),
+    // Out
+    _AnimPreset(id: 'Fade Out', name: 'Fade Out', category: 'Out', icon: Icons.blur_off),
+    _AnimPreset(id: 'Slide Down', name: 'Slide Down', category: 'Out', icon: Icons.arrow_downward),
+    _AnimPreset(id: 'Zoom Out', name: 'Zoom Out', category: 'Out', icon: Icons.zoom_out),
+    _AnimPreset(id: 'Shrink Out', name: 'Shrink Out', category: 'Out', icon: Icons.close_fullscreen),
+    // Combo
+    _AnimPreset(id: 'Zoom Pop', name: 'Zoom Pop', category: 'Combo', icon: Icons.auto_awesome),
+    _AnimPreset(id: 'Swing Combo', name: 'Swing Combo', category: 'Combo', icon: Icons.swap_horiz),
+    _AnimPreset(id: 'Dramatic Push', name: 'Dramatic Push', category: 'Combo', icon: Icons.trending_up),
+    _AnimPreset(id: 'Smooth Wave', name: 'Smooth Wave', category: 'Combo', icon: Icons.waves),
+    // Loop
+    _AnimPreset(id: 'Pulse', name: 'Pulse', category: 'Loop', icon: Icons.favorite_border),
+    _AnimPreset(id: 'Shake', name: 'Shake', category: 'Loop', icon: Icons.vibration),
+    _AnimPreset(id: 'Float', name: 'Float', category: 'Loop', icon: Icons.air),
+    _AnimPreset(id: 'Heartbeat', name: 'Heartbeat', category: 'Loop', icon: Icons.monitor_heart),
+  ];
+
   static const List<_FilterPreset> _filters = [
     _FilterPreset(name: 'Clean', matrix: null),
     _FilterPreset(
@@ -441,33 +522,6 @@ class _HomeScreenState extends State<HomeScreen> {
         0, 0, 0, 1, 0,
       ],
     ),
-    _FilterPreset(
-      name: 'Candy Pop',
-      matrix: [
-        1.28, 0.06, 0.12, 0, 8,
-        0.04, 1.16, 0.06, 0, 6,
-        0.10, 0.04, 1.24, 0, 8,
-        0, 0, 0, 1, 0,
-      ],
-    ),
-    _FilterPreset(
-      name: 'Royal Purple',
-      matrix: [
-        1.16, 0, 0.18, 0, 4,
-        0, 0.92, 0.08, 0, -2,
-        0.18, 0, 1.28, 0, 10,
-        0, 0, 0, 1, 0,
-      ],
-    ),
-    _FilterPreset(
-      name: 'Teal & Orange',
-      matrix: [
-        1.25, 0.05, -0.05, 0, 6,
-        0, 1.10, 0.08, 0, 4,
-        -0.05, 0.08, 1.22, 0, 6,
-        0, 0, 0, 1, 0,
-      ],
-    ),
   ];
 
   static final List<_BackgroundPreset> _backgrounds = List.generate(45, (idx) {
@@ -497,14 +551,14 @@ class _HomeScreenState extends State<HomeScreen> {
   });
 
   static const List<_VoicePreset> _voicePresets = [
-    _VoicePreset(id: 'original', name: 'Clear Raw', tag: 'Natural', icon: Icons.graphic_eq, color: Colors.white),
-    _VoicePreset(id: 'studio', name: 'Studio Mic', tag: 'Pro Vocal', icon: Icons.mic, color: Colors.amber),
-    _VoicePreset(id: 'radio', name: 'Deep Radio', tag: 'Rich Bass', icon: Icons.radio, color: Colors.cyanAccent),
-    _VoicePreset(id: 'vlog', name: 'Bright Vlog', tag: 'Crisp High', icon: Icons.record_voice_over, color: Colors.greenAccent),
-    _VoicePreset(id: 'story', name: 'Warm Story', tag: 'Emotional', icon: Icons.auto_stories, color: Colors.orangeAccent),
-    _VoicePreset(id: 'news', name: 'Crisp News', tag: 'Punchy', icon: Icons.campaign, color: Colors.lightBlueAccent),
-    _VoicePreset(id: 'echo', name: 'Echo Hall', tag: 'Spacious', icon: Icons.surround_sound, color: Colors.purpleAccent),
-    _VoicePreset(id: 'bass', name: 'Bass Boost', tag: 'Heavy Low', icon: Icons.speaker, color: Colors.pinkAccent),
+    _VoicePreset(id: 'original', name: 'Clean Raw', tag: 'Natural', icon: Icons.graphic_eq, color: Colors.white, pitchScale: 1.0, brightnessShift: 0.0),
+    _VoicePreset(id: 'studio', name: 'Studio Mic', tag: 'Crystal Vocal', icon: Icons.mic, color: Colors.amber, pitchScale: 1.03, brightnessShift: 4.0),
+    _VoicePreset(id: 'radio', name: 'Deep Radio', tag: 'Rich Bass', icon: Icons.radio, color: Colors.cyanAccent, pitchScale: 0.90, brightnessShift: -2.0),
+    _VoicePreset(id: 'chipmunk', name: 'High Cute', tag: 'Bright High', icon: Icons.face_retouching_natural, color: Colors.pinkAccent, pitchScale: 1.28, brightnessShift: 6.0),
+    _VoicePreset(id: 'monster', name: 'Heavy Bass', tag: 'Deep Low', icon: Icons.speaker, color: Colors.deepOrangeAccent, pitchScale: 0.78, brightnessShift: -4.0),
+    _VoicePreset(id: 'echo', name: 'Echo Hall', tag: 'Spacious', icon: Icons.surround_sound, color: Colors.purpleAccent, pitchScale: 1.0, brightnessShift: 2.0),
+    _VoicePreset(id: 'podcast', name: 'Podcast Pro', tag: 'Warm Clear', icon: Icons.podcasts, color: Colors.greenAccent, pitchScale: 0.96, brightnessShift: 3.0),
+    _VoicePreset(id: 'robot', name: 'Tech Voice', tag: 'Sharp Clean', icon: Icons.smart_toy, color: Colors.lightBlueAccent, pitchScale: 1.08, brightnessShift: 5.0),
   ];
 
   static const List<_EmotionSoundOption> _emotionSoundOptions = [
@@ -569,6 +623,13 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_ToolButtonSpec> _bottomTools = [
+    _ToolButtonSpec(id: 'PIP', label: 'PIP', icon: Icons.picture_in_picture_alt, accentColor: Colors.cyanAccent),
+    _ToolButtonSpec(id: 'Animation', label: 'Animation', icon: Icons.animation, accentColor: Colors.pinkAccent),
+    _ToolButtonSpec(id: 'Crop', label: 'Crop', icon: Icons.crop, accentColor: Colors.amber),
+    _ToolButtonSpec(id: 'Voice Effect', label: 'Voice FX', icon: Icons.graphic_eq, accentColor: Colors.greenAccent),
+    _ToolButtonSpec(id: 'Duplicate', label: 'Duplicate', icon: Icons.copy_all, accentColor: Colors.lightBlueAccent),
+    _ToolButtonSpec(id: 'Rotate', label: 'Rotate', icon: Icons.rotate_90_degrees_cw, accentColor: Colors.orangeAccent),
+    _ToolButtonSpec(id: 'Freeze', label: 'Freeze', icon: Icons.ac_unit, accentColor: Colors.purpleAccent),
     _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.cut),
     _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split),
     _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
@@ -579,7 +640,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Mistake Doctor', label: 'Doctor', icon: Icons.healing, accentColor: Colors.cyanAccent),
     _ToolButtonSpec(id: 'Story Maker', label: 'Story', icon: Icons.auto_stories, accentColor: Colors.greenAccent),
     _ToolButtonSpec(id: 'Emotion Sound', label: 'Emotion FX', icon: Icons.mood, accentColor: Colors.pinkAccent),
-    _ToolButtonSpec(id: 'Voice Enhance', label: 'Voice FX', icon: Icons.graphic_eq),
     _ToolButtonSpec(id: 'Filter', label: 'Filter', icon: Icons.filter_vintage),
     _ToolButtonSpec(id: 'Background', label: 'Background', icon: Icons.wallpaper),
     _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio),
@@ -618,7 +678,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isAudioPlaying = false;
   final Set<String> _addedStickers = {};
 
-  String _activeTool = 'Precut';
+  String _activeTool = 'PIP';
   bool _showToolDrawer = false;
 
   @override
@@ -645,11 +705,18 @@ class _HomeScreenState extends State<HomeScreen> {
     return (_volumePercent / 100.0).clamp(0.0, 1.0);
   }
 
+  double _effectiveSpeedWithVoice() {
+    final voice = _voicePresets[_selectedVoiceIndex.clamp(0, _voicePresets.length - 1)];
+    if (_selectedVoiceIndex == 0) return _playbackSpeed;
+    return (_playbackSpeed * voice.pitchScale).clamp(0.25, 3.0).toDouble();
+  }
+
   Future<void> _applyAudioSettingsToPlayer() async {
     final gain = _effectiveVolumeGain();
     await _controller?.setVolume(gain);
+    await _pipVideoController?.setVolume(gain * 0.6);
     await _audioPlayer.setVolume(gain);
-    await _controller?.setPlaybackSpeed(_playbackSpeed);
+    await _controller?.setPlaybackSpeed(_effectiveSpeedWithVoice());
   }
 
   String _formatClock(double ms) {
@@ -706,7 +773,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await ctrl.initialize();
       ctrl.setLooping(false);
       await ctrl.setVolume(_effectiveVolumeGain());
-      await ctrl.setPlaybackSpeed(_playbackSpeed);
+      await ctrl.setPlaybackSpeed(_effectiveSpeedWithVoice());
       ctrl.addListener(_onPlayerTick);
 
       if (!mounted) {
@@ -718,7 +785,10 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _isSwitchingController = false);
     }
 
-    final targetMs = (seekLocalMs ?? seg.startMs).clamp(seg.startMs, seg.endMs).round();
+    final rawTarget = seg.isFreeze && seg.freezeAtMs != null
+        ? seg.freezeAtMs!
+        : (seekLocalMs ?? seg.startMs);
+    final targetMs = rawTarget.clamp(seg.startMs, seg.endMs).round();
     await _controller?.seekTo(Duration(milliseconds: targetMs));
   }
 
@@ -732,6 +802,31 @@ class _HomeScreenState extends State<HomeScreen> {
     final seg = _segments[idx];
     final posMs = _controller!.value.position.inMilliseconds.toDouble();
     final segStartGlobal = _timelineOffsetOfSegmentStart(idx);
+
+    if (seg.isFreeze && seg.freezeAtMs != null && _controller!.value.isPlaying) {
+      // Keep frame frozen on freezeAtMs while advancing timeline cursor smoothly
+      final nextCursor = (_cursorMs + 80.0).clamp(segStartGlobal, segStartGlobal + seg.durationMs);
+      if (nextCursor >= segStartGlobal + seg.durationMs) {
+        if (idx + 1 < _segments.length) {
+          final nextIdx = idx + 1;
+          setState(() {
+            _selectedSegmentIndex = nextIdx;
+            _cursorMs = _timelineOffsetOfSegmentStart(nextIdx);
+          });
+          _ensureControllerForSegment(nextIdx, seekLocalMs: _segments[nextIdx].startMs)
+              .then((_) => _controller?.play());
+        } else {
+          _controller?.pause();
+          setState(() {
+            _selectedSegmentIndex = 0;
+            _cursorMs = 0.0;
+          });
+        }
+      } else if ((nextCursor - _cursorMs).abs() >= 60.0) {
+        setState(() => _cursorMs = nextCursor);
+      }
+      return;
+    }
 
     if (_controller!.value.isPlaying && posMs >= seg.endMs) {
       if (idx + 1 < _segments.length) {
@@ -762,6 +857,145 @@ class _HomeScreenState extends State<HomeScreen> {
         _cursorMs = currentGlobal;
       });
     }
+  }
+
+  // PIP pickers (Photo or Video)
+  Future<void> _pickPipImage() async {
+    final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
+    if (picked == null) return;
+    await _pipVideoController?.dispose();
+    _pipVideoController = null;
+    if (!mounted) return;
+    setState(() {
+      _pipMediaFile = File(picked.path);
+      _pipIsVideo = false;
+      _pipShowBorder = true;
+    });
+  }
+
+  Future<void> _pickPipVideo() async {
+    final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
+    if (picked == null) return;
+    await _pipVideoController?.dispose();
+    final ctrl = VideoPlayerController.file(File(picked.path));
+    await ctrl.initialize();
+    ctrl.setLooping(true);
+    await ctrl.setVolume(_effectiveVolumeGain() * 0.6);
+    await ctrl.play();
+    if (!mounted) {
+      await ctrl.dispose();
+      return;
+    }
+    setState(() {
+      _pipVideoController = ctrl;
+      _pipMediaFile = File(picked.path);
+      _pipIsVideo = true;
+      _pipShowBorder = true;
+    });
+  }
+
+  void _clearPip() async {
+    await _pipVideoController?.dispose();
+    _pipVideoController = null;
+    if (!mounted) return;
+    setState(() {
+      _pipMediaFile = null;
+      _pipIsVideo = false;
+      _pipOffset = const Offset(70, -60);
+      _pipScale = 0.34;
+    });
+  }
+
+  // Duplicate current clip cleanly
+  Future<void> _duplicateCurrentClip() async {
+    if (_segments.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pehle + se video clip add karein.')),
+      );
+      return;
+    }
+    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+    final copySeg = _segments[idx].clone();
+    setState(() {
+      _segments.insert(idx + 1, copySeg);
+      _selectedSegmentIndex = idx + 1;
+      _clipSelectedForMute = true;
+      _cursorMs = _timelineOffsetOfSegmentStart(idx + 1);
+    });
+    await _ensureControllerForSegment(idx + 1, seekLocalMs: copySeg.startMs);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Clip ${idx + 1} ka clean duplicate ban gaya!')),
+    );
+  }
+
+  // Rotate & Flip actions
+  void _rotate90Right() {
+    setState(() {
+      _quarterTurns = (_quarterTurns + 1) % 4;
+    });
+  }
+
+  void _rotate90Left() {
+    setState(() {
+      _quarterTurns = (_quarterTurns + 3) % 4;
+    });
+  }
+
+  void _rotate180() {
+    setState(() {
+      _quarterTurns = (_quarterTurns + 2) % 4;
+    });
+  }
+
+  void _toggleFlipHorizontal() {
+    setState(() {
+      _flipHorizontal = !_flipHorizontal;
+    });
+  }
+
+  void _toggleFlipVertical() {
+    setState(() {
+      _flipVertical = !_flipVertical;
+    });
+  }
+
+  // Freeze frame at current cursor
+  Future<void> _createFreezeAtCursor() async {
+    if (_segments.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Freeze ke liye pehle video add karein.')),
+      );
+      return;
+    }
+    final loc = _locateAtTimeline(_cursorMs);
+    final idx = loc.index;
+    final seg = _segments[idx];
+    final freezeFrameMs = loc.localMs.clamp(seg.startMs, seg.endMs);
+    const freezeDurMs = 2000.0;
+
+    final freezeSeg = _ClipSegment(
+      id: 'freeze_${DateTime.now().microsecondsSinceEpoch}',
+      file: seg.file,
+      sourceDurationMs: seg.sourceDurationMs,
+      startMs: freezeFrameMs,
+      endMs: (freezeFrameMs + freezeDurMs).clamp(freezeFrameMs + 500.0, seg.sourceDurationMs),
+      storyRole: seg.storyRole,
+      isFreeze: true,
+      freezeAtMs: freezeFrameMs,
+    );
+
+    await _controller?.pause();
+    setState(() {
+      _segments.insert(idx + 1, freezeSeg);
+      _selectedSegmentIndex = idx + 1;
+      _cursorMs = _timelineOffsetOfSegmentStart(idx + 1);
+    });
+    await _ensureControllerForSegment(idx + 1, seekLocalMs: freezeFrameMs);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Freeze frame (2.0s) add ho gaya!')),
+    );
   }
 
   Future<void> _pickThumbnailPhotoFromGallery() async {
@@ -1241,6 +1475,24 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
+    if (toolId == 'Duplicate') {
+      _duplicateCurrentClip();
+      setState(() {
+        _activeTool = toolId;
+        _showToolDrawer = false;
+      });
+      return;
+    }
+
+    if (toolId == 'Freeze') {
+      _createFreezeAtCursor();
+      setState(() {
+        _activeTool = toolId;
+        _showToolDrawer = false;
+      });
+      return;
+    }
+
     if (toolId == 'Delete') {
       if (_segments.isNotEmpty) {
         _deleteSelectedSegment();
@@ -1304,7 +1556,77 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _applyAnimationTransform(Widget child) {
+    final t = (_cursorMs / 1000.0);
+    double scale = 1.0;
+    double dx = 0.0;
+    double dy = 0.0;
+    double opacity = 1.0;
+
+    final totalSec = (_totalTimelineMs / 1000.0).clamp(0.1, 9999.0);
+    final remSec = (totalSec - t).clamp(0.0, totalSec);
+
+    if (t < 0.65) {
+      final p = (t / 0.65).clamp(0.0, 1.0);
+      if (_selectedInAnim == 'Fade In') {
+        opacity = p;
+      } else if (_selectedInAnim == 'Slide Up') {
+        dy = (1.0 - p) * 32.0;
+      } else if (_selectedInAnim == 'Zoom In') {
+        scale = 0.75 + (0.25 * p);
+      } else if (_selectedInAnim == 'Pop In') {
+        scale = 0.5 + (0.5 * p);
+      }
+    }
+
+    if (remSec < 0.65) {
+      final pOut = (remSec / 0.65).clamp(0.0, 1.0);
+      if (_selectedOutAnim == 'Fade Out') {
+        opacity = math.min(opacity, pOut);
+      } else if (_selectedOutAnim == 'Slide Down') {
+        dy += (1.0 - pOut) * 32.0;
+      } else if (_selectedOutAnim == 'Zoom Out') {
+        scale *= 0.8 + (0.2 * pOut);
+      } else if (_selectedOutAnim == 'Shrink Out') {
+        scale *= 0.65 + (0.35 * pOut);
+      }
+    }
+
+    if (_selectedComboAnim == 'Zoom Pop') {
+      scale *= 1.0 + 0.04 * math.sin(t * 3.0);
+    } else if (_selectedComboAnim == 'Swing Combo') {
+      dx += 10.0 * math.sin(t * 2.5);
+    } else if (_selectedComboAnim == 'Dramatic Push') {
+      scale *= 1.0 + 0.05 * ((t * 0.4) % 1.0);
+    } else if (_selectedComboAnim == 'Smooth Wave') {
+      dy += 8.0 * math.cos(t * 2.8);
+    }
+
+    if (_selectedLoopAnim == 'Pulse') {
+      scale *= 1.0 + 0.03 * math.sin(t * 5.0);
+    } else if (_selectedLoopAnim == 'Shake') {
+      dx += 4.0 * math.sin(t * 18.0);
+    } else if (_selectedLoopAnim == 'Float') {
+      dy += 6.0 * math.sin(t * 2.2);
+    } else if (_selectedLoopAnim == 'Heartbeat') {
+      final beat = math.pow(math.sin(t * 4.5).abs(), 6).toDouble();
+      scale *= 1.0 + 0.06 * beat;
+    }
+
+    return Opacity(
+      opacity: opacity.clamp(0.1, 1.0),
+      child: Transform.translate(
+        offset: Offset(dx, dy),
+        child: Transform.scale(
+          scale: scale.clamp(0.4, 2.5),
+          child: child,
+        ),
+      ),
+    );
+  }
+
   Widget _applyColorAndAdjust(Widget child) {
+    final voice = _voicePresets[_selectedVoiceIndex.clamp(0, _voicePresets.length - 1)];
     final base = _filters[_selectedFilterIndex].matrix ??
         const [
           1, 0, 0, 0, 0,
@@ -1313,22 +1635,43 @@ class _HomeScreenState extends State<HomeScreen> {
           0, 0, 0, 1, 0,
         ];
 
+    final shift = _brightnessOffset + voice.brightnessShift;
     final adjusted = List<double>.from(base);
-    adjusted[4] = adjusted[4] + _brightnessOffset;
-    adjusted[9] = adjusted[9] + _brightnessOffset;
-    adjusted[14] = adjusted[14] + _brightnessOffset;
+    adjusted[4] = adjusted[4] + shift;
+    adjusted[9] = adjusted[9] + shift;
+    adjusted[14] = adjusted[14] + shift;
+
+    Widget transformed = child;
+
+    if (_quarterTurns != 0) {
+      transformed = RotatedBox(
+        quarterTurns: _quarterTurns,
+        child: transformed,
+      );
+    }
+
+    if (_flipHorizontal || _flipVertical) {
+      transformed = Transform.scale(
+        scaleX: _flipHorizontal ? -1.0 : 1.0,
+        scaleY: _flipVertical ? -1.0 : 1.0,
+        child: transformed,
+      );
+    }
+
+    final totalZoom = (_previewZoomScale * _cropZoomScale).clamp(0.6, 3.0).toDouble();
+    if ((totalZoom - 1.0).abs() > 0.01) {
+      transformed = Transform.scale(
+        scale: totalZoom,
+        child: transformed,
+      );
+    }
+
+    transformed = _applyAnimationTransform(transformed);
 
     Widget filtered = ColorFiltered(
       colorFilter: ColorFilter.matrix(adjusted),
-      child: child,
+      child: transformed,
     );
-
-    if (_previewZoomScale > 1.01) {
-      filtered = Transform.scale(
-        scale: _previewZoomScale,
-        child: filtered,
-      );
-    }
 
     if (_pulseEffectEnabled) {
       filtered = Container(
@@ -1342,6 +1685,54 @@ class _HomeScreenState extends State<HomeScreen> {
     return filtered;
   }
 
+  Widget _buildPipOverlay() {
+    if (_pipMediaFile == null) return const SizedBox.shrink();
+
+    Widget pipContent;
+    if (_pipIsVideo && _pipVideoController != null && _pipVideoController!.value.isInitialized) {
+      pipContent = FittedBox(
+        fit: BoxFit.cover,
+        child: SizedBox(
+          width: _pipVideoController!.value.size.width,
+          height: _pipVideoController!.value.size.height,
+          child: VideoPlayer(_pipVideoController!),
+        ),
+      );
+    } else {
+      pipContent = Image.file(_pipMediaFile!, fit: BoxFit.cover);
+    }
+
+    return Positioned.fill(
+      child: Center(
+        child: Transform.translate(
+          offset: _pipOffset,
+          child: GestureDetector(
+            onPanUpdate: (d) => setState(() => _pipOffset += d.delta),
+            child: FractionallySizedBox(
+              widthFactor: _pipScale.clamp(0.18, 0.75),
+              heightFactor: _pipScale.clamp(0.18, 0.75),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: _pipShowBorder
+                      ? Border.all(color: Colors.cyanAccent, width: 2)
+                      : null,
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black54, blurRadius: 8),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: pipContent,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildActiveToolDrawer() {
     if (!_showToolDrawer) return const SizedBox.shrink();
 
@@ -1352,7 +1743,390 @@ class _HomeScreenState extends State<HomeScreen> {
 
     Widget content;
 
-    if (_activeTool == 'Thumbnail') {
+    if (_activeTool == 'PIP') {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.picture_in_picture_alt, color: Colors.cyanAccent, size: 16),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'PIP (Video / Photo Over Video) — Drag & Resize',
+                  style: TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.cyanAccent,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  minimumSize: const Size(0, 25),
+                ),
+                onPressed: _pickPipVideo,
+                icon: const Icon(Icons.videocam, size: 13),
+                label: const Text('PIP Video', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(width: 4),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.amber,
+                  side: const BorderSide(color: Colors.amber),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  minimumSize: const Size(0, 25),
+                ),
+                onPressed: _pickPipImage,
+                icon: const Icon(Icons.image, size: 13),
+                label: const Text('PIP Photo', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              ),
+              if (_pipMediaFile != null) ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: _clearPip,
+                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                ),
+              ],
+              const SizedBox(width: 4),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              const Text('Size', style: TextStyle(color: Colors.white70, fontSize: 11)),
+              Expanded(
+                child: Slider(
+                  value: _pipScale.clamp(0.18, 0.75).toDouble(),
+                  min: 0.18,
+                  max: 0.75,
+                  activeColor: Colors.cyanAccent,
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) => setState(() => _pipScale = v),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 22)),
+                onPressed: () => setState(() {
+                  _pipOffset = const Offset(70, -60);
+                  _pipScale = 0.34;
+                }),
+                child: const Text('Reset', style: TextStyle(color: Colors.amber, fontSize: 11)),
+              ),
+            ],
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Animation') {
+      final listForTab = _animPresets.where((a) => a.category == _animTab).toList();
+      final currentSelected = _animTab == 'In'
+          ? _selectedInAnim
+          : (_animTab == 'Out'
+              ? _selectedOutAnim
+              : (_animTab == 'Combo' ? _selectedComboAnim : _selectedLoopAnim));
+
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.animation, color: Colors.pinkAccent, size: 16),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Animation — In • Out • Combo • Loop',
+                  style: TextStyle(color: Colors.pinkAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: ['In', 'Out', 'Combo', 'Loop'].map((tab) {
+              final active = _animTab == tab;
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  label: Text(tab, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                  selected: active,
+                  onSelected: (_) => setState(() => _animTab = tab),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 4),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: listForTab.map((preset) {
+                final sel = currentSelected == preset.id;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    avatar: Icon(preset.icon, size: 14, color: sel ? Colors.black : Colors.pinkAccent),
+                    label: Text(preset.name, style: const TextStyle(fontSize: 11)),
+                    selected: sel,
+                    onSelected: (_) => setState(() {
+                      if (_animTab == 'In') {
+                        _selectedInAnim = preset.id;
+                      } else if (_animTab == 'Out') {
+                        _selectedOutAnim = preset.id;
+                      } else if (_animTab == 'Combo') {
+                        _selectedComboAnim = preset.id;
+                      } else {
+                        _selectedLoopAnim = preset.id;
+                      }
+                    }),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Crop') {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.crop, color: Colors.amber, size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Crop & Zoom ($_cropPresetTag • ${_cropZoomScale.toStringAsFixed(2)}x)',
+                  style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 22)),
+                onPressed: () => setState(() {
+                  _cropZoomScale = 1.0;
+                  _cropPresetTag = 'Auto';
+                }),
+                child: const Text('Reset', style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              const Text('Crop Zoom', style: TextStyle(color: Colors.white70, fontSize: 11)),
+              Expanded(
+                child: Slider(
+                  value: _cropZoomScale.clamp(1.0, 2.5).toDouble(),
+                  min: 1.0,
+                  max: 2.5,
+                  activeColor: Colors.amber,
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) => setState(() {
+                    _cropZoomScale = v;
+                    _cropPresetTag = 'Custom';
+                  }),
+                ),
+              ),
+            ],
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ('Auto', 1.0, _allRatios[0]),
+                ('9:16', 1.15, _allRatios[0]),
+                ('16:9', 1.2, _allRatios[1]),
+                ('1:1', 1.25, _allRatios[3]),
+                ('4:5', 1.18, _allRatios[2]),
+              ].map((item) {
+                final sel = _cropPresetTag == item.$1;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text(item.$1, style: const TextStyle(fontSize: 11)),
+                    selected: sel,
+                    onSelected: (_) => setState(() {
+                      _cropPresetTag = item.$1;
+                      _cropZoomScale = item.$2;
+                      _selectedRatio = item.$3;
+                      _fitMode = true;
+                    }),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Rotate') {
+      final deg = (_quarterTurns * 90) % 360;
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.rotate_90_degrees_cw, color: Colors.orangeAccent, size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Rotate & Flip ($deg°${_flipHorizontal ? ' • H-Flip' : ''}${_flipVertical ? ' • V-Flip' : ''})',
+                  style: const TextStyle(color: Colors.orangeAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 22)),
+                onPressed: () => setState(() {
+                  _quarterTurns = 0;
+                  _flipHorizontal = false;
+                  _flipVertical = false;
+                }),
+                child: const Text('Reset', style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ActionChip(
+                  avatar: const Icon(Icons.rotate_left, size: 15, color: Colors.orangeAccent),
+                  label: const Text('Left 90°', style: TextStyle(fontSize: 11)),
+                  onPressed: _rotate90Left,
+                ),
+                const SizedBox(width: 6),
+                ActionChip(
+                  avatar: const Icon(Icons.rotate_right, size: 15, color: Colors.orangeAccent),
+                  label: const Text('Right 90°', style: TextStyle(fontSize: 11)),
+                  onPressed: _rotate90Right,
+                ),
+                const SizedBox(width: 6),
+                ActionChip(
+                  avatar: const Icon(Icons.sync, size: 15, color: Colors.amber),
+                  label: const Text('180°', style: TextStyle(fontSize: 11)),
+                  onPressed: _rotate180,
+                ),
+                const SizedBox(width: 6),
+                FilterChip(
+                  label: const Text('Mirror L/R', style: TextStyle(fontSize: 11)),
+                  selected: _flipHorizontal,
+                  onSelected: (_) => _toggleFlipHorizontal(),
+                ),
+                const SizedBox(width: 6),
+                FilterChip(
+                  label: const Text('Flip U/D', style: TextStyle(fontSize: 11)),
+                  selected: _flipVertical,
+                  onSelected: (_) => _toggleFlipVertical(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Voice Effect') {
+      final activeVoice = _voicePresets[_selectedVoiceIndex.clamp(0, _voicePresets.length - 1)];
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.graphic_eq, color: Colors.greenAccent, size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Voice Effect: ${activeVoice.name} (${activeVoice.tag})',
+                  style: const TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 54,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _voicePresets.length,
+              itemBuilder: (ctx, i) {
+                final vp = _voicePresets[i];
+                final sel = _selectedVoiceIndex == i;
+                return GestureDetector(
+                  onTap: () async {
+                    setState(() => _selectedVoiceIndex = i);
+                    await _applyAudioSettingsToPlayer();
+                  },
+                  child: Container(
+                    width: 84,
+                    margin: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: sel ? Colors.greenAccent.withValues(alpha: 0.22) : const Color(0xFF0E1015),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: sel ? Colors.greenAccent : Colors.white12),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(vp.icon, color: vp.color, size: 18),
+                        const SizedBox(height: 2),
+                        Text(
+                          vp.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          Row(
+            children: [
+              const Text('Clean Clarity', style: TextStyle(color: Colors.white70, fontSize: 11)),
+              Expanded(
+                child: Slider(
+                  value: _voiceClarity,
+                  min: 0,
+                  max: 100,
+                  activeColor: Colors.greenAccent,
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) => setState(() => _voiceClarity = v),
+                ),
+              ),
+              Text('${_voiceClarity.round()}%', style: const TextStyle(color: Colors.greenAccent, fontSize: 11)),
+            ],
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Thumbnail') {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2042,83 +2816,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       );
-    } else if (_activeTool == 'Voice Enhance') {
-      final activeVoice = _voicePresets[_selectedVoiceIndex.clamp(0, _voicePresets.length - 1)];
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Voice Enhance: ${activeVoice.name} (${activeVoice.tag})',
-                  style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 54,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _voicePresets.length,
-              itemBuilder: (ctx, i) {
-                final vp = _voicePresets[i];
-                final sel = _selectedVoiceIndex == i;
-                return GestureDetector(
-                  onTap: () => setState(() => _selectedVoiceIndex = i),
-                  child: Container(
-                    width: 82,
-                    margin: const EdgeInsets.only(right: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: sel ? Colors.amber.withValues(alpha: 0.22) : const Color(0xFF0E1015),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: sel ? Colors.amber : Colors.white12),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(vp.icon, color: vp.color, size: 18),
-                        const SizedBox(height: 2),
-                        Text(
-                          vp.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          Row(
-            children: [
-              const Text('Clarity', style: TextStyle(color: Colors.white70, fontSize: 11)),
-              Expanded(
-                child: Slider(
-                  value: _voiceClarity,
-                  min: 0,
-                  max: 100,
-                  activeColor: Colors.greenAccent,
-                  inactiveColor: Colors.white24,
-                  onChanged: (v) => setState(() => _voiceClarity = v),
-                ),
-              ),
-              Text('${_voiceClarity.round()}%', style: const TextStyle(color: Colors.greenAccent, fontSize: 11)),
-            ],
-          ),
-        ],
-      );
     } else if (_activeTool == 'Filter') {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2537,7 +3234,9 @@ class _HomeScreenState extends State<HomeScreen> {
       const Color(0xFF2A2438),
       const Color(0xFF1E3036),
     ];
-    final baseCol = palette[index % palette.length];
+    final baseCol = seg.isFreeze
+        ? const Color(0xFF1D2E46)
+        : palette[index % palette.length];
 
     return Container(
       width: width,
@@ -2568,10 +3267,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Clip ${index + 1}',
+                      seg.isFreeze ? 'Freeze ${index + 1}' : 'Clip ${index + 1}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: seg.isFreeze ? Colors.cyanAccent : Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     Text(
                       _formatSec(seg.durationMs),
@@ -2586,7 +3289,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               width: 18,
               alignment: Alignment.center,
-              color: Colors.amber,
+              color: seg.isFreeze ? Colors.cyanAccent : Colors.amber,
               child: const RotatedBox(
                 quarterTurns: 3,
                 child: Text(
@@ -2601,7 +3304,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // InShot-style fixed center playhead where the clip strip moves under the center white cursor
   Widget _buildInShotFilmstripTrack() {
     final hasVideo = _segments.isNotEmpty;
     final totalMs = _totalTimelineMs;
@@ -2619,7 +3321,6 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              // '+' button
               GestureDetector(
                 onTap: _addVideoClip,
                 child: Container(
@@ -2670,7 +3371,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
               const SizedBox(width: 6),
-              // Fixed-center cursor with moving filmstrip underneath (InShot style)
               Expanded(
                 child: LayoutBuilder(
                   builder: (ctx, constraints) {
@@ -2693,7 +3393,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           : null,
                       onHorizontalDragUpdate: hasVideo
                           ? (details) {
-                              // Dragging strip left moves cursor forward in time (just like InShot)
                               final deltaMs = (-details.delta.dx / stripTotalW) * totalMs;
                               _previewCursorDuringDrag(_cursorMs + deltaMs);
                             }
@@ -2749,7 +3448,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   style: TextStyle(color: Colors.white54, fontSize: 11),
                                 ),
                               ),
-                            // Fixed Center Playhead Cursor (InShot style)
                             if (hasVideo)
                               Positioned(
                                 left: centerX - 1.5,
@@ -2802,6 +3500,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _textInputController.dispose();
     _thumbnailTitleController.dispose();
     _audioPlayer.dispose();
+    _pipVideoController?.dispose();
     _controller?.dispose();
     super.dispose();
   }
@@ -2903,6 +3602,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     ),
                                   ),
+                                  _buildPipOverlay(),
                                   if (_showSafeZone && _selectedRatio.shortTag == '9:16')
                                     IgnorePointer(
                                       child: Container(
@@ -3010,6 +3710,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     children: [
                                       _buildBackgroundLayer(),
                                       Container(color: Colors.black38),
+                                      _buildPipOverlay(),
                                       if (_thumbnailModeActive &&
                                           _showThumbnailBanner &&
                                           _thumbnailTitleController.text.trim().isNotEmpty)
@@ -3090,6 +3791,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             _clipSelectedForMute = false;
                             _cursorMs = 0.0;
                             _previewZoomScale = 1.0;
+                            _cropZoomScale = 1.0;
+                            _quarterTurns = 0;
+                            _flipHorizontal = false;
+                            _flipVertical = false;
                             _fixedIssueIds.clear();
                           });
                           await _ensureControllerForSegment(0, seekLocalMs: 0.0);
@@ -3103,9 +3808,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   onPressed: hasVideo
                       ? () {
                           setState(() {
-                            _controller!.value.isPlaying
-                                ? _controller!.pause()
-                                : _controller!.play();
+                            if (_controller!.value.isPlaying) {
+                              _controller!.pause();
+                              _pipVideoController?.pause();
+                            } else {
+                              _controller!.play();
+                              _pipVideoController?.play();
+                            }
                           });
                         }
                       : _addVideoClip,
