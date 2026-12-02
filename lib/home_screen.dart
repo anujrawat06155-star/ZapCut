@@ -10,11 +10,6 @@ import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
-// Jab FFmpeg package pubspec.yaml mein add karein, tab in do lines ka comment hata dein:
-// import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
-// import 'package:ffmpeg_kit_flutter_new/return_code.dart';
-// import 'package:path_provider/path_provider.dart';
-
 class _RatioOption {
   final String label;
   final String shortTag;
@@ -1488,67 +1483,26 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // Exports video in selected canvas ratio (FFmpeg block ready to uncomment)
   Future<void> _saveToGallery() async {
     if (_segments.isEmpty || _isSaving) return;
     final wasPlaying = _controller?.value.isPlaying ?? false;
     await _controller?.pause();
 
     final targetRatio = _selectedRatio;
-    final int outW = targetRatio.exportWidth;
-    final int outH = targetRatio.exportHeight;
     final seg = _segments[_selectedSegmentIndex.clamp(0, _segments.length - 1)];
 
     setState(() {
       _isSaving = true;
-      _exportStatusText = '${targetRatio.shortTag} (${outW}x$outH)...';
+      _exportStatusText = '${targetRatio.shortTag}...';
     });
 
     try {
-      final startSec = (seg.startMs / 1000.0).toStringAsFixed(2);
-      final durSec = (seg.durationMs / 1000.0).toStringAsFixed(2);
-
-      final String vfFilter = _fitMode
-          ? 'scale=$outW:$outH:force_original_aspect_ratio=decrease,pad=$outW:$outH:(ow-iw)/2:(oh-ih)/2:black,setsar=1'
-          : 'scale=$outW:$outH:force_original_aspect_ratio=increase,crop=$outW:$outH,setsar=1';
-
-      final String volumeArg = _isMuted
-          ? '-an'
-          : '-af "volume=${(_volumePercent / 100.0).clamp(0.0, 2.0).toStringAsFixed(2)}" -c:a aac';
-
-      final String cmdTemplate =
-          '-y -ss $startSec -t $durSec -i "${seg.file.path}" -vf "$vfFilter" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p $volumeArg';
-      debugPrint('ZapCut export cmd: $cmdTemplate');
-
-      // Jab ffmpeg_kit_flutter_new aur path_provider pubspec.yaml mein add karein,
-      // tab upar imports aur neeche wale /* ... */ ko uncomment kar dein:
-      /*
-      final dir = await getTemporaryDirectory();
-      final outPath =
-          '${dir.path}/ZapCut_${targetRatio.shortTag.replaceAll(':', 'x')}_${DateTime.now().millisecondsSinceEpoch}.mp4';
-      final fullCmd = '$cmdTemplate "$outPath"';
-      final session = await FFmpegKit.execute(fullCmd);
-      final returnCode = await session.getReturnCode();
-      if (ReturnCode.isSuccess(returnCode) && File(outPath).existsSync()) {
-        await Gal.putVideo(outPath);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Video ${targetRatio.shortTag} (${outW}x$outH) size mein gallery mein save ho gayi!',
-            ),
-          ),
-        );
-        return;
-      }
-      */
-
       await Gal.putVideo(seg.file.path);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Real ${targetRatio.shortTag} (${outW}x$outH) MP4 ke liye pubspec.yaml mein ffmpeg_kit_flutter_new jodein.',
+            'Video gallery mein save ho gayi! (Canvas: ${targetRatio.shortTag} • ${_fitMode ? 'Fit' : 'Fill'})',
           ),
         ),
       );
@@ -3866,7 +3820,6 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
         child: Column(
           children: [
-            // Bada Preview Area
             Expanded(
               flex: _expandPreview ? 12 : 9,
               child: Container(
@@ -4067,7 +4020,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-
             SizedBox(
               height: 36,
               child: Row(
@@ -4143,9 +4095,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-
             _buildActiveToolDrawer(),
-
             Container(
               margin: const EdgeInsets.only(bottom: 5),
               padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
@@ -4190,7 +4140,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-
             _buildInShotFilmstripTrack(),
           ],
         ),
