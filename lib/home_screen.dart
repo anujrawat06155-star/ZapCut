@@ -13,6 +13,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
+enum _StudioMode { hub, video, photo, collage }
+
 class _RatioOption {
   final String label;
   final String shortTag;
@@ -118,6 +120,7 @@ class _ClipSegment {
   String storyRole;
   bool isFreeze;
   double? freezeAtMs;
+  bool isMuted;
 
   _ClipSegment({
     required this.id,
@@ -128,6 +131,7 @@ class _ClipSegment {
     this.storyRole = 'Middle',
     this.isFreeze = false,
     this.freezeAtMs,
+    this.isMuted = false,
   });
 
   double get durationMs => (endMs - startMs).clamp(100.0, sourceDurationMs);
@@ -142,6 +146,7 @@ class _ClipSegment {
       storyRole: storyRole,
       isFreeze: isFreeze,
       freezeAtMs: freezeAtMs,
+      isMuted: isMuted,
     );
   }
 }
@@ -213,11 +218,17 @@ class _HomeScreenState extends State<HomeScreen> {
   final ImagePicker _picker = ImagePicker();
   final AudioPlayer _audioPlayer = AudioPlayer();
   final GlobalKey _canvasBoundaryKey = GlobalKey();
+  final GlobalKey _photoBoundaryKey = GlobalKey();
+  final GlobalKey _collageBoundaryKey = GlobalKey();
+
   final TextEditingController _textInputController =
-      TextEditingController(text: 'ZapCut Reel');
+      TextEditingController(text: 'ZapCut Pro');
   final TextEditingController _thumbnailTitleController =
       TextEditingController(text: 'BIG REVEAL!');
 
+  _StudioMode _mode = _StudioMode.hub;
+
+  // Video Studio state
   VideoPlayerController? _controller;
   String? _loadedFilePath;
   bool _isSwitchingController = false;
@@ -248,9 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final List<_ClipSegment> _segments = [];
   int _selectedSegmentIndex = 0;
-  bool _clipSelectedForMute = false;
   double _cursorMs = 0.0;
-
   bool _expandPreview = false;
 
   bool _thumbnailModeActive = false;
@@ -267,6 +276,29 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _selectedExportRes = '1080p';
   int _selectedExportFps = 30;
+
+  // Photo Studio state
+  File? _photoFile;
+  int _photoFilterIndex = 0;
+  double _photoBrightness = 0.0;
+  int _photoQuarterTurns = 0;
+  bool _photoFlipH = false;
+  bool _photoShowText = false;
+  Color _photoTextColor = Colors.white;
+  Offset _photoTextOffset = Offset.zero;
+  double _photoFrameBorder = 0.0;
+  int _photoRatioIndex = 3; // 4:5 default
+  bool _isSavingPhoto = false;
+
+  // Collage Studio state
+  List<File> _collageFiles = [];
+  String _collageLayoutType = 'Grid'; // Grid, Freestyle, Stitch
+  double _collageGap = 6.0;
+  double _collageRadius = 10.0;
+  int _collageBgIndex = 0;
+  int _collageRatioIndex = 2; // 1:1 default
+  final List<Offset> _freestyleOffsets = [];
+  bool _isSavingCollage = false;
 
   static const List<_RatioOption> _thumbnailSizes = [
     _RatioOption(
@@ -631,22 +663,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const List<_ToolButtonSpec> _bottomTools = [
     _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio, accentColor: Colors.amber),
-    _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.cut),
+    _ToolButtonSpec(id: 'Audio', label: 'Audio', icon: Icons.music_note, accentColor: Colors.cyanAccent),
     _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split),
+    _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.cut),
     _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
     _ToolButtonSpec(id: 'Volume', label: 'Volume', icon: Icons.volume_up),
+    _ToolButtonSpec(id: 'Background', label: 'Background', icon: Icons.wallpaper),
     _ToolButtonSpec(id: 'Speed', label: 'Speed', icon: Icons.speed),
     _ToolButtonSpec(id: 'Filter', label: 'Filter', icon: Icons.filter_vintage),
-    _ToolButtonSpec(id: 'Audio', label: 'Audio', icon: Icons.music_note),
     _ToolButtonSpec(id: 'Text', label: 'Text', icon: Icons.text_fields),
     _ToolButtonSpec(id: 'Sticker', label: 'Sticker', icon: Icons.emoji_emotions_outlined),
-    _ToolButtonSpec(id: 'Crop', label: 'Crop', icon: Icons.crop, accentColor: Colors.cyanAccent),
-    _ToolButtonSpec(id: 'Rotate', label: 'Rotate', icon: Icons.rotate_90_degrees_cw, accentColor: Colors.orangeAccent),
     _ToolButtonSpec(id: 'PIP', label: 'PIP', icon: Icons.picture_in_picture_alt, accentColor: Colors.cyanAccent),
     _ToolButtonSpec(id: 'Animation', label: 'Animation', icon: Icons.animation, accentColor: Colors.pinkAccent),
+    _ToolButtonSpec(id: 'Crop', label: 'Crop', icon: Icons.crop, accentColor: Colors.cyanAccent),
+    _ToolButtonSpec(id: 'Rotate', label: 'Rotate', icon: Icons.rotate_90_degrees_cw, accentColor: Colors.orangeAccent),
     _ToolButtonSpec(id: 'Duplicate', label: 'Duplicate', icon: Icons.copy_all, accentColor: Colors.lightBlueAccent),
     _ToolButtonSpec(id: 'Freeze', label: 'Freeze', icon: Icons.ac_unit, accentColor: Colors.purpleAccent),
-    _ToolButtonSpec(id: 'Background', label: 'Background', icon: Icons.wallpaper),
     _ToolButtonSpec(id: 'Thumbnail', label: 'Thumbnail', icon: Icons.add_photo_alternate, accentColor: Colors.orangeAccent),
     _ToolButtonSpec(id: 'Voice Effect', label: 'Voice FX', icon: Icons.graphic_eq, accentColor: Colors.greenAccent),
     _ToolButtonSpec(id: 'Capture', label: 'Capture', icon: Icons.camera, accentColor: Colors.tealAccent),
@@ -659,7 +691,6 @@ class _HomeScreenState extends State<HomeScreen> {
   _RatioOption _selectedRatio = _allRatios[1];
   bool _fitMode = true;
   bool _showSafeZone = false;
-  bool _isMuted = false;
   bool _isSaving = false;
   String _exportStatusText = '';
 
@@ -701,6 +732,13 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  _ClipSegment? get _currentSegment {
+    if (_segments.isEmpty) return null;
+    return _segments[_selectedSegmentIndex.clamp(0, _segments.length - 1)];
+  }
+
+  bool get _isCurrentClipMuted => _currentSegment?.isMuted ?? false;
+
   _RatioOption _matchClosestRatio(double videoRatio) {
     if (videoRatio <= 0 || videoRatio.isNaN || videoRatio.isInfinite) {
       return _allRatios[1];
@@ -726,7 +764,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   double _effectiveVolumeGain() {
-    if (_isMuted || _volumePercent <= 0) return 0.0;
+    if (_isCurrentClipMuted || _volumePercent <= 0) return 0.0;
     return (_volumePercent / 100.0).clamp(0.0, 1.0);
   }
 
@@ -740,7 +778,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final gain = _effectiveVolumeGain();
     await _controller?.setVolume(gain);
     await _pipVideoController?.setVolume(gain * 0.6);
-    await _audioPlayer.setVolume(gain);
+    await _audioPlayer.setVolume((_volumePercent / 100.0).clamp(0.0, 1.0));
     await _controller?.setPlaybackSpeed(_effectiveSpeedWithVoice());
   }
 
@@ -806,7 +844,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final ctrl = VideoPlayerController.file(seg.file);
       await ctrl.initialize();
       ctrl.setLooping(false);
-      await ctrl.setVolume(_effectiveVolumeGain());
+      await ctrl.setVolume(seg.isMuted ? 0.0 : (_volumePercent / 100.0).clamp(0.0, 1.0));
       await ctrl.setPlaybackSpeed(_effectiveSpeedWithVoice());
       ctrl.addListener(_onPlayerTick);
 
@@ -817,6 +855,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _controller = ctrl;
       _loadedFilePath = seg.file.path;
       setState(() => _isSwitchingController = false);
+    } else {
+      await _controller?.setVolume(seg.isMuted ? 0.0 : (_volumePercent / 100.0).clamp(0.0, 1.0));
     }
 
     final rawTarget = seg.isFreeze && seg.freezeAtMs != null
@@ -892,15 +932,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<Uint8List?> _captureCurrentCanvasPng({double pixelRatio = 2.0}) async {
+  Future<Uint8List?> _captureBoundaryPng(GlobalKey key, {double pixelRatio = 2.5}) async {
     await WidgetsBinding.instance.endOfFrame;
-    final boundary = _canvasBoundaryKey.currentContext?.findRenderObject()
-        as RenderRepaintBoundary?;
+    final boundary = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return null;
 
     final ui.Image image = await boundary.toImage(pixelRatio: pixelRatio);
-    final ByteData? byteData =
-        await image.toByteData(format: ui.ImageByteFormat.png);
+    final ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     return byteData?.buffer.asUint8List();
   }
 
@@ -908,7 +946,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isCapturing) return;
     setState(() => _isCapturing = true);
     try {
-      final pngBytes = await _captureCurrentCanvasPng(pixelRatio: 2.5);
+      final pngBytes = await _captureBoundaryPng(_canvasBoundaryKey, pixelRatio: 2.5);
       if (pngBytes == null || !mounted) return;
 
       setState(() {
@@ -999,7 +1037,6 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _segments.insert(idx + 1, copySeg);
       _selectedSegmentIndex = idx + 1;
-      _clipSelectedForMute = true;
       _cursorMs = _timelineOffsetOfSegmentStart(idx + 1);
     });
     await _ensureControllerForSegment(idx + 1, seekLocalMs: copySeg.startMs);
@@ -1009,35 +1046,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _rotate90Right() {
-    setState(() {
-      _quarterTurns = (_quarterTurns + 1) % 4;
-    });
-  }
-
-  void _rotate90Left() {
-    setState(() {
-      _quarterTurns = (_quarterTurns + 3) % 4;
-    });
-  }
-
-  void _rotate180() {
-    setState(() {
-      _quarterTurns = (_quarterTurns + 2) % 4;
-    });
-  }
-
-  void _toggleFlipHorizontal() {
-    setState(() {
-      _flipHorizontal = !_flipHorizontal;
-    });
-  }
-
-  void _toggleFlipVertical() {
-    setState(() {
-      _flipVertical = !_flipVertical;
-    });
-  }
+  void _rotate90Right() => setState(() => _quarterTurns = (_quarterTurns + 1) % 4);
+  void _rotate90Left() => setState(() => _quarterTurns = (_quarterTurns + 3) % 4);
+  void _rotate180() => setState(() => _quarterTurns = (_quarterTurns + 2) % 4);
+  void _toggleFlipHorizontal() => setState(() => _flipHorizontal = !_flipHorizontal);
+  void _toggleFlipVertical() => setState(() => _flipVertical = !_flipVertical);
 
   Future<void> _createFreezeAtCursor() async {
     if (_segments.isEmpty) {
@@ -1061,6 +1074,7 @@ class _HomeScreenState extends State<HomeScreen> {
       storyRole: seg.storyRole,
       isFreeze: true,
       freezeAtMs: freezeFrameMs,
+      isMuted: seg.isMuted,
     );
 
     await _controller?.pause();
@@ -1196,7 +1210,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     } else if (issue.id == 'audio_1') {
       setState(() {
-        _isMuted = false;
+        if (_currentSegment != null) _currentSegment!.isMuted = false;
         _volumePercent = 120.0;
         _selectedVoiceIndex = 1;
         _fixedIssueIds.add(issue.id);
@@ -1263,10 +1277,10 @@ class _HomeScreenState extends State<HomeScreen> {
         _playbackSpeed = 0.5;
       } else if (opt.id == 'victory') {
         _volumePercent = 130.0;
-        _isMuted = false;
+        if (_currentSegment != null) _currentSegment!.isMuted = false;
       } else if (opt.id == 'sad') {
         _volumePercent = 80.0;
-        _isMuted = false;
+        if (_currentSegment != null) _currentSegment!.isMuted = false;
       }
     });
     await _applyAudioSettingsToPlayer();
@@ -1298,9 +1312,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final insertIndex = _segments.length;
     if (!mounted) return;
     setState(() {
+      _mode = _StudioMode.video;
       _segments.add(newSeg);
       _selectedSegmentIndex = insertIndex;
-      _clipSelectedForMute = false;
       _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
       _fixedIssueIds.clear();
       _selectedRatio = matchedRatio;
@@ -1355,7 +1369,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final startGlobal = _timelineOffsetOfSegmentStart(index);
     setState(() {
       _selectedSegmentIndex = index;
-      _clipSelectedForMute = true;
       _cursorMs = startGlobal;
     });
     await _ensureControllerForSegment(index, seekLocalMs: _segments[index].startMs);
@@ -1388,6 +1401,7 @@ class _HomeScreenState extends State<HomeScreen> {
       startMs: seg.startMs,
       endMs: cutLocalMs,
       storyRole: seg.storyRole,
+      isMuted: seg.isMuted,
     );
 
     final secondPart = _ClipSegment(
@@ -1397,6 +1411,7 @@ class _HomeScreenState extends State<HomeScreen> {
       startMs: cutLocalMs,
       endMs: seg.endMs,
       storyRole: seg.storyRole,
+      isMuted: seg.isMuted,
     );
 
     setState(() {
@@ -1414,7 +1429,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _segments.removeAt(idx);
       if (_segments.isEmpty) {
         _selectedSegmentIndex = 0;
-        _clipSelectedForMute = false;
         _cursorMs = 0.0;
         _loadedFilePath = null;
         _previewZoomScale = 1.0;
@@ -1667,7 +1681,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ? 'scale=${dims.width}:${dims.height}:force_original_aspect_ratio=decrease,pad=${dims.width}:${dims.height}:(ow-iw)/2:(oh-ih)/2:black'
         : 'scale=${dims.width}:${dims.height}:force_original_aspect_ratio=increase,crop=${dims.width}:${dims.height}';
 
-    final audioArgs = (_isMuted || _volumePercent <= 0) ? '-an' : '-c:a aac -b:a 128k';
+    final audioArgs = (seg.isMuted || _volumePercent <= 0) ? '-an' : '-c:a aac -b:a 128k';
 
     final cmd =
         '-y -ss $startSec -t $durSec -i ${_escapeFfArg(seg.file.path)} '
@@ -1722,15 +1736,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _toggleMuteClip() async {
-    final nextMute = !_isMuted;
+  Future<void> _toggleMuteClip() async {
+    if (_segments.isEmpty) return;
+    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+    final seg = _segments[idx];
     setState(() {
-      _isMuted = nextMute;
-      if (nextMute) {
-        _volumePercent = 0.0;
-      } else if (_volumePercent == 0.0) {
-        _volumePercent = 100.0;
-      }
+      seg.isMuted = !seg.isMuted;
     });
     await _applyAudioSettingsToPlayer();
   }
@@ -1795,6 +1806,103 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  // ---------------- PHOTO STUDIO ACTIONS ----------------
+  Future<void> _openPhotoStudioWithPick({bool forcePick = false}) async {
+    if (forcePick || _photoFile == null) {
+      final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
+      if (picked != null && mounted) {
+        setState(() {
+          _photoFile = File(picked.path);
+          _photoFilterIndex = 0;
+          _photoBrightness = 0.0;
+          _photoQuarterTurns = 0;
+          _photoFlipH = false;
+          _mode = _StudioMode.photo;
+        });
+      } else if (_photoFile != null && mounted) {
+        setState(() => _mode = _StudioMode.photo);
+      }
+    } else {
+      setState(() => _mode = _StudioMode.photo);
+    }
+  }
+
+  Future<void> _savePhotoStudioImage() async {
+    if (_photoFile == null || _isSavingPhoto) return;
+    setState(() => _isSavingPhoto = true);
+    try {
+      final bytes = await _captureBoundaryPng(_photoBoundaryKey, pixelRatio: 3.0);
+      if (bytes == null || !mounted) return;
+      await Gal.putImageBytes(
+        bytes,
+        name: 'ZapCut_Photo_${DateTime.now().millisecondsSinceEpoch}',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pro Photo gallery mein save ho gayi!')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Photo save error: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSavingPhoto = false);
+    }
+  }
+
+  // ---------------- COLLAGE STUDIO ACTIONS ----------------
+  Future<void> _openCollageStudioWithPick({String layout = 'Grid', bool forcePick = false}) async {
+    if (forcePick || _collageFiles.isEmpty) {
+      final List<XFile> picked = await _picker.pickMultiImage();
+      if (picked.isNotEmpty && mounted) {
+        final files = picked.take(6).map((x) => File(x.path)).toList();
+        setState(() {
+          _collageFiles = files;
+          _collageLayoutType = layout;
+          _freestyleOffsets
+            ..clear()
+            ..addAll(List.generate(files.length, (i) => Offset((i % 2 == 0 ? -36.0 : 36.0), (i - 1) * 28.0)));
+          _mode = _StudioMode.collage;
+        });
+      } else if (_collageFiles.isNotEmpty && mounted) {
+        setState(() {
+          _collageLayoutType = layout;
+          _mode = _StudioMode.collage;
+        });
+      }
+    } else {
+      setState(() {
+        _collageLayoutType = layout;
+        _mode = _StudioMode.collage;
+      });
+    }
+  }
+
+  Future<void> _saveCollageImage() async {
+    if (_collageFiles.isEmpty || _isSavingCollage) return;
+    setState(() => _isSavingCollage = true);
+    try {
+      final bytes = await _captureBoundaryPng(_collageBoundaryKey, pixelRatio: 3.0);
+      if (bytes == null || !mounted) return;
+      await Gal.putImageBytes(
+        bytes,
+        name: 'ZapCut_Collage_${DateTime.now().millisecondsSinceEpoch}',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Collage gallery mein save ho gaya!')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Collage save error: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSavingCollage = false);
+    }
+  }
+
   Widget _buildCleanCanvasCard(_RatioOption sz, bool sel, VoidCallback onTap) {
     final bool isWide = sz.ratio >= 1.0;
     final double boxW = isWide ? 44.0 : (38.0 * sz.ratio).clamp(20.0, 38.0);
@@ -1854,14 +1962,15 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildBackgroundLayer() {
-    if (_useCustomBgImage && _customBgImage != null) {
+  Widget _buildBackgroundLayer({int? overrideIndex}) {
+    if (overrideIndex == null && _useCustomBgImage && _customBgImage != null) {
       return Image.file(
         _customBgImage!,
         fit: BoxFit.cover,
       );
     }
-    final bg = _backgrounds[_selectedBgIndex.clamp(0, _backgrounds.length - 1)];
+    final idx = (overrideIndex ?? _selectedBgIndex).clamp(0, _backgrounds.length - 1);
+    final bg = _backgrounds[idx];
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -3207,7 +3316,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   onChanged: (v) async {
                     setState(() {
                       _volumePercent = v;
-                      _isMuted = v <= 0.0;
+                      if (_currentSegment != null) {
+                        _currentSegment!.isMuted = v <= 0.0;
+                      }
                     });
                     await _applyAudioSettingsToPlayer();
                   },
@@ -3229,7 +3340,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     onSelected: (_) async {
                       setState(() {
                         _volumePercent = preset;
-                        _isMuted = preset <= 0.0;
+                        if (_currentSegment != null) {
+                          _currentSegment!.isMuted = preset <= 0.0;
+                        }
                       });
                       await _applyAudioSettingsToPlayer();
                     },
@@ -3472,6 +3585,8 @@ class _HomeScreenState extends State<HomeScreen> {
         'Desi Energetic',
         'Emotional Kahani',
         'Upbeat Vlog Vibe',
+        'SFX: Whoosh Pop',
+        'SFX: Cinematic Hit',
       ];
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3481,11 +3596,11 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Text(
                   _selectedAudioLabel == null
-                      ? 'Music track chunein:'
+                      ? 'Audio Studio (Music • SFX • Voice):'
                       : '♪ $_selectedAudioLabel',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.amber, fontSize: 12),
+                  style: const TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
               if (_selectedAudioLabel != null) ...[
@@ -3687,18 +3802,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Container(
       width: width,
-      height: 50,
-      margin: const EdgeInsets.symmetric(horizontal: 1),
+      height: 52,
+      margin: const EdgeInsets.symmetric(horizontal: 1.5),
       decoration: BoxDecoration(
         color: baseCol,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(7),
         border: Border.all(
-          color: isSelected ? Colors.white : Colors.white24,
-          width: isSelected ? 2.0 : 1.0,
+          color: isSelected ? Colors.amber : Colors.white24,
+          width: isSelected ? 2.2 : 1.0,
         ),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(6),
         child: Row(
           children: [
             Expanded(
@@ -3713,35 +3828,54 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            seg.isFreeze ? 'Freeze ${index + 1}' : 'Clip ${index + 1}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: seg.isFreeze ? Colors.cyanAccent : Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        if (seg.isMuted)
+                          const Icon(Icons.volume_off, color: Colors.redAccent, size: 12),
+                      ],
+                    ),
+                    const SizedBox(height: 1),
                     Text(
-                      seg.isFreeze ? 'Freeze ${index + 1}' : 'Clip ${index + 1}',
+                      seg.isMuted ? '${_formatSec(seg.durationMs)} • MUTED' : _formatSec(seg.durationMs),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: seg.isFreeze ? Colors.cyanAccent : Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
+                        color: seg.isMuted ? Colors.redAccent : Colors.white70,
+                        fontSize: 9,
+                        fontWeight: seg.isMuted ? FontWeight.bold : FontWeight.normal,
                       ),
-                    ),
-                    Text(
-                      _formatSec(seg.durationMs),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white70, fontSize: 9),
                     ),
                   ],
                 ),
               ),
             ),
             Container(
-              width: 18,
+              width: 16,
               alignment: Alignment.center,
-              color: seg.isFreeze ? Colors.cyanAccent : Colors.amber,
-              child: const RotatedBox(
+              color: seg.isFreeze
+                  ? Colors.cyanAccent
+                  : (isSelected ? Colors.amber : Colors.white24),
+              child: RotatedBox(
                 quarterTurns: 3,
                 child: Text(
                   '||||',
-                  style: TextStyle(color: Colors.black, fontSize: 9, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: (seg.isFreeze || isSelected) ? Colors.black : Colors.white70,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -3756,9 +3890,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final safeCursor = totalMs > 0 ? _cursorMs.clamp(0.0, totalMs).toDouble() : 0.0;
     final ratioFraction = totalMs > 0 ? (safeCursor / totalMs).clamp(0.0, 1.0) : 0.0;
+    final currentMuted = _isCurrentClipMuted;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(6, 5, 6, 3),
+      padding: const EdgeInsets.fromLTRB(6, 5, 6, 4),
       decoration: BoxDecoration(
         color: const Color(0xFF121620),
         borderRadius: BorderRadius.circular(12),
@@ -3768,11 +3903,12 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
+              // Red + Add Clip Button
               GestureDetector(
                 onTap: _addVideoClip,
                 child: Container(
-                  width: 36,
-                  height: 50,
+                  width: 38,
+                  height: 52,
                   decoration: BoxDecoration(
                     color: Colors.redAccent,
                     borderRadius: BorderRadius.circular(11),
@@ -3780,36 +3916,43 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Icon(Icons.add, color: Colors.white, size: 22),
                 ),
               ),
-              if (hasVideo && _clipSelectedForMute) ...[
+              // Always-accessible Clean Pro Mute Clip Control when video is loaded
+              if (hasVideo) ...[
                 const SizedBox(width: 6),
                 GestureDetector(
                   onTap: _toggleMuteClip,
-                  child: Container(
-                    width: 44,
-                    height: 50,
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: 48,
+                    height: 52,
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
                     decoration: BoxDecoration(
-                      color: _isMuted
-                          ? Colors.amber.withValues(alpha: 0.16)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(8),
+                      color: currentMuted
+                          ? Colors.redAccent.withValues(alpha: 0.22)
+                          : const Color(0xFF1A2030),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: currentMuted ? Colors.redAccent : Colors.white24,
+                        width: 1.2,
+                      ),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          _isMuted ? Icons.volume_off : Icons.volume_up,
-                          color: _isMuted ? Colors.amber : Colors.white70,
-                          size: 17,
+                          currentMuted ? Icons.volume_off : Icons.volume_up,
+                          color: currentMuted ? Colors.redAccent : Colors.cyanAccent,
+                          size: 18,
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _isMuted ? 'Muted' : 'Mute Clip',
+                          currentMuted ? 'Muted' : 'Mute Clip',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: _isMuted ? Colors.amber : Colors.white70,
+                            color: currentMuted ? Colors.redAccent : Colors.white,
                             fontSize: 9,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ],
@@ -3818,13 +3961,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
               const SizedBox(width: 6),
+              // Center Playhead Cursor + Multi-Clip Filmstrip
               Expanded(
                 child: LayoutBuilder(
                   builder: (ctx, constraints) {
                     final viewW = constraints.maxWidth.clamp(60.0, 2000.0);
-                    const pxPerSec = 32.0;
+                    const pxPerSec = 34.0;
                     final stripTotalW = hasVideo
-                        ? (totalMs / 1000.0 * pxPerSec).clamp(150.0, 12000.0)
+                        ? (totalMs / 1000.0 * pxPerSec).clamp(160.0, 14000.0)
                         : viewW;
                     final centerX = viewW * 0.5;
                     final stripLeft = centerX - (ratioFraction * stripTotalW);
@@ -3850,19 +3994,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               await _commitSeekToCursor(_cursorMs, selectSegment: true);
                             }
                           : null,
-                      onTap: hasVideo
-                          ? () {
-                              setState(() {
-                                _clipSelectedForMute = !_clipSelectedForMute;
-                              });
-                            }
-                          : null,
                       child: Container(
-                        height: 54,
+                        height: 56,
                         clipBehavior: Clip.hardEdge,
                         decoration: BoxDecoration(
                           color: const Color(0xFF161A26),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(9),
                           border: Border.all(color: Colors.white12),
                         ),
                         child: Stack(
@@ -3878,7 +4015,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     final seg = _segments[i];
                                     final isSel = i == _selectedSegmentIndex;
                                     final segW = ((seg.durationMs / totalMs) * stripTotalW)
-                                        .clamp(56.0, stripTotalW);
+                                        .clamp(60.0, stripTotalW);
                                     return GestureDetector(
                                       onTap: () => _selectSegmentAtIndex(i),
                                       child: _buildSegmentFilmStripCard(seg, isSel, i, segW),
@@ -3907,7 +4044,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       color: Colors.white,
                                       borderRadius: BorderRadius.circular(2),
                                       boxShadow: const [
-                                        BoxShadow(color: Colors.black87, blurRadius: 4),
+                                        BoxShadow(color: Colors.black, blurRadius: 5),
                                       ],
                                     ),
                                   ),
@@ -3926,10 +4063,13 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('00:00', style: TextStyle(color: Colors.white54, fontSize: 10)),
+              Text(
+                hasVideo ? 'Clip ${_selectedSegmentIndex + 1}/${_segments.length}' : '00:00',
+                style: const TextStyle(color: Colors.white54, fontSize: 10),
+              ),
               Text(
                 _formatClock(safeCursor),
-                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                style: const TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.bold),
               ),
               Text(
                 _formatClock(totalMs),
@@ -3938,6 +4078,955 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  // =========================================================================
+  // 1. ZAPCUT PRO STUDIO HUB (Distinct Dark-Gold/Cyan Pro Architecture)
+  // =========================================================================
+  Widget _buildStudioHub() {
+    final hasVideoDraft = _segments.isNotEmpty;
+    final hasPhotoDraft = _photoFile != null;
+    final hasCollageDraft = _collageFiles.isNotEmpty;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF0A0D14),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Top Brand Header
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFFFB800), Color(0xFFFF5E3A)],
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.movie_creation_outlined, color: Colors.black, size: 22),
+                  ),
+                  const SizedBox(width: 10),
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ZapCut Studio',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                      Text(
+                        'PRO VIDEO • PHOTO • COLLAGE',
+                        style: TextStyle(
+                          color: Colors.cyanAccent,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.greenAccent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.6)),
+                    ),
+                    child: const Text(
+                      '4K / 60FPS READY',
+                      style: TextStyle(
+                        color: Colors.greenAccent,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // Primary Hero Card: Video Studio
+              GestureDetector(
+                onTap: () => setState(() => _mode = _StudioMode.video),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF1B2336), Color(0xFF101522)],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.amber.withValues(alpha: 0.55), width: 1.4),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.amber.withValues(alpha: 0.12),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.amber,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'TIMELINE ENGINE',
+                                style: TextStyle(
+                                  color: Colors.black,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'Pro Video Studio',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Multi-Clip Timeline • Mute Clip • Split • PIP • Voice FX • Every Canvas Size Export',
+                              style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.amber,
+                                    foregroundColor: Colors.black,
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  onPressed: _addVideoClip,
+                                  icon: const Icon(Icons.add_circle, size: 17),
+                                  label: const Text(
+                                    'New Video',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Colors.white,
+                                    side: const BorderSide(color: Colors.white24),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  onPressed: () => setState(() => _mode = _StudioMode.video),
+                                  child: Text(
+                                    hasVideoDraft ? 'Resume (${_segments.length})' : 'Open Editor',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        width: 68,
+                        height: 88,
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                        ),
+                        child: const Icon(Icons.video_camera_back_rounded, color: Colors.amber, size: 36),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Secondary Studio Row: Photo Studio & Collage Studio
+              Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => _openPhotoStudioWithPick(forcePick: !hasPhotoDraft),
+                      child: Container(
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF142A36), Color(0xFF0E1722)],
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.45)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(9),
+                              decoration: BoxDecoration(
+                                color: Colors.cyanAccent.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(Icons.photo_filter, color: Colors.cyanAccent, size: 24),
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Photo Studio',
+                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 3),
+                            const Text(
+                              'Filters • Color • Frames • Text',
+                              style: TextStyle(color: Colors.white60, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => _openCollageStudioWithPick(layout: 'Grid', forcePick: !hasCollageDraft),
+                      child: Container(
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF2B1B3D), Color(0xFF131122)],
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: Colors.purpleAccent.withValues(alpha: 0.45)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(9),
+                              decoration: BoxDecoration(
+                                color: Colors.purpleAccent.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(Icons.dashboard_customize, color: Colors.purpleAccent, size: 24),
+                            ),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Collage Lab',
+                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 3),
+                            const Text(
+                              'Grid • Freestyle • Stitch',
+                              style: TextStyle(color: Colors.white60, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // Collage Quick Modes Strip (Grid, Freestyle, Stitch)
+              const Text(
+                'Collage Quick Modes',
+                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _buildHubQuickModeChip(
+                    label: 'Grid Collage',
+                    icon: Icons.grid_view_rounded,
+                    color: Colors.purpleAccent,
+                    onTap: () => _openCollageStudioWithPick(layout: 'Grid', forcePick: true),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildHubQuickModeChip(
+                    label: 'Freestyle',
+                    icon: Icons.open_with,
+                    color: Colors.pinkAccent,
+                    onTap: () => _openCollageStudioWithPick(layout: 'Freestyle', forcePick: true),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildHubQuickModeChip(
+                    label: 'Stitch Strip',
+                    icon: Icons.view_day_rounded,
+                    color: Colors.tealAccent,
+                    onTap: () => _openCollageStudioWithPick(layout: 'Stitch', forcePick: true),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // Active Drafts Section
+              const Text(
+                'Studio Drafts',
+                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              if (!hasVideoDraft && !hasPhotoDraft && !hasCollageDraft)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF131722),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white10),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.folder_open, color: Colors.white38, size: 20),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Abhi koi active draft nahi hai — upar se Video, Photo ya Collage shuru karein.',
+                          style: TextStyle(color: Colors.white54, fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Column(
+                  children: [
+                    if (hasVideoDraft)
+                      _buildDraftTile(
+                        title: 'Video Timeline Draft (${_segments.length} clips)',
+                        subtitle: 'Duration: ${_formatClock(_totalTimelineMs)} • Canvas ${_selectedRatio.shortTag}',
+                        icon: Icons.movie_filter,
+                        color: Colors.amber,
+                        onTap: () => setState(() => _mode = _StudioMode.video),
+                      ),
+                    if (hasPhotoDraft)
+                      _buildDraftTile(
+                        title: 'Photo Studio Draft',
+                        subtitle: 'Filter: ${_filters[_photoFilterIndex].name} • Canvas ${_allRatios[_photoRatioIndex].shortTag}',
+                        icon: Icons.image,
+                        color: Colors.cyanAccent,
+                        onTap: () => setState(() => _mode = _StudioMode.photo),
+                      ),
+                    if (hasCollageDraft)
+                      _buildDraftTile(
+                        title: 'Collage Lab Draft (${_collageFiles.length} photos)',
+                        subtitle: 'Layout: $_collageLayoutType • Canvas ${_allRatios[_collageRatioIndex].shortTag}',
+                        icon: Icons.grid_on,
+                        color: Colors.purpleAccent,
+                        onTap: () => setState(() => _mode = _StudioMode.collage),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHubQuickModeChip({
+    required String label,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF141824),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withValues(alpha: 0.4)),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDraftTile({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF141824),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                  Text(subtitle, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_ios, color: Colors.white54, size: 14),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // =========================================================================
+  // 2. PHOTO STUDIO SCREEN
+  // =========================================================================
+  Widget _buildPhotoStudioScreen() {
+    final ratioOpt = _allRatios[_photoRatioIndex.clamp(0, _allRatios.length - 1)];
+    final baseMatrix = _filters[_photoFilterIndex].matrix ??
+        const [
+          1, 0, 0, 0, 0,
+          0, 1, 0, 0, 0,
+          0, 0, 1, 0, 0,
+          0, 0, 0, 1, 0,
+        ];
+    final adjusted = List<double>.from(baseMatrix);
+    adjusted[4] += _photoBrightness;
+    adjusted[9] += _photoBrightness;
+    adjusted[14] += _photoBrightness;
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF0A0D14),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF0A0D14),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.home_outlined),
+          onPressed: () => setState(() => _mode = _StudioMode.hub),
+        ),
+        title: const Text('ZapCut Photo Studio', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        actions: [
+          IconButton(
+            tooltip: 'Change Photo',
+            icon: const Icon(Icons.add_photo_alternate, color: Colors.cyanAccent),
+            onPressed: () => _openPhotoStudioWithPick(forcePick: true),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                backgroundColor: _photoFile != null ? Colors.cyanAccent : Colors.white12,
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: (_photoFile != null && !_isSavingPhoto) ? _savePhotoStudioImage : null,
+              icon: const Icon(Icons.download, size: 16),
+              label: Text(_isSavingPhoto ? 'Saving' : 'Save', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+            ),
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: RepaintBoundary(
+                  key: _photoBoundaryKey,
+                  child: AspectRatio(
+                    aspectRatio: ratioOpt.ratio,
+                    child: Container(
+                      padding: EdgeInsets.all(_photoFrameBorder),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Container(
+                        color: Colors.black,
+                        child: _photoFile == null
+                            ? Center(
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.cyanAccent,
+                                    foregroundColor: Colors.black,
+                                  ),
+                                  onPressed: () => _openPhotoStudioWithPick(forcePick: true),
+                                  icon: const Icon(Icons.add_photo_alternate),
+                                  label: const Text('Select Photo', style: TextStyle(fontWeight: FontWeight.bold)),
+                                ),
+                              )
+                            : Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ColorFiltered(
+                                    colorFilter: ColorFilter.matrix(adjusted),
+                                    child: RotatedBox(
+                                      quarterTurns: _photoQuarterTurns,
+                                      child: Transform.scale(
+                                        scaleX: _photoFlipH ? -1.0 : 1.0,
+                                        child: Image.file(_photoFile!, fit: BoxFit.cover),
+                                      ),
+                                    ),
+                                  ),
+                                  if (_photoShowText && _textInputController.text.trim().isNotEmpty)
+                                    Center(
+                                      child: Transform.translate(
+                                        offset: _photoTextOffset,
+                                        child: GestureDetector(
+                                          onPanUpdate: (d) => setState(() => _photoTextOffset += d.delta),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: Colors.black54,
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              _textInputController.text.trim(),
+                                              style: TextStyle(
+                                                color: _photoTextColor,
+                                                fontSize: 20,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            // Controls Panel
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF141824),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Ratio & Rotate/Frame Row
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        ...List.generate(5, (i) {
+                          final r = _allRatios[i];
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(r.shortTag, style: const TextStyle(fontSize: 10)),
+                              selected: _photoRatioIndex == i,
+                              onSelected: (_) => setState(() => _photoRatioIndex = i),
+                            ),
+                          );
+                        }),
+                        ActionChip(
+                          avatar: const Icon(Icons.rotate_right, size: 14, color: Colors.amber),
+                          label: const Text('Rotate', style: TextStyle(fontSize: 10)),
+                          onPressed: () => setState(() => _photoQuarterTurns = (_photoQuarterTurns + 1) % 4),
+                        ),
+                        const SizedBox(width: 6),
+                        FilterChip(
+                          label: const Text('Mirror', style: TextStyle(fontSize: 10)),
+                          selected: _photoFlipH,
+                          onSelected: (v) => setState(() => _photoFlipH = v),
+                        ),
+                        const SizedBox(width: 6),
+                        FilterChip(
+                          label: const Text('White Frame', style: TextStyle(fontSize: 10)),
+                          selected: _photoFrameBorder > 0,
+                          onSelected: (v) => setState(() => _photoFrameBorder = v ? 10.0 : 0.0),
+                        ),
+                        const SizedBox(width: 6),
+                        FilterChip(
+                          label: const Text('Caption', style: TextStyle(fontSize: 10)),
+                          selected: _photoShowText,
+                          onSelected: (v) => setState(() => _photoShowText = v),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_photoShowText) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _textInputController,
+                            style: const TextStyle(color: Colors.white, fontSize: 12),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'Photo caption likhein...',
+                              hintStyle: const TextStyle(color: Colors.white38),
+                              filled: true,
+                              fillColor: const Color(0xFF0E1015),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        ..._textColors.take(4).map((c) => GestureDetector(
+                              onTap: () => setState(() => _photoTextColor = c),
+                              child: Container(
+                                width: 20,
+                                height: 20,
+                                margin: const EdgeInsets.only(left: 4),
+                                decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+                              ),
+                            )),
+                      ],
+                    ),
+                  ],
+                  Row(
+                    children: [
+                      const Text('Light', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                      Expanded(
+                        child: Slider(
+                          value: _photoBrightness,
+                          min: -35,
+                          max: 35,
+                          activeColor: Colors.cyanAccent,
+                          inactiveColor: Colors.white24,
+                          onChanged: (v) => setState(() => _photoBrightness = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: List.generate(_filters.length, (i) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(_filters[i].name, style: const TextStyle(fontSize: 10)),
+                            selected: _photoFilterIndex == i,
+                            onSelected: (_) => setState(() => _photoFilterIndex = i),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // =========================================================================
+  // 3. COLLAGE STUDIO SCREEN (Grid • Freestyle • Stitch)
+  // =========================================================================
+  Widget _buildCollageStudioScreen() {
+    final ratioOpt = _allRatios[_collageRatioIndex.clamp(0, _allRatios.length - 1)];
+
+    Widget buildCollageBody() {
+      if (_collageFiles.isEmpty) {
+        return Center(
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.purpleAccent,
+              foregroundColor: Colors.black,
+            ),
+            onPressed: () => _openCollageStudioWithPick(layout: _collageLayoutType, forcePick: true),
+            icon: const Icon(Icons.collections),
+            label: const Text('Select 2-6 Photos', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        );
+      }
+
+      if (_collageLayoutType == 'Stitch') {
+        return Padding(
+          padding: EdgeInsets.all(_collageGap),
+          child: Column(
+            children: _collageFiles.map((f) {
+              return Expanded(
+                child: Container(
+                  width: double.infinity,
+                  margin: EdgeInsets.only(bottom: _collageGap * 0.6),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(_collageRadius),
+                    child: Image.file(f, fit: BoxFit.cover),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        );
+      }
+
+      if (_collageLayoutType == 'Freestyle') {
+        return Stack(
+          children: List.generate(_collageFiles.length, (i) {
+            final off = i < _freestyleOffsets.length ? _freestyleOffsets[i] : Offset.zero;
+            return Center(
+              child: Transform.translate(
+                offset: off,
+                child: GestureDetector(
+                  onPanUpdate: (d) {
+                    setState(() {
+                      if (i < _freestyleOffsets.length) {
+                        _freestyleOffsets[i] += d.delta;
+                      }
+                    });
+                  },
+                  child: Container(
+                    width: 120,
+                    height: 120,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(_collageRadius),
+                      border: Border.all(color: Colors.white, width: 2),
+                      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 8)],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular((_collageRadius - 2).clamp(0, 30)),
+                      child: Image.file(_collageFiles[i], fit: BoxFit.cover),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      }
+
+      // Default Grid Layout
+      final cols = _collageFiles.length <= 2 ? 2 : (_collageFiles.length <= 4 ? 2 : 3);
+      return Padding(
+        padding: EdgeInsets.all(_collageGap),
+        child: GridView.builder(
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            crossAxisSpacing: _collageGap,
+            mainAxisSpacing: _collageGap,
+          ),
+          itemCount: _collageFiles.length,
+          itemBuilder: (ctx, idx) {
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(_collageRadius),
+              child: Image.file(_collageFiles[idx], fit: BoxFit.cover),
+            );
+          },
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: const Color(0xFF0A0D14),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF0A0D14),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.home_outlined),
+          onPressed: () => setState(() => _mode = _StudioMode.hub),
+        ),
+        title: const Text('ZapCut Collage Lab', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        actions: [
+          IconButton(
+            tooltip: 'Pick Photos',
+            icon: const Icon(Icons.add_photo_alternate, color: Colors.purpleAccent),
+            onPressed: () => _openCollageStudioWithPick(layout: _collageLayoutType, forcePick: true),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                backgroundColor: _collageFiles.isNotEmpty ? Colors.purpleAccent : Colors.white12,
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: (_collageFiles.isNotEmpty && !_isSavingCollage) ? _saveCollageImage : null,
+              icon: const Icon(Icons.download, size: 16),
+              label: Text(_isSavingCollage ? 'Saving' : 'Save', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+            ),
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: RepaintBoundary(
+                  key: _collageBoundaryKey,
+                  child: AspectRatio(
+                    aspectRatio: ratioOpt.ratio,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _buildBackgroundLayer(overrideIndex: _collageBgIndex),
+                          buildCollageBody(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF141824),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: ['Grid', 'Freestyle', 'Stitch'].map((lay) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(lay, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          selected: _collageLayoutType == lay,
+                          onSelected: (_) => setState(() => _collageLayoutType = lay),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  Row(
+                    children: [
+                      const Text('Gap', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                      Expanded(
+                        child: Slider(
+                          value: _collageGap,
+                          min: 0,
+                          max: 20,
+                          activeColor: Colors.purpleAccent,
+                          inactiveColor: Colors.white24,
+                          onChanged: (v) => setState(() => _collageGap = v),
+                        ),
+                      ),
+                      const Text('Curve', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                      Expanded(
+                        child: Slider(
+                          value: _collageRadius,
+                          min: 0,
+                          max: 28,
+                          activeColor: Colors.amber,
+                          inactiveColor: Colors.white24,
+                          onChanged: (v) => setState(() => _collageRadius = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        ...List.generate(4, (i) {
+                          final r = _allRatios[i];
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(r.shortTag, style: const TextStyle(fontSize: 10)),
+                              selected: _collageRatioIndex == i,
+                              onSelected: (_) => setState(() => _collageRatioIndex = i),
+                            ),
+                          );
+                        }),
+                        ...List.generate(8, (bgIdx) {
+                          final bg = _backgrounds[bgIdx];
+                          return GestureDetector(
+                            onTap: () => setState(() => _collageBgIndex = bgIdx),
+                            child: Container(
+                              width: 26,
+                              height: 26,
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(colors: bg.colors),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: _collageBgIndex == bgIdx ? Colors.amber : Colors.white38,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -3954,6 +5043,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_mode == _StudioMode.hub) {
+      return _buildStudioHub();
+    }
+    if (_mode == _StudioMode.photo) {
+      return _buildPhotoStudioScreen();
+    }
+    if (_mode == _StudioMode.collage) {
+      return _buildCollageStudioScreen();
+    }
+
     final hasVideo = _segments.isNotEmpty &&
         !_isSwitchingController &&
         _controller != null &&
@@ -3970,6 +5069,15 @@ class _HomeScreenState extends State<HomeScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         toolbarHeight: 48,
+        leading: IconButton(
+          tooltip: 'Studio Home',
+          icon: const Icon(Icons.grid_view_rounded, color: Colors.amber, size: 20),
+          onPressed: () async {
+            await _controller?.pause();
+            if (!mounted) return;
+            setState(() => _mode = _StudioMode.hub);
+          },
+        ),
         title: Row(
           children: [
             const Text('ZapCut', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: 0.3)),
@@ -4163,31 +5271,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                         _buildBackgroundLayer(),
                                         Container(color: Colors.black38),
                                         _buildPipOverlay(),
-                                        if (_thumbnailModeActive &&
-                                            _showThumbnailBanner &&
-                                            _thumbnailTitleController.text.trim().isNotEmpty)
-                                          Align(
-                                            alignment: _thumbnailTitleAlign,
-                                            child: Container(
-                                              margin: const EdgeInsets.all(8),
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                              decoration: _thumbnailHighlightBox
-                                                  ? BoxDecoration(
-                                                      color: Colors.redAccent.withValues(alpha: 0.92),
-                                                      borderRadius: BorderRadius.circular(6),
-                                                      border: Border.all(color: Colors.amber, width: 1.2),
-                                                    )
-                                                  : null,
-                                              child: Text(
-                                                '$_thumbnailBadge • ${_thumbnailTitleController.text.trim()}',
-                                                style: TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: _thumbnailFontSize,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
                                         Column(
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
@@ -4243,7 +5326,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 );
                               _selectedSegmentIndex = 0;
-                              _clipSelectedForMute = false;
                               _cursorMs = 0.0;
                               _previewZoomScale = 1.0;
                               _cropZoomScale = 1.0;
