@@ -64,7 +64,7 @@ class _VoicePreset {
 class _AnimPreset {
   final String id;
   final String name;
-  final String category; // In, Out, Combo, Loop
+  final String category;
   final IconData icon;
 
   const _AnimPreset({
@@ -217,12 +217,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isSwitchingController = false;
   bool _isDraggingTimeline = false;
 
-  // Capture tool state
   Uint8List? _lastCapturedBytes;
   bool _isCapturing = false;
   String _lastCaptureInfo = '';
 
-  // PIP controller & state
   VideoPlayerController? _pipVideoController;
   File? _pipMediaFile;
   bool _pipIsVideo = false;
@@ -230,14 +228,12 @@ class _HomeScreenState extends State<HomeScreen> {
   double _pipScale = 0.34;
   bool _pipShowBorder = true;
 
-  // Animation state (In / Out / Combo / Loop)
   String _animTab = 'In';
   String _selectedInAnim = 'Fade In';
   String _selectedOutAnim = 'Fade Out';
   String _selectedComboAnim = 'Zoom Pop';
   String _selectedLoopAnim = 'Pulse';
 
-  // Crop & Rotate state
   double _cropZoomScale = 1.0;
   String _cropPresetTag = 'Auto';
   int _quarterTurns = 0;
@@ -251,7 +247,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _expandPreview = false;
 
-  // Pro Thumbnail Studio state
   bool _thumbnailModeActive = false;
   bool _showThumbnailBanner = true;
   String _thumbnailBadge = 'CLICKBAIT';
@@ -260,7 +255,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _thumbnailHighlightBox = true;
   bool _isSavingThumbnail = false;
 
-  // Smart Zoom & Emotion FX state
   double _previewZoomScale = 1.0;
   String _activeEmotionSoundTag = '';
   final Set<String> _fixedIssueIds = {};
@@ -627,7 +621,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _StickerItem(id: 'zap', label: 'ZapCut', icon: Icons.verified, color: Colors.greenAccent),
   ];
 
-  // Ordered by how frequently each tool is needed in video editing (Canvas first)
   static const List<_ToolButtonSpec> _bottomTools = [
     _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio, accentColor: Colors.amber),
     _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.cut),
@@ -865,7 +858,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Capture exact current canvas view in selected aspect ratio
   Future<void> _captureCanvasFrame({bool saveToGallery = true}) async {
     if (_isCapturing) return;
     setState(() => _isCapturing = true);
@@ -913,7 +905,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // PIP pickers (Photo or Video)
   Future<void> _pickPipImage() async {
     final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
     if (picked == null) return;
@@ -3337,7 +3328,7 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFF181C26),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white14),
+        border: Border.all(color: Colors.white12),
       ),
       child: content,
     );
@@ -3699,7 +3690,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         decoration: BoxDecoration(
                           color: Colors.black,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.white14),
+                          border: Border.all(color: Colors.white12),
                         ),
                         child: hasVideo
                             ? ClipRRect(
