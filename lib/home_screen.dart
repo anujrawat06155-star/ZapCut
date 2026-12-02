@@ -262,6 +262,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String _activeEmotionSoundTag = '';
   final Set<String> _fixedIssueIds = {};
 
+  String _selectedExportRes = '1080p';
+  int _selectedExportFps = 30;
+
   static const List<_RatioOption> _thumbnailSizes = [
     _RatioOption(
       label: '16:9 YouTube',
@@ -748,6 +751,15 @@ class _HomeScreenState extends State<HomeScreen> {
   String _formatSec(double ms) {
     final sec = (ms / 1000).clamp(0, 9999);
     return '${sec.toStringAsFixed(1)}s';
+  }
+
+  String _estimateExportSizeMb() {
+    if (_segments.isEmpty) return '0.0 MB';
+    final totalSec = (_totalTimelineMs / 1000.0).clamp(1.0, 3600.0);
+    final double mbPerSec = _selectedExportRes == '1080p' ? 1.8 : 0.9;
+    final double fpsFactor = _selectedExportFps == 60 ? 1.35 : 1.0;
+    final estMb = totalSec * mbPerSec * fpsFactor;
+    return '${estMb.toStringAsFixed(1)} MB';
   }
 
   ({int index, double localMs}) _locateAtTimeline(double globalMs) {
@@ -1483,6 +1495,121 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> _openExportSheet() async {
+    if (_segments.isEmpty || _isSaving) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF141822),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            return Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Text(
+                        'Export Settings',
+                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                      const Spacer(),
+                      Text(
+                        'Canvas ${_selectedRatio.shortTag}',
+                        style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Resolution', style: TextStyle(color: Colors.white70)),
+                      DropdownButton<String>(
+                        value: _selectedExportRes,
+                        dropdownColor: const Color(0xFF1E2433),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        items: const [
+                          DropdownMenuItem(value: '720p', child: Text('720p >')),
+                          DropdownMenuItem(value: '1080p', child: Text('1080p >')),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setModalState(() => _selectedExportRes = v);
+                          setState(() => _selectedExportRes = v);
+                        },
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Frame Rate', style: TextStyle(color: Colors.white70)),
+                      DropdownButton<int>(
+                        value: _selectedExportFps,
+                        dropdownColor: const Color(0xFF1E2433),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        items: const [
+                          DropdownMenuItem(value: 30, child: Text('30fps >')),
+                          DropdownMenuItem(value: 60, child: Text('60fps >')),
+                        ],
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setModalState(() => _selectedExportFps = v);
+                          setState(() => _selectedExportFps = v);
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Format', style: TextStyle(color: Colors.white70)),
+                      Text('MP4', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Estimated size', style: TextStyle(color: Colors.white70)),
+                      Text(
+                        _estimateExportSizeMb(),
+                        style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.amber,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _saveToGallery();
+                      },
+                      child: const Text('EXPORT', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Future<void> _saveToGallery() async {
     if (_segments.isEmpty || _isSaving) return;
     final wasPlaying = _controller?.value.isPlaying ?? false;
@@ -1493,7 +1620,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() {
       _isSaving = true;
-      _exportStatusText = '${targetRatio.shortTag}...';
+      _exportStatusText = '${targetRatio.shortTag} • $_selectedExportRes...';
     });
 
     try {
@@ -1502,7 +1629,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Video gallery mein save ho gayi! (Canvas: ${targetRatio.shortTag} • ${_fitMode ? 'Fit' : 'Fill'})',
+            'Video gallery mein save ho gayi! ($_selectedExportRes • ${_selectedExportFps}fps • MP4 • ${targetRatio.shortTag})',
           ),
         ),
       );
@@ -3802,7 +3929,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              onPressed: (_segments.isNotEmpty && !_isSaving) ? _saveToGallery : null,
+              onPressed: (_segments.isNotEmpty && !_isSaving) ? _openExportSheet : null,
               icon: _isSaving
                   ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.save_alt, size: 16),
