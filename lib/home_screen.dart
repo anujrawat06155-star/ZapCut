@@ -4,10 +4,13 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:audioplayers/audioplayers.dart';
+import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
+import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 class _RatioOption {
@@ -1495,6 +1498,31 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  ({int width, int height}) _resolveTargetDimensions() {
+    final int baseShortSide = _selectedExportRes == '1080p' ? 1080 : 720;
+    final double r = (_selectedRatio.ratio > 0 && _selectedRatio.ratio.isFinite)
+        ? _selectedRatio.ratio
+        : (9 / 16);
+
+    int w;
+    int h;
+    if (r >= 1.0) {
+      h = baseShortSide;
+      w = (h * r).round();
+    } else {
+      w = baseShortSide;
+      h = (w / r).round();
+    }
+
+    if (w.isOdd) w += 1;
+    if (h.isOdd) h += 1;
+    return (width: w, height: h);
+  }
+
+  String _escapeFfArg(String value) {
+    return '"${value.replaceAll('"', '\\"')}"';
+  }
+
   Future<void> _openExportSheet() async {
     if (_segments.isEmpty || _isSaving) return;
     await showModalBottomSheet<void>(
@@ -1506,6 +1534,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
+            final dims = _resolveTargetDimensions();
             return Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -1520,7 +1549,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const Spacer(),
                       Text(
-                        'Canvas ${_selectedRatio.shortTag}',
+                        'Canvas ${_selectedRatio.shortTag} (${dims.width}x${dims.height})',
                         style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ],
@@ -1618,25 +1647,67 @@ class _HomeScreenState extends State<HomeScreen> {
     final targetRatio = _selectedRatio;
     final seg = _segments[_selectedSegmentIndex.clamp(0, _segments.length - 1)];
 
+    if (!seg.file.existsSync()) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Video file phone mein nahi mili, dobara add karein.')),
+      );
+      return;
+    }
+
+    final dims = _resolveTargetDimensions();
+    final tempDir = await getTemporaryDirectory();
+    final outPath =
+        '${tempDir.path}/ZapCut_${targetRatio.shortTag.replaceAll(':', 'x')}_${dims.width}x${dims.height}_${DateTime.now().millisecondsSinceEpoch}.mp4';
+
+    final startSec = (seg.startMs / 1000.0).clamp(0.0, 86400.0).toStringAsFixed(3);
+    final durSec = (seg.durationMs / 1000.0).clamp(0.2, 86400.0).toStringAsFixed(3);
+
+    final scaleFilter = _fitMode
+        ? 'scale=${dims.width}:${dims.height}:force_original_aspect_ratio=decrease,pad=${dims.width}:${dims.height}:(ow-iw)/2:(oh-ih)/2:black'
+        : 'scale=${dims.width}:${dims.height}:force_original_aspect_ratio=increase,crop=${dims.width}:${dims.height}';
+
+    final audioArgs = (_isMuted || _volumePercent <= 0) ? '-an' : '-c:a aac -b:a 128k';
+
+    final cmd =
+        '-y -ss $startSec -t $durSec -i ${_escapeFfArg(seg.file.path)} '
+        '-vf "$scaleFilter,fps=$_selectedExportFps" '
+        '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p $audioArgs ${_escapeFfArg(outPath)}';
+
     setState(() {
       _isSaving = true;
-      _exportStatusText = '${targetRatio.shortTag} • $_selectedExportRes...';
+      _exportStatusText = '${targetRatio.shortTag} (${dims.width}x${dims.height})...';
     });
 
     try {
-      await Gal.putVideo(seg.file.path);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Video gallery mein save ho gayi! ($_selectedExportRes • ${_selectedExportFps}fps • MP4 • ${targetRatio.shortTag})',
+      final session = await FFmpegKit.execute(cmd);
+      final returnCode = await session.getReturnCode();
+
+      if (ReturnCode.isSuccess(returnCode) && File(outPath).existsSync()) {
+        await Gal.putVideo(outPath);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Video gallery mein save ho gayi! (${dims.width}x${dims.height} • ${_selectedExportFps}fps • ${targetRatio.shortTag})',
+            ),
           ),
-        ),
-      );
+        );
+      } else {
+        final logs = await session.getAllLogsAsString();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Render fail hua: ${(logs ?? 'FFmpeg error').split('\n').last}',
+            ),
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Export error: $e')),
+        SnackBar(content: Text('Gallery upload/save error: $e')),
       );
     } finally {
       if (mounted) {
