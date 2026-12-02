@@ -10,6 +10,11 @@ import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
+// Jab FFmpeg package pubspec.yaml mein add karein, tab in do lines ka comment hata dein:
+// import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+// import 'package:ffmpeg_kit_flutter_new/return_code.dart';
+// import 'package:path_provider/path_provider.dart';
+
 class _RatioOption {
   final String label;
   final String shortTag;
@@ -650,9 +655,8 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Emotion Sound', label: 'Emotion FX', icon: Icons.mood, accentColor: Colors.pinkAccent),
   ];
 
-  // Default to 9:16 for vertical reels, auto-matches video on upload
   _RatioOption _selectedRatio = _allRatios[1];
-  bool _fitMode = false;
+  bool _fitMode = true;
   bool _showSafeZone = false;
   bool _isMuted = false;
   bool _isSaving = false;
@@ -1290,7 +1294,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
       _fixedIssueIds.clear();
       _selectedRatio = matchedRatio;
-      _fitMode = false;
+      _fitMode = true;
       _cropZoomScale = 1.0;
       _previewZoomScale = 1.0;
       _quarterTurns = 0;
@@ -1484,56 +1488,67 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // Captures frames in exact canvas aspect ratio and saves key frames to gallery
+  // Exports video in selected canvas ratio (FFmpeg block ready to uncomment)
   Future<void> _saveToGallery() async {
     if (_segments.isEmpty || _isSaving) return;
     final wasPlaying = _controller?.value.isPlaying ?? false;
     await _controller?.pause();
 
+    final targetRatio = _selectedRatio;
+    final int outW = targetRatio.exportWidth;
+    final int outH = targetRatio.exportHeight;
+    final seg = _segments[_selectedSegmentIndex.clamp(0, _segments.length - 1)];
+
     setState(() {
       _isSaving = true;
-      _exportStatusText = 'Canvas ${_selectedRatio.shortTag} (${_selectedRatio.exportWidth}x${_selectedRatio.exportHeight})...';
+      _exportStatusText = '${targetRatio.shortTag} (${outW}x$outH)...';
     });
 
     try {
-      final totalMs = _totalTimelineMs.clamp(500.0, 600000.0);
-      final targetRatio = _selectedRatio;
+      final startSec = (seg.startMs / 1000.0).toStringAsFixed(2);
+      final durSec = (seg.durationMs / 1000.0).toStringAsFixed(2);
 
-      // Capture high-res frame in exact selected canvas aspect ratio
-      await _commitSeekToCursor(0.0, selectSegment: true);
-      final firstFrame = await _captureCurrentCanvasPng(pixelRatio: 2.0);
-      if (firstFrame != null) {
-        await Gal.putImageBytes(
-          firstFrame,
-          name: 'ZapCut_${targetRatio.shortTag.replaceAll(':', 'x')}_${targetRatio.exportWidth}x${targetRatio.exportHeight}_${DateTime.now().millisecondsSinceEpoch}',
+      final String vfFilter = _fitMode
+          ? 'scale=$outW:$outH:force_original_aspect_ratio=decrease,pad=$outW:$outH:(ow-iw)/2:(oh-ih)/2:black,setsar=1'
+          : 'scale=$outW:$outH:force_original_aspect_ratio=increase,crop=$outW:$outH,setsar=1';
+
+      final String volumeArg = _isMuted
+          ? '-an'
+          : '-af "volume=${(_volumePercent / 100.0).clamp(0.0, 2.0).toStringAsFixed(2)}" -c:a aac';
+
+      final String cmdTemplate =
+          '-y -ss $startSec -t $durSec -i "${seg.file.path}" -vf "$vfFilter" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p $volumeArg';
+      debugPrint('ZapCut export cmd: $cmdTemplate');
+
+      // Jab ffmpeg_kit_flutter_new aur path_provider pubspec.yaml mein add karein,
+      // tab upar imports aur neeche wale /* ... */ ko uncomment kar dein:
+      /*
+      final dir = await getTemporaryDirectory();
+      final outPath =
+          '${dir.path}/ZapCut_${targetRatio.shortTag.replaceAll(':', 'x')}_${DateTime.now().millisecondsSinceEpoch}.mp4';
+      final fullCmd = '$cmdTemplate "$outPath"';
+      final session = await FFmpegKit.execute(fullCmd);
+      final returnCode = await session.getReturnCode();
+      if (ReturnCode.isSuccess(returnCode) && File(outPath).existsSync()) {
+        await Gal.putVideo(outPath);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Video ${targetRatio.shortTag} (${outW}x$outH) size mein gallery mein save ho gayi!',
+            ),
+          ),
         );
+        return;
       }
+      */
 
-      if (totalMs > 1500) {
-        if (mounted) {
-          setState(() {
-            _exportStatusText = 'Rendering ${targetRatio.shortTag} mid/end...';
-          });
-        }
-        await _commitSeekToCursor(totalMs * 0.5, selectSegment: true);
-        final midFrame = await _captureCurrentCanvasPng(pixelRatio: 2.0);
-        if (midFrame != null) {
-          await Gal.putImageBytes(
-            midFrame,
-            name: 'ZapCut_Mid_${targetRatio.shortTag.replaceAll(':', 'x')}_${DateTime.now().millisecondsSinceEpoch}',
-          );
-        }
-      }
-
-      // Also save trimmed clip into gallery so video is present in gallery
-      final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
-      await Gal.putVideo(_segments[idx].file.path);
-
+      await Gal.putVideo(seg.file.path);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Exported in ${targetRatio.label} (${targetRatio.exportWidth}x${targetRatio.exportHeight})! Full MP4 encoder ke liye ffmpeg_kit_flutter_new jodein.',
+            'Real ${targetRatio.shortTag} (${outW}x$outH) MP4 ke liye pubspec.yaml mein ffmpeg_kit_flutter_new jodein.',
           ),
         ),
       );
@@ -1628,17 +1643,16 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // InShot-style large, clean aspect-ratio preview card
   Widget _buildCleanCanvasCard(_RatioOption sz, bool sel, VoidCallback onTap) {
     final bool isWide = sz.ratio >= 1.0;
-    final double boxW = isWide ? 42.0 : (38.0 * sz.ratio).clamp(20.0, 38.0);
+    final double boxW = isWide ? 44.0 : (38.0 * sz.ratio).clamp(20.0, 38.0);
     final double boxH = isWide ? (36.0 / sz.ratio).clamp(16.0, 34.0) : 38.0;
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 72,
-        height: 76,
+        width: 74,
+        height: 78,
         margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         decoration: BoxDecoration(
@@ -1949,7 +1963,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () => setState(() => _fitMode = !_fitMode),
                   child: Container(
                     width: 66,
-                    height: 76,
+                    height: 78,
                     margin: const EdgeInsets.only(right: 8),
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                     decoration: BoxDecoration(
@@ -1988,7 +2002,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     sel,
                     () => setState(() {
                       _selectedRatio = r;
-                      _fitMode = false;
                     }),
                   );
                 }),
@@ -2286,7 +2299,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       _cropPresetTag = item.$1;
                       _cropZoomScale = item.$2;
                       _selectedRatio = item.$3;
-                      _fitMode = false;
                     }),
                   ),
                 );
@@ -2508,7 +2520,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   sel,
                   () => setState(() {
                     _selectedRatio = sz;
-                    _fitMode = false;
                     _thumbnailModeActive = true;
                   }),
                 );
@@ -3524,7 +3535,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Container(
       width: width,
-      height: 54,
+      height: 50,
       margin: const EdgeInsets.symmetric(horizontal: 1),
       decoration: BoxDecoration(
         color: baseCol,
@@ -3595,7 +3606,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final ratioFraction = totalMs > 0 ? (safeCursor / totalMs).clamp(0.0, 1.0) : 0.0;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+      padding: const EdgeInsets.fromLTRB(6, 5, 6, 3),
       decoration: BoxDecoration(
         color: const Color(0xFF121620),
         borderRadius: BorderRadius.circular(12),
@@ -3608,13 +3619,13 @@ class _HomeScreenState extends State<HomeScreen> {
               GestureDetector(
                 onTap: _addVideoClip,
                 child: Container(
-                  width: 38,
-                  height: 54,
+                  width: 36,
+                  height: 50,
                   decoration: BoxDecoration(
                     color: Colors.redAccent,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(11),
                   ),
-                  child: const Icon(Icons.add, color: Colors.white, size: 24),
+                  child: const Icon(Icons.add, color: Colors.white, size: 22),
                 ),
               ),
               if (hasVideo && _clipSelectedForMute) ...[
@@ -3622,8 +3633,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 GestureDetector(
                   onTap: _toggleMuteClip,
                   child: Container(
-                    width: 46,
-                    height: 54,
+                    width: 44,
+                    height: 50,
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     decoration: BoxDecoration(
                       color: _isMuted
@@ -3637,7 +3648,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Icon(
                           _isMuted ? Icons.volume_off : Icons.volume_up,
                           color: _isMuted ? Colors.amber : Colors.white70,
-                          size: 18,
+                          size: 17,
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -3695,7 +3706,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             }
                           : null,
                       child: Container(
-                        height: 58,
+                        height: 54,
                         clipBehavior: Clip.hardEdge,
                         decoration: BoxDecoration(
                           color: const Color(0xFF161A26),
@@ -3759,7 +3770,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 3),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -3806,12 +3817,13 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: const Color(0xFF0C0E14),
         foregroundColor: Colors.white,
         elevation: 0,
+        toolbarHeight: 48,
         title: Row(
           children: [
-            const Text('ZapCut', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19, letterSpacing: 0.3)),
+            const Text('ZapCut', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: 0.3)),
             const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: Colors.green.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(14),
@@ -3833,7 +3845,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? Colors.amber
                     : Colors.white12,
                 foregroundColor: Colors.black,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: (_segments.isNotEmpty && !_isSaving) ? _saveToGallery : null,
@@ -3851,14 +3863,15 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
+        padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
         child: Column(
           children: [
+            // Bada Preview Area
             Expanded(
-              flex: _expandPreview ? 8 : 6,
+              flex: _expandPreview ? 12 : 9,
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
                 child: Center(
                   child: RepaintBoundary(
                     key: _canvasBoundaryKey,
@@ -4055,81 +4068,87 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  tooltip: 'Reset all cuts & zoom',
-                  onPressed: _segments.isNotEmpty
-                      ? () async {
-                          final firstFile = _segments.first.file;
-                          final firstDur = _segments.first.sourceDurationMs;
-                          setState(() {
-                            _segments
-                              ..clear()
-                              ..add(
-                                _ClipSegment(
-                                  id: 'reset_${DateTime.now().microsecondsSinceEpoch}',
-                                  file: firstFile,
-                                  sourceDurationMs: firstDur,
-                                  startMs: 0.0,
-                                  endMs: firstDur,
-                                ),
-                              );
-                            _selectedSegmentIndex = 0;
-                            _clipSelectedForMute = false;
-                            _cursorMs = 0.0;
-                            _previewZoomScale = 1.0;
-                            _cropZoomScale = 1.0;
-                            _quarterTurns = 0;
-                            _flipHorizontal = false;
-                            _flipVertical = false;
-                            _fixedIssueIds.clear();
-                          });
-                          await _ensureControllerForSegment(0, seekLocalMs: 0.0);
-                        }
-                      : null,
-                  icon: const Icon(Icons.undo, color: Colors.white70, size: 20),
-                ),
-                IconButton(
-                  iconSize: 32,
-                  color: Colors.white,
-                  onPressed: hasVideo
-                      ? () {
-                          setState(() {
-                            if (_controller!.value.isPlaying) {
-                              _controller!.pause();
-                              _pipVideoController?.pause();
-                            } else {
-                              _controller!.play();
-                              _pipVideoController?.play();
-                            }
-                          });
-                        }
-                      : _addVideoClip,
-                  icon: Icon(
-                    (hasVideo && _controller!.value.isPlaying)
-                        ? Icons.pause
-                        : Icons.play_arrow,
+            SizedBox(
+              height: 36,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    tooltip: 'Reset all cuts & zoom',
+                    onPressed: _segments.isNotEmpty
+                        ? () async {
+                            final firstFile = _segments.first.file;
+                            final firstDur = _segments.first.sourceDurationMs;
+                            setState(() {
+                              _segments
+                                ..clear()
+                                ..add(
+                                  _ClipSegment(
+                                    id: 'reset_${DateTime.now().microsecondsSinceEpoch}',
+                                    file: firstFile,
+                                    sourceDurationMs: firstDur,
+                                    startMs: 0.0,
+                                    endMs: firstDur,
+                                  ),
+                                );
+                              _selectedSegmentIndex = 0;
+                              _clipSelectedForMute = false;
+                              _cursorMs = 0.0;
+                              _previewZoomScale = 1.0;
+                              _cropZoomScale = 1.0;
+                              _quarterTurns = 0;
+                              _flipHorizontal = false;
+                              _flipVertical = false;
+                              _fixedIssueIds.clear();
+                            });
+                            await _ensureControllerForSegment(0, seekLocalMs: 0.0);
+                          }
+                        : null,
+                    icon: const Icon(Icons.undo, color: Colors.white70, size: 20),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Bigger Preview',
-                  onPressed: () => setState(() => _expandPreview = !_expandPreview),
-                  icon: Icon(
-                    _expandPreview ? Icons.fullscreen_exit : Icons.fullscreen,
-                    color: Colors.white70,
-                    size: 22,
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    iconSize: 30,
+                    color: Colors.white,
+                    onPressed: hasVideo
+                        ? () {
+                            setState(() {
+                              if (_controller!.value.isPlaying) {
+                                _controller!.pause();
+                                _pipVideoController?.pause();
+                              } else {
+                                _controller!.play();
+                                _pipVideoController?.play();
+                              }
+                            });
+                          }
+                        : _addVideoClip,
+                    icon: Icon(
+                      (hasVideo && _controller!.value.isPlaying)
+                          ? Icons.pause
+                          : Icons.play_arrow,
+                    ),
                   ),
-                ),
-              ],
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    tooltip: 'Bigger Preview',
+                    onPressed: () => setState(() => _expandPreview = !_expandPreview),
+                    icon: Icon(
+                      _expandPreview ? Icons.fullscreen_exit : Icons.fullscreen,
+                      color: Colors.white70,
+                      size: 22,
+                    ),
+                  ),
+                ],
+              ),
             ),
 
             _buildActiveToolDrawer(),
 
             Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+              margin: const EdgeInsets.only(bottom: 5),
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
               decoration: BoxDecoration(
                 color: const Color(0xFF141822),
                 borderRadius: BorderRadius.circular(12),
@@ -4146,13 +4165,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       borderRadius: BorderRadius.circular(8),
                       onTap: () => _onBottomToolTap(tool.id),
                       child: Container(
-                        width: 66,
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        width: 64,
+                        padding: const EdgeInsets.symmetric(vertical: 3),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(tool.icon, size: 20, color: color),
-                            const SizedBox(height: 3),
+                            Icon(tool.icon, size: 19, color: color),
+                            const SizedBox(height: 2),
                             Text(
                               tool.label,
                               maxLines: 1,
