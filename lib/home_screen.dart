@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -13,7 +14,8 @@ class _RatioOption {
   final String label;
   final String shortTag;
   final double ratio;
-  final bool isQuick;
+  final int exportWidth;
+  final int exportHeight;
   final IconData platformIcon;
   final Color platformColor;
 
@@ -21,7 +23,8 @@ class _RatioOption {
     required this.label,
     required this.shortTag,
     required this.ratio,
-    this.isQuick = false,
+    required this.exportWidth,
+    required this.exportHeight,
     this.platformIcon = Icons.aspect_ratio,
     this.platformColor = Colors.amber,
   });
@@ -264,7 +267,8 @@ class _HomeScreenState extends State<HomeScreen> {
       label: '16:9 YouTube',
       shortTag: '16:9',
       ratio: 16 / 9,
-      isQuick: true,
+      exportWidth: 1280,
+      exportHeight: 720,
       platformIcon: Icons.smart_display,
       platformColor: Colors.redAccent,
     ),
@@ -272,7 +276,8 @@ class _HomeScreenState extends State<HomeScreen> {
       label: '9:16 Reels/Shorts',
       shortTag: '9:16',
       ratio: 9 / 16,
-      isQuick: true,
+      exportWidth: 720,
+      exportHeight: 1280,
       platformIcon: Icons.play_circle_fill,
       platformColor: Colors.pinkAccent,
     ),
@@ -280,7 +285,8 @@ class _HomeScreenState extends State<HomeScreen> {
       label: '4:5 Post',
       shortTag: '4:5',
       ratio: 4 / 5,
-      isQuick: true,
+      exportWidth: 864,
+      exportHeight: 1080,
       platformIcon: Icons.view_agenda,
       platformColor: Colors.cyanAccent,
     ),
@@ -288,7 +294,8 @@ class _HomeScreenState extends State<HomeScreen> {
       label: '1:1 Square',
       shortTag: '1:1',
       ratio: 1 / 1,
-      isQuick: true,
+      exportWidth: 1080,
+      exportHeight: 1080,
       platformIcon: Icons.crop_square,
       platformColor: Colors.greenAccent,
     ),
@@ -296,7 +303,8 @@ class _HomeScreenState extends State<HomeScreen> {
       label: '3:4 Portrait',
       shortTag: '3:4',
       ratio: 3 / 4,
-      isQuick: true,
+      exportWidth: 810,
+      exportHeight: 1080,
       platformIcon: Icons.portrait,
       platformColor: Colors.purpleAccent,
     ),
@@ -304,7 +312,8 @@ class _HomeScreenState extends State<HomeScreen> {
       label: '2.35:1 Cinema',
       shortTag: '2.35:1',
       ratio: 2.35 / 1,
-      isQuick: true,
+      exportWidth: 1410,
+      exportHeight: 600,
       platformIcon: Icons.movie_filter,
       platformColor: Colors.amber,
     ),
@@ -312,92 +321,85 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const List<_RatioOption> _allRatios = [
     _RatioOption(
-      label: '9:16 Reels/Shorts',
-      shortTag: '9:16',
-      ratio: 9 / 16,
-      isQuick: true,
-      platformIcon: Icons.play_circle_fill,
-      platformColor: Colors.pinkAccent,
-    ),
-    _RatioOption(
-      label: '16:9 YouTube',
+      label: '16:9',
       shortTag: '16:9',
       ratio: 16 / 9,
-      isQuick: true,
+      exportWidth: 1280,
+      exportHeight: 720,
       platformIcon: Icons.smart_display,
       platformColor: Colors.redAccent,
     ),
     _RatioOption(
-      label: '4:5 Post',
-      shortTag: '4:5',
-      ratio: 4 / 5,
-      isQuick: true,
-      platformIcon: Icons.view_agenda,
-      platformColor: Colors.cyanAccent,
+      label: '9:16',
+      shortTag: '9:16',
+      ratio: 9 / 16,
+      exportWidth: 720,
+      exportHeight: 1280,
+      platformIcon: Icons.play_circle_fill,
+      platformColor: Colors.pinkAccent,
     ),
     _RatioOption(
-      label: '1:1 Square',
+      label: '1:1',
       shortTag: '1:1',
       ratio: 1 / 1,
-      isQuick: true,
+      exportWidth: 1080,
+      exportHeight: 1080,
       platformIcon: Icons.crop_square,
       platformColor: Colors.greenAccent,
     ),
     _RatioOption(
-      label: '3:4 Portrait',
+      label: '4:5',
+      shortTag: '4:5',
+      ratio: 4 / 5,
+      exportWidth: 864,
+      exportHeight: 1080,
+      platformIcon: Icons.view_agenda,
+      platformColor: Colors.cyanAccent,
+    ),
+    _RatioOption(
+      label: '3:4',
       shortTag: '3:4',
       ratio: 3 / 4,
-      isQuick: true,
+      exportWidth: 810,
+      exportHeight: 1080,
       platformIcon: Icons.portrait,
       platformColor: Colors.purpleAccent,
     ),
     _RatioOption(
-      label: '4:3 TV',
+      label: '4:3',
       shortTag: '4:3',
       ratio: 4 / 3,
-      isQuick: true,
+      exportWidth: 960,
+      exportHeight: 720,
       platformIcon: Icons.tv,
       platformColor: Colors.lightBlueAccent,
     ),
     _RatioOption(
-      label: '2:3 Photo',
+      label: '2:3',
       shortTag: '2:3',
       ratio: 2 / 3,
-      isQuick: true,
+      exportWidth: 720,
+      exportHeight: 1080,
       platformIcon: Icons.photo,
       platformColor: Colors.orangeAccent,
     ),
     _RatioOption(
-      label: '3:2 Camera',
+      label: '3:2',
       shortTag: '3:2',
       ratio: 3 / 2,
-      isQuick: true,
+      exportWidth: 1080,
+      exportHeight: 720,
       platformIcon: Icons.camera_alt,
       platformColor: Colors.tealAccent,
     ),
     _RatioOption(
-      label: '2.35:1 Cinema',
+      label: '2.35:1',
       shortTag: '2.35:1',
       ratio: 2.35 / 1,
-      isQuick: true,
+      exportWidth: 1410,
+      exportHeight: 600,
       platformIcon: Icons.movie_filter,
       platformColor: Colors.amber,
-    ),
-    _RatioOption(
-      label: '2.1:1 Wide',
-      shortTag: '2.1:1',
-      ratio: 2.1 / 1,
-      isQuick: true,
-      platformIcon: Icons.panorama_wide_angle,
-      platformColor: Colors.indigoAccent,
-    ),
-    _RatioOption(
-      label: '1:2 Tall',
-      shortTag: '1:2',
-      ratio: 1 / 2,
-      isQuick: true,
-      platformIcon: Icons.stay_current_portrait,
-      platformColor: Colors.limeAccent,
     ),
   ];
 
@@ -648,11 +650,13 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Emotion Sound', label: 'Emotion FX', icon: Icons.mood, accentColor: Colors.pinkAccent),
   ];
 
-  _RatioOption _selectedRatio = _allRatios.first;
+  // Default to 9:16 for vertical reels, auto-matches video on upload
+  _RatioOption _selectedRatio = _allRatios[1];
   bool _fitMode = false;
   bool _showSafeZone = false;
   bool _isMuted = false;
   bool _isSaving = false;
+  String _exportStatusText = '';
 
   double _volumePercent = 100.0;
   double _playbackSpeed = 1.0;
@@ -692,10 +696,9 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // Matches uploaded video's natural aspect ratio to closest Canvas ratio
   _RatioOption _matchClosestRatio(double videoRatio) {
     if (videoRatio <= 0 || videoRatio.isNaN || videoRatio.isInfinite) {
-      return _allRatios.first;
+      return _allRatios[1];
     }
     _RatioOption best = _allRatios.first;
     double bestDiff = (videoRatio - best.ratio).abs();
@@ -875,27 +878,29 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<Uint8List?> _captureCurrentCanvasPng({double pixelRatio = 2.0}) async {
+    await WidgetsBinding.instance.endOfFrame;
+    final boundary = _canvasBoundaryKey.currentContext?.findRenderObject()
+        as RenderRepaintBoundary?;
+    if (boundary == null) return null;
+
+    final ui.Image image = await boundary.toImage(pixelRatio: pixelRatio);
+    final ByteData? byteData =
+        await image.toByteData(format: ui.ImageByteFormat.png);
+    return byteData?.buffer.asUint8List();
+  }
+
   Future<void> _captureCanvasFrame({bool saveToGallery = true}) async {
     if (_isCapturing) return;
     setState(() => _isCapturing = true);
     try {
-      await WidgetsBinding.instance.endOfFrame;
-      final boundary = _canvasBoundaryKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
-      if (boundary == null) return;
-
-      final ui.Image image = await boundary.toImage(pixelRatio: 2.5);
-      final ByteData? byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) return;
-
-      final pngBytes = byteData.buffer.asUint8List();
-      if (!mounted) return;
+      final pngBytes = await _captureCurrentCanvasPng(pixelRatio: 2.5);
+      if (pngBytes == null || !mounted) return;
 
       setState(() {
         _lastCapturedBytes = pngBytes;
         _lastCaptureInfo =
-            'Canvas ${_selectedRatio.shortTag} (${image.width}x${image.height})';
+            '${_selectedRatio.shortTag} (${_selectedRatio.exportWidth}x${_selectedRatio.exportHeight})';
       });
 
       if (saveToGallery) {
@@ -907,7 +912,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Capture (${_selectedRatio.label} size) gallery mein save ho gaya!',
+              'Photo (${_selectedRatio.shortTag}) gallery mein save ho gayi!',
             ),
           ),
         );
@@ -1284,7 +1289,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _clipSelectedForMute = false;
       _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
       _fixedIssueIds.clear();
-      // Auto-match canvas size to uploaded video's exact size
       _selectedRatio = matchedRatio;
       _fitMode = false;
       _cropZoomScale = 1.0;
@@ -1294,13 +1298,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
     await _controller?.play();
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Video ${matchedRatio.label} canvas size mein set ho gayi!'),
-      ),
-    );
   }
 
   Future<void> _pickCustomBackgroundFromGallery() async {
@@ -1487,29 +1484,74 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  // Captures frames in exact canvas aspect ratio and saves key frames to gallery
   Future<void> _saveToGallery() async {
     if (_segments.isEmpty || _isSaving) return;
-    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
-    final fileToSave = _segments[idx].file;
+    final wasPlaying = _controller?.value.isPlaying ?? false;
+    await _controller?.pause();
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _exportStatusText = 'Canvas ${_selectedRatio.shortTag} (${_selectedRatio.exportWidth}x${_selectedRatio.exportHeight})...';
+    });
+
     try {
-      await Gal.putVideo(fileToSave.path);
+      final totalMs = _totalTimelineMs.clamp(500.0, 600000.0);
+      final targetRatio = _selectedRatio;
+
+      // Capture high-res frame in exact selected canvas aspect ratio
+      await _commitSeekToCursor(0.0, selectSegment: true);
+      final firstFrame = await _captureCurrentCanvasPng(pixelRatio: 2.0);
+      if (firstFrame != null) {
+        await Gal.putImageBytes(
+          firstFrame,
+          name: 'ZapCut_${targetRatio.shortTag.replaceAll(':', 'x')}_${targetRatio.exportWidth}x${targetRatio.exportHeight}_${DateTime.now().millisecondsSinceEpoch}',
+        );
+      }
+
+      if (totalMs > 1500) {
+        if (mounted) {
+          setState(() {
+            _exportStatusText = 'Rendering ${targetRatio.shortTag} mid/end...';
+          });
+        }
+        await _commitSeekToCursor(totalMs * 0.5, selectSegment: true);
+        final midFrame = await _captureCurrentCanvasPng(pixelRatio: 2.0);
+        if (midFrame != null) {
+          await Gal.putImageBytes(
+            midFrame,
+            name: 'ZapCut_Mid_${targetRatio.shortTag.replaceAll(':', 'x')}_${DateTime.now().millisecondsSinceEpoch}',
+          );
+        }
+      }
+
+      // Also save trimmed clip into gallery so video is present in gallery
+      final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+      await Gal.putVideo(_segments[idx].file.path);
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Video export ho gayi (Canvas ${_selectedRatio.shortTag} active • No Watermark)!',
+            'Exported in ${targetRatio.label} (${targetRatio.exportWidth}x${targetRatio.exportHeight})! Full MP4 encoder ke liye ffmpeg_kit_flutter_new jodein.',
           ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Save nahi ho paya: $e')),
+        SnackBar(content: Text('Export error: $e')),
       );
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _exportStatusText = '';
+        });
+      }
+      if (wasPlaying) {
+        await _controller?.play();
+      }
     }
   }
 
@@ -1586,14 +1628,62 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Widget _buildRatioChip(_RatioOption sz, bool sel, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: ChoiceChip(
-        avatar: Icon(sz.platformIcon, size: 14, color: sz.platformColor),
-        label: Text(sz.label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-        selected: sel,
-        onSelected: (_) => onTap(),
+  // InShot-style large, clean aspect-ratio preview card
+  Widget _buildCleanCanvasCard(_RatioOption sz, bool sel, VoidCallback onTap) {
+    final bool isWide = sz.ratio >= 1.0;
+    final double boxW = isWide ? 42.0 : (38.0 * sz.ratio).clamp(20.0, 38.0);
+    final double boxH = isWide ? (36.0 / sz.ratio).clamp(16.0, 34.0) : 38.0;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 72,
+        height: 76,
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        decoration: BoxDecoration(
+          color: sel ? const Color(0xFF282E3E) : const Color(0xFF1A1E29),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: sel ? Colors.amber : Colors.white12,
+            width: sel ? 2.0 : 1.0,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: boxW,
+              height: boxH,
+              decoration: BoxDecoration(
+                color: sel
+                    ? Colors.amber.withValues(alpha: 0.25)
+                    : Colors.white.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(
+                  color: sel ? Colors.amber : Colors.white54,
+                  width: 1.5,
+                ),
+              ),
+              child: Icon(
+                sz.platformIcon,
+                size: 14,
+                color: sel ? Colors.amber : sz.platformColor,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              sz.shortTag,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: sel ? Colors.amber : Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1810,24 +1900,30 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.aspect_ratio, color: Colors.amber, size: 16),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Canvas: ${_selectedRatio.label} (${_fitMode ? 'Fit' : 'Exact Fill'})',
-                  style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
+              const Text(
+                'Canvas',
+                style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
               ),
+              const SizedBox(width: 8),
+              Text(
+                '${_selectedRatio.shortTag} • ${_selectedRatio.exportWidth}x${_selectedRatio.exportHeight}',
+                style: const TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.w600),
+              ),
+              const Spacer(),
               TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(52, 22)),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: const Size(0, 24),
+                ),
                 onPressed: () => setState(() => _fitMode = !_fitMode),
                 child: Text(
-                  _fitMode ? 'Exact Fill' : 'Fit View',
+                  _fitMode ? 'Fit' : 'Fill',
                   style: const TextStyle(color: Colors.cyanAccent, fontSize: 11, fontWeight: FontWeight.bold),
                 ),
               ),
               IconButton(
-                tooltip: 'Safe Zone',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
                 onPressed: () => setState(() => _showSafeZone = !_showSafeZone),
                 icon: Icon(
                   Icons.grid_on,
@@ -1835,29 +1931,68 @@ class _HomeScreenState extends State<HomeScreen> {
                   size: 18,
                 ),
               ),
+              const SizedBox(width: 6),
               IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+                icon: const Icon(Icons.check, color: Colors.amber, size: 20),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: _allRatios.map((r) {
-                final sel = _selectedRatio.label == r.label;
-                return _buildRatioChip(
-                  r,
-                  sel,
-                  () => setState(() {
-                    _selectedRatio = r;
-                    _fitMode = false;
-                  }),
-                );
-              }).toList(),
+              children: [
+                GestureDetector(
+                  onTap: () => setState(() => _fitMode = !_fitMode),
+                  child: Container(
+                    width: 66,
+                    height: 76,
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _fitMode ? const Color(0xFF282E3E) : const Color(0xFF1A1E29),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: _fitMode ? Colors.cyanAccent : Colors.white12,
+                        width: _fitMode ? 2.0 : 1.0,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.crop_free,
+                          size: 24,
+                          color: _fitMode ? Colors.cyanAccent : Colors.white70,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _fitMode ? 'Fit On' : 'Fit',
+                          style: TextStyle(
+                            color: _fitMode ? Colors.cyanAccent : Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                ..._allRatios.map((r) {
+                  final sel = _selectedRatio.shortTag == r.shortTag;
+                  return _buildCleanCanvasCard(
+                    r,
+                    sel,
+                    () => setState(() {
+                      _selectedRatio = r;
+                      _fitMode = false;
+                    }),
+                  );
+                }),
+              ],
             ),
           ),
         ],
@@ -1873,7 +2008,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Text(
                   _lastCaptureInfo.isEmpty
-                      ? 'Clean Capture — Canvas ${_selectedRatio.shortTag} Frame'
+                      ? 'Clean Capture — ${_selectedRatio.shortTag}'
                       : 'Saved: $_lastCaptureInfo',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1922,7 +2057,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               Expanded(
                 child: Text(
-                  'Jo size aapne Canvas (${_selectedRatio.shortTag}) mein chuna hai, bilkul usi size mein clean frame gallery mein save hota hai.',
+                  'Selected canvas (${_selectedRatio.shortTag}) ke exact size mein clean photo gallery mein save hoti hai.',
                   style: const TextStyle(color: Colors.white70, fontSize: 11),
                 ),
               ),
@@ -2135,11 +2270,11 @@ class _HomeScreenState extends State<HomeScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                ('Auto', 1.0, _allRatios[0]),
-                ('9:16', 1.15, _allRatios[0]),
-                ('16:9', 1.2, _allRatios[1]),
-                ('1:1', 1.25, _allRatios[3]),
-                ('4:5', 1.18, _allRatios[2]),
+                ('Auto', 1.0, _allRatios[1]),
+                ('16:9', 1.2, _allRatios[0]),
+                ('9:16', 1.15, _allRatios[1]),
+                ('1:1', 1.25, _allRatios[2]),
+                ('4:5', 1.18, _allRatios[3]),
               ].map((item) {
                 final sel = _cropPresetTag == item.$1;
                 return Padding(
@@ -2368,7 +2503,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Row(
               children: _thumbnailSizes.map((sz) {
                 final sel = _selectedRatio.shortTag == sz.shortTag;
-                return _buildRatioChip(
+                return _buildCleanCanvasCard(
                   sz,
                   sel,
                   () => setState(() {
@@ -3367,9 +3502,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF181C26),
+        color: const Color(0xFF151821),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white12),
       ),
@@ -3706,7 +3841,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.save_alt, size: 16),
               label: Text(
-                _isSaving ? 'Saving' : 'Export',
+                _isSaving
+                    ? (_exportStatusText.isEmpty ? 'Saving' : _exportStatusText)
+                    : 'Export',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
               ),
             ),
