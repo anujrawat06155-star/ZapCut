@@ -13,10 +13,10 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
-subprojects { project ->
-    project.plugins.whenPluginAdded { plugin ->
-        if (plugin.class.name.contains("LibraryPlugin") || plugin.class.name.contains("AppPlugin")) {
-            project.android {
+gradle.projectsEvaluated {
+    rootProject.allprojects { sub ->
+        if (sub.hasProperty("android")) {
+            sub.android {
                 compileSdk = 37
             }
         }
