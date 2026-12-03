@@ -13,16 +13,6 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
-gradle.projectsEvaluated {
-    rootProject.allprojects { sub ->
-        if (sub.hasProperty("android")) {
-            sub.android {
-                compileSdk = 37
-            }
-        }
-    }
-}
-
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }
