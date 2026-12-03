@@ -13,12 +13,15 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
-subprojects { sub ->
-    sub.afterEvaluate {
-        if (sub.plugins.hasPlugin("com.android.library") || sub.plugins.hasPlugin("com.android.application")) {
-            sub.android {
-                compileSdk = 37
-            }
+subprojects { project ->
+    project.plugins.withId("com.android.library") {
+        project.android {
+            compileSdk = 37
+        }
+    }
+    project.plugins.withId("com.android.application") {
+        project.android {
+            compileSdk = 37
         }
     }
 }
