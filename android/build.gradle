@@ -14,11 +14,9 @@ subprojects {
 }
 
 subprojects {
-    afterEvaluate { project ->
-        if (project.hasProperty("android")) {
-            project.android {
-                compileSdkVersion 37
-            }
+    if (project.hasProperty("android")) {
+        project.android {
+            compileSdk = 37
         }
     }
 }
