@@ -20,6 +20,9 @@ dependencies:
   file_picker: ^8.1.2
   record: ^5.1.2
 
+dependency_overrides:
+  record_linux: ^1.2.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
