@@ -6,11 +6,13 @@ import 'dart:ui' as ui;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:ffmpeg_kit_flutter_new_video/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import 'package:video_player/video_player.dart';
 
 enum _StudioMode { hub, video, photo, collage }
@@ -108,6 +110,38 @@ class _ToolButtonSpec {
     required this.label,
     required this.icon,
     this.accentColor,
+  });
+}
+
+class _SongTrackSpec {
+  final String title;
+  final String artist;
+  final String language; // 'Hindi' or 'English'
+  final String mood;
+  final String durationText;
+  final Color accent;
+
+  const _SongTrackSpec({
+    required this.title,
+    required this.artist,
+    required this.language,
+    required this.mood,
+    required this.durationText,
+    required this.accent,
+  });
+}
+
+class _SfxItemSpec {
+  final String name;
+  final String category;
+  final IconData icon;
+  final Color color;
+
+  const _SfxItemSpec({
+    required this.name,
+    required this.category,
+    required this.icon,
+    required this.color,
   });
 }
 
@@ -217,6 +251,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final ImagePicker _picker = ImagePicker();
   final AudioPlayer _audioPlayer = AudioPlayer();
+  final AudioRecorder _audioRecorder = AudioRecorder();
+
   final GlobalKey _canvasBoundaryKey = GlobalKey();
   final GlobalKey _photoBoundaryKey = GlobalKey();
   final GlobalKey _collageBoundaryKey = GlobalKey();
@@ -277,6 +313,18 @@ class _HomeScreenState extends State<HomeScreen> {
   String _selectedExportRes = '1080p';
   int _selectedExportFps = 30;
 
+  // Pro Audio Studio state (Hindi + English + Custom Phone Audio + Mic Record)
+  String _audioSubTab = 'Songs'; // 'Songs', 'My Audio', 'SFX', 'Record'
+  String _songLangFilter = 'Hindi'; // 'Hindi' or 'English'
+  String _sfxCategoryFilter = 'Popular'; // 'Popular', 'Transition', 'Dramatic', 'Game'
+  File? _attachedAudioFile;
+  String? _selectedAudioLabel;
+  bool _isAudioPlaying = false;
+  double _bgMusicVolumePercent = 75.0;
+  bool _isRecordingMic = false;
+  int _countdownSec = 0;
+  Timer? _countdownTimer;
+
   // Photo Studio state
   File? _photoFile;
   int _photoFilterIndex = 0;
@@ -287,18 +335,117 @@ class _HomeScreenState extends State<HomeScreen> {
   Color _photoTextColor = Colors.white;
   Offset _photoTextOffset = Offset.zero;
   double _photoFrameBorder = 0.0;
-  int _photoRatioIndex = 3; // 4:5 default
+  int _photoRatioIndex = 3;
   bool _isSavingPhoto = false;
 
   // Collage Studio state
   List<File> _collageFiles = [];
-  String _collageLayoutType = 'Grid'; // Grid, Freestyle, Stitch
+  String _collageLayoutType = 'Grid';
   double _collageGap = 6.0;
   double _collageRadius = 10.0;
   int _collageBgIndex = 0;
-  int _collageRatioIndex = 2; // 1:1 default
+  int _collageRatioIndex = 2;
   final List<Offset> _freestyleOffsets = [];
   bool _isSavingCollage = false;
+
+  static const List<_SongTrackSpec> _curatedSongs = [
+    // Hindi / Desi Tone Songs
+    _SongTrackSpec(
+      title: 'Desi Energetic Beat',
+      artist: 'ZapCut Hindi Studio',
+      language: 'Hindi',
+      mood: 'जोश / रील',
+      durationText: '01:12',
+      accent: Colors.amber,
+    ),
+    _SongTrackSpec(
+      title: 'Emotional Kahani',
+      artist: 'Desi Acoustic',
+      language: 'Hindi',
+      mood: 'भावनात्मक / स्टोरी',
+      durationText: '01:38',
+      accent: Colors.cyanAccent,
+    ),
+    _SongTrackSpec(
+      title: 'Sufi Lo-Fi Raat',
+      artist: 'Mehfil Chill',
+      language: 'Hindi',
+      mood: 'रोमांटिक / सुकून',
+      durationText: '01:50',
+      accent: Colors.pinkAccent,
+    ),
+    _SongTrackSpec(
+      title: 'Dhol Dhamaka Hook',
+      artist: 'Desi Groove',
+      language: 'Hindi',
+      mood: 'पार्टी / धमाका',
+      durationText: '00:58',
+      accent: Colors.orangeAccent,
+    ),
+    _SongTrackSpec(
+      title: 'Dil Se Baat Lo-Fi',
+      artist: 'Shayari Beat',
+      language: 'Hindi',
+      mood: 'सैड / डीप',
+      durationText: '01:24',
+      accent: Colors.purpleAccent,
+    ),
+
+    // English / Global Tone Songs
+    _SongTrackSpec(
+      title: 'Slip And Slide',
+      artist: 'Pro Groove Lab',
+      language: 'English',
+      mood: 'Trendy / Vlog',
+      durationText: '01:15',
+      accent: Colors.greenAccent,
+    ),
+    _SongTrackSpec(
+      title: 'Rise (Epic Trailer)',
+      artist: 'Cinema Score',
+      language: 'English',
+      mood: 'Dramatic / Action',
+      durationText: '01:42',
+      accent: Colors.redAccent,
+    ),
+    _SongTrackSpec(
+      title: 'Voyage (Cityscape)',
+      artist: 'Night Synth',
+      language: 'English',
+      mood: 'Travel / Aesthetic',
+      durationText: '01:30',
+      accent: Colors.lightBlueAccent,
+    ),
+    _SongTrackSpec(
+      title: 'Spitfire Lo-Fi Beat',
+      artist: 'Urban Chill',
+      language: 'English',
+      mood: 'Focus / Reel',
+      durationText: '01:18',
+      accent: Colors.tealAccent,
+    ),
+    _SongTrackSpec(
+      title: 'Can You Feel My Love',
+      artist: 'Pop Pulse',
+      language: 'English',
+      mood: 'Upbeat / Love',
+      durationText: '01:35',
+      accent: Colors.amberAccent,
+    ),
+  ];
+
+  static const List<_SfxItemSpec> _sfxItems = [
+    _SfxItemSpec(name: 'Whoosh Fast', category: 'Popular', icon: Icons.air, color: Colors.cyanAccent),
+    _SfxItemSpec(name: 'Success Chime', category: 'Popular', icon: Icons.check_circle, color: Colors.greenAccent),
+    _SfxItemSpec(name: 'Pop Click', category: 'Popular', icon: Icons.touch_app, color: Colors.amber),
+    _SfxItemSpec(name: 'Cash Register', category: 'Popular', icon: Icons.attach_money, color: Colors.lightGreenAccent),
+    _SfxItemSpec(name: 'Transition 01', category: 'Transition', icon: Icons.swap_horiz, color: Colors.purpleAccent),
+    _SfxItemSpec(name: 'Rewind Tape', category: 'Transition', icon: Icons.fast_rewind, color: Colors.orangeAccent),
+    _SfxItemSpec(name: 'Dun Dun Dun', category: 'Dramatic', icon: Icons.campaign, color: Colors.redAccent),
+    _SfxItemSpec(name: 'Heartbeat Pulse', category: 'Dramatic', icon: Icons.favorite, color: Colors.pinkAccent),
+    _SfxItemSpec(name: 'Coin Collect', category: 'Game', icon: Icons.monetization_on, color: Colors.amber),
+    _SfxItemSpec(name: 'Level Up', category: 'Game', icon: Icons.sports_esports, color: Colors.cyanAccent),
+  ];
 
   static const List<_RatioOption> _thumbnailSizes = [
     _RatioOption(
@@ -612,7 +759,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _EmotionSoundOption(
       id: 'sad',
       emotionLabel: 'दुख / हल्का',
-      soundTitle: 'Emotional Kahani Soft',
+      soundTitle: 'Emotional Kahani',
       fxNote: 'Soft Piano + Calm Pad',
       icon: Icons.sentiment_dissatisfied,
       color: Colors.lightBlueAccent,
@@ -620,7 +767,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _EmotionSoundOption(
       id: 'slowmo',
       emotionLabel: 'स्लो मोशन',
-      soundTitle: 'Lo-Fi Reel Beat + Whoosh',
+      soundTitle: 'Spitfire Lo-Fi Beat',
       fxNote: 'Deep Slow-Mo Whoosh + Bass Drop',
       icon: Icons.slow_motion_video,
       color: Colors.purpleAccent,
@@ -628,7 +775,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _EmotionSoundOption(
       id: 'happy',
       emotionLabel: 'खुशी / व्लॉग',
-      soundTitle: 'Upbeat Vlog Vibe',
+      soundTitle: 'Slip And Slide',
       fxNote: 'Bright Pop + Tap SFX',
       icon: Icons.sentiment_very_satisfied,
       color: Colors.greenAccent,
@@ -714,8 +861,6 @@ class _HomeScreenState extends State<HomeScreen> {
   double _brightnessOffset = 0.0;
   bool _pulseEffectEnabled = false;
 
-  String? _selectedAudioLabel;
-  bool _isAudioPlaying = false;
   final Set<String> _addedStickers = {};
 
   String _activeTool = 'Canvas';
@@ -778,7 +923,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final gain = _effectiveVolumeGain();
     await _controller?.setVolume(gain);
     await _pipVideoController?.setVolume(gain * 0.6);
-    await _audioPlayer.setVolume((_volumePercent / 100.0).clamp(0.0, 1.0));
+    await _audioPlayer.setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
     await _controller?.setPlaybackSpeed(_effectiveSpeedWithVoice());
   }
 
@@ -1338,6 +1483,159 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  // ---------------- PRO AUDIO STUDIO METHODS ----------------
+  Future<void> _pickPhoneAudioFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.audio,
+        allowMultiple: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final path = result.files.single.path;
+      if (path == null) return;
+
+      final file = File(path);
+      final name = result.files.single.name;
+      await _audioPlayer.stop();
+      await _audioPlayer.setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
+      await _audioPlayer.play(DeviceFileSource(file.path));
+
+      if (!mounted) return;
+      setState(() {
+        _attachedAudioFile = file;
+        _selectedAudioLabel = name;
+        _isAudioPlaying = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Audio file select nahi ho payi: $e')),
+      );
+    }
+  }
+
+  Future<void> _extractAudioFromPickedVideo() async {
+    try {
+      final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
+      if (picked == null) return;
+
+      final tempDir = await getTemporaryDirectory();
+      final outAudioPath =
+          '${tempDir.path}/ZapCut_Extracted_${DateTime.now().millisecondsSinceEpoch}.m4a';
+
+      final cmd =
+          '-y -i ${_escapeFfArg(picked.path)} -vn -c:a aac -b:a 128k ${_escapeFfArg(outAudioPath)}';
+      final session = await FFmpegKit.execute(cmd);
+      final rc = await session.getReturnCode();
+
+      if (ReturnCode.isSuccess(rc) && File(outAudioPath).existsSync()) {
+        final file = File(outAudioPath);
+        await _audioPlayer.stop();
+        await _audioPlayer.setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
+        await _audioPlayer.play(DeviceFileSource(file.path));
+
+        if (!mounted) return;
+        setState(() {
+          _attachedAudioFile = file;
+          _selectedAudioLabel = 'Extracted Audio (${picked.name})';
+          _isAudioPlaying = true;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Video se audio extract hokar add ho gaya!')),
+        );
+      } else {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Is video se audio extract nahi ho saka.')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Audio extract error: $e')),
+      );
+    }
+  }
+
+  Future<void> _startMicRecordingWithCountdown() async {
+    if (_isRecordingMic || _countdownSec > 0) return;
+
+    final hasPerm = await _audioRecorder.hasPermission();
+    if (!hasPerm) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Mic permission dein voice record karne ke liye.')),
+      );
+      return;
+    }
+
+    setState(() => _countdownSec = 3);
+    _countdownTimer?.cancel();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_countdownSec > 1) {
+        setState(() => _countdownSec--);
+      } else {
+        timer.cancel();
+        setState(() => _countdownSec = 0);
+        await _beginActualMicRecord();
+      }
+    });
+  }
+
+  Future<void> _beginActualMicRecord() async {
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final recPath =
+          '${tempDir.path}/ZapCut_Voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _audioRecorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 128000),
+        path: recPath,
+      );
+      if (!mounted) return;
+      setState(() {
+        _isRecordingMic = true;
+        _selectedAudioLabel = 'Recording Mic...';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Mic record start nahi hua: $e')),
+      );
+    }
+  }
+
+  Future<void> _stopMicRecording() async {
+    if (!_isRecordingMic) return;
+    try {
+      final path = await _audioRecorder.stop();
+      if (!mounted) return;
+      setState(() => _isRecordingMic = false);
+
+      if (path != null && File(path).existsSync()) {
+        final file = File(path);
+        await _audioPlayer.stop();
+        await _audioPlayer.setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
+        await _audioPlayer.play(DeviceFileSource(file.path));
+
+        setState(() {
+          _attachedAudioFile = file;
+          _selectedAudioLabel = 'Mic Voiceover (Recorded)';
+          _isAudioPlaying = true;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isRecordingMic = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Recording save error: $e')),
+      );
+    }
+  }
+
   void _previewCursorDuringDrag(double globalMs) {
     if (_segments.isEmpty) return;
     final clamped = globalMs.clamp(0.0, _totalTimelineMs).toDouble();
@@ -1487,6 +1785,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _selectPresetTrack(String trackName) {
     setState(() {
+      _attachedAudioFile = null;
       _selectedAudioLabel = trackName;
       _isAudioPlaying = false;
     });
@@ -1498,6 +1797,10 @@ class _HomeScreenState extends State<HomeScreen> {
       await _audioPlayer.pause();
       setState(() => _isAudioPlaying = false);
     } else {
+      if (_attachedAudioFile != null && _attachedAudioFile!.existsSync()) {
+        await _audioPlayer.setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
+        await _audioPlayer.play(DeviceFileSource(_attachedAudioFile!.path));
+      }
       setState(() => _isAudioPlaying = true);
     }
   }
@@ -1506,6 +1809,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await _audioPlayer.stop();
     if (!mounted) return;
     setState(() {
+      _attachedAudioFile = null;
       _selectedAudioLabel = null;
       _activeEmotionSoundTag = '';
       _isAudioPlaying = false;
@@ -1609,6 +1913,23 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
+                  if (_selectedAudioLabel != null) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Added Audio', style: TextStyle(color: Colors.white70)),
+                        Flexible(
+                          child: Text(
+                            _selectedAudioLabel!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1657,6 +1978,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_segments.isEmpty || _isSaving) return;
     final wasPlaying = _controller?.value.isPlaying ?? false;
     await _controller?.pause();
+    await _audioPlayer.pause();
 
     final targetRatio = _selectedRatio;
     final seg = _segments[_selectedSegmentIndex.clamp(0, _segments.length - 1)];
@@ -1681,12 +2003,39 @@ class _HomeScreenState extends State<HomeScreen> {
         ? 'scale=${dims.width}:${dims.height}:force_original_aspect_ratio=decrease,pad=${dims.width}:${dims.height}:(ow-iw)/2:(oh-ih)/2:black'
         : 'scale=${dims.width}:${dims.height}:force_original_aspect_ratio=increase,crop=${dims.width}:${dims.height}';
 
-    final audioArgs = (seg.isMuted || _volumePercent <= 0) ? '-an' : '-c:a aac -b:a 128k';
+    final hasCustomAudioFile = _attachedAudioFile != null && _attachedAudioFile!.existsSync();
+    final clipMute = seg.isMuted || _volumePercent <= 0;
+    final bgGain = (_bgMusicVolumePercent / 100.0).clamp(0.0, 1.5).toStringAsFixed(2);
+    final clipGain = (_volumePercent / 100.0).clamp(0.0, 2.0).toStringAsFixed(2);
 
-    final cmd =
-        '-y -ss $startSec -t $durSec -i ${_escapeFfArg(seg.file.path)} '
-        '-vf "$scaleFilter,fps=$_selectedExportFps" '
-        '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p $audioArgs ${_escapeFfArg(outPath)}';
+    String cmd;
+    if (hasCustomAudioFile) {
+      if (clipMute) {
+        cmd =
+            '-y -ss $startSec -t $durSec -i ${_escapeFfArg(seg.file.path)} '
+            '-stream_loop -1 -i ${_escapeFfArg(_attachedAudioFile!.path)} -t $durSec '
+            '-vf "$scaleFilter,fps=$_selectedExportFps" '
+            '-map 0:v:0 -map 1:a:0 '
+            '-af "volume=$bgGain" '
+            '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p -c:a aac -b:a 128k ${_escapeFfArg(outPath)}';
+      } else {
+        cmd =
+            '-y -ss $startSec -t $durSec -i ${_escapeFfArg(seg.file.path)} '
+            '-stream_loop -1 -i ${_escapeFfArg(_attachedAudioFile!.path)} -t $durSec '
+            '-vf "$scaleFilter,fps=$_selectedExportFps" '
+            '-filter_complex "[0:a]volume=$clipGain[va];[1:a]volume=$bgGain[ba];[va][ba]amix=inputs=2:duration=shortest:dropout_transition=2[aout]" '
+            '-map 0:v:0 -map "[aout]" '
+            '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p -c:a aac -b:a 128k ${_escapeFfArg(outPath)}';
+      }
+    } else {
+      final audioArgs = clipMute
+          ? '-an'
+          : '-af "volume=$clipGain" -c:a aac -b:a 128k';
+      cmd =
+          '-y -ss $startSec -t $durSec -i ${_escapeFfArg(seg.file.path)} '
+          '-vf "$scaleFilter,fps=$_selectedExportFps" '
+          '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p $audioArgs ${_escapeFfArg(outPath)}';
+    }
 
     setState(() {
       _isSaving = true;
@@ -1804,6 +2153,318 @@ class _HomeScreenState extends State<HomeScreen> {
         _addedStickers.add(id);
       }
     });
+  }
+
+  // ---------------- PRO AUDIO STUDIO DRAWER ----------------
+  Widget _buildProAudioDrawerWidget() {
+    final filteredSongs =
+        _curatedSongs.where((s) => s.language == _songLangFilter).toList();
+    final filteredSfx =
+        _sfxItems.where((x) => x.category == _sfxCategoryFilter).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Top Header + Active Audio Strip
+        Row(
+          children: [
+            const Icon(Icons.music_note, color: Colors.cyanAccent, size: 16),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                _selectedAudioLabel == null
+                    ? 'ZapCut Audio Studio (Hindi • English • Phone MP3 • Voice)'
+                    : '♪ $_selectedAudioLabel',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.cyanAccent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            if (_selectedAudioLabel != null) ...[
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: _toggleAudioPlayPause,
+                icon: Icon(
+                  _isAudioPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
+                  color: Colors.greenAccent,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: _removeAudio,
+                icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+              ),
+              const SizedBox(width: 6),
+            ],
+            IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: () => setState(() => _showToolDrawer = false),
+              icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+
+        // 4 Sub-Tabs: Songs | My Audio | SFX | Record
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ('Songs', Icons.library_music),
+              ('My Audio', Icons.folder_open),
+              ('SFX', Icons.bolt),
+              ('Record', Icons.mic),
+            ].map((tab) {
+              final active = _audioSubTab == tab.$1;
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  avatar: Icon(tab.$2, size: 14, color: active ? Colors.black : Colors.cyanAccent),
+                  label: Text(tab.$1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  selected: active,
+                  onSelected: (_) => setState(() => _audioSubTab = tab.$1),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 6),
+
+        if (_audioSubTab == 'Songs') ...[
+          // Hindi / English Switcher
+          Row(
+            children: [
+              ChoiceChip(
+                label: const Text('🇮🇳 Hindi Tone & Songs', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                selected: _songLangFilter == 'Hindi',
+                onSelected: (_) => setState(() => _songLangFilter = 'Hindi'),
+              ),
+              const SizedBox(width: 6),
+              ChoiceChip(
+                label: const Text('🌐 English Tone & Songs', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                selected: _songLangFilter == 'English',
+                onSelected: (_) => setState(() => _songLangFilter = 'English'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 64,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: filteredSongs.length,
+              itemBuilder: (ctx, i) {
+                final tr = filteredSongs[i];
+                final isSel = _selectedAudioLabel == tr.title;
+                return GestureDetector(
+                  onTap: () => _selectPresetTrack(tr.title),
+                  child: Container(
+                    width: 154,
+                    margin: const EdgeInsets.only(right: 7),
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: isSel
+                          ? tr.accent.withValues(alpha: 0.22)
+                          : const Color(0xFF0E1118),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isSel ? tr.accent : Colors.white12,
+                        width: isSel ? 1.8 : 1.0,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              isSel ? Icons.graphic_eq : Icons.music_note,
+                              color: tr.accent,
+                              size: 15,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                tr.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${tr.mood} • ${tr.durationText}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white60, fontSize: 9.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ] else if (_audioSubTab == 'My Audio') ...[
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.amber,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                  ),
+                  onPressed: _pickPhoneAudioFile,
+                  icon: const Icon(Icons.audio_file, size: 16),
+                  label: const Text(
+                    'Phone Se Song / Audio Chunein',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.cyanAccent,
+                  side: const BorderSide(color: Colors.cyanAccent),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                ),
+                onPressed: _extractAudioFromPickedVideo,
+                icon: const Icon(Icons.video_file, size: 15),
+                label: const Text(
+                  'Video Audio',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'MP3, M4A, WAV ya kisi bhi video ka audio nikaal kar apne video mein jodein.',
+            style: TextStyle(color: Colors.white54, fontSize: 10),
+          ),
+        ] else if (_audioSubTab == 'SFX') ...[
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: ['Popular', 'Transition', 'Dramatic', 'Game'].map((cat) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text(cat, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                    selected: _sfxCategoryFilter == cat,
+                    onSelected: (_) => setState(() => _sfxCategoryFilter = cat),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 5),
+          SizedBox(
+            height: 48,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: filteredSfx.length,
+              itemBuilder: (ctx, i) {
+                final item = filteredSfx[i];
+                final active = _selectedAudioLabel == 'SFX: ${item.name}';
+                return GestureDetector(
+                  onTap: () => _selectPresetTrack('SFX: ${item.name}'),
+                  child: Container(
+                    margin: const EdgeInsets.only(right: 7),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: active ? item.color.withValues(alpha: 0.22) : const Color(0xFF0E1118),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: active ? item.color : Colors.white12),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(item.icon, color: item.color, size: 16),
+                        const SizedBox(width: 5),
+                        Text(
+                          item.name,
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ] else ...[
+          // Mic Voiceover with 3-2-1 Countdown
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _isRecordingMic ? Colors.redAccent : Colors.greenAccent,
+                    foregroundColor: _isRecordingMic ? Colors.white : Colors.black,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                  ),
+                  onPressed: _countdownSec > 0
+                      ? null
+                      : (_isRecordingMic ? _stopMicRecording : _startMicRecordingWithCountdown),
+                  icon: Icon(_isRecordingMic ? Icons.stop : Icons.mic, size: 17),
+                  label: Text(
+                    _countdownSec > 0
+                        ? 'Countdown $_countdownSec...'
+                        : (_isRecordingMic ? 'Stop Recording' : '3-2-1 Voice Record'),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+
+        // Song/Audio Mix Volume Slider
+        Row(
+          children: [
+            const Text('Song Vol', style: TextStyle(color: Colors.white70, fontSize: 10.5)),
+            Expanded(
+              child: Slider(
+                value: _bgMusicVolumePercent.clamp(0.0, 150.0).toDouble(),
+                min: 0.0,
+                max: 150.0,
+                activeColor: Colors.cyanAccent,
+                inactiveColor: Colors.white24,
+                onChanged: (v) async {
+                  setState(() => _bgMusicVolumePercent = v);
+                  await _audioPlayer.setVolume((v / 100.0).clamp(0.0, 1.0));
+                },
+              ),
+            ),
+            Text(
+              '${_bgMusicVolumePercent.round()}%',
+              style: const TextStyle(color: Colors.cyanAccent, fontSize: 10.5, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
   // ---------------- PHOTO STUDIO ACTIONS ----------------
@@ -3580,75 +4241,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       );
     } else if (_activeTool == 'Audio') {
-      const tracks = [
-        'Lo-Fi Reel Beat',
-        'Desi Energetic',
-        'Emotional Kahani',
-        'Upbeat Vlog Vibe',
-        'SFX: Whoosh Pop',
-        'SFX: Cinematic Hit',
-      ];
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _selectedAudioLabel == null
-                      ? 'Audio Studio (Music • SFX • Voice):'
-                      : '♪ $_selectedAudioLabel',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-              if (_selectedAudioLabel != null) ...[
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: _toggleAudioPlayPause,
-                  icon: Icon(
-                    _isAudioPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
-                    color: Colors.greenAccent,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: _removeAudio,
-                  icon: const Icon(Icons.close, color: Colors.white70, size: 16),
-                ),
-                const SizedBox(width: 8),
-              ],
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: tracks.map((tr) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(tr, style: const TextStyle(fontSize: 11)),
-                    selected: _selectedAudioLabel == tr,
-                    onSelected: (_) => _selectPresetTrack(tr),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-      );
+      content = _buildProAudioDrawerWidget();
     } else if (_activeTool == 'Sticker') {
       content = Row(
         children: [
@@ -3903,7 +4496,6 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              // Red + Add Clip Button
               GestureDetector(
                 onTap: _addVideoClip,
                 child: Container(
@@ -3916,7 +4508,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Icon(Icons.add, color: Colors.white, size: 22),
                 ),
               ),
-              // Always-accessible Clean Pro Mute Clip Control when video is loaded
               if (hasVideo) ...[
                 const SizedBox(width: 6),
                 GestureDetector(
@@ -3961,7 +4552,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
               const SizedBox(width: 6),
-              // Center Playhead Cursor + Multi-Clip Filmstrip
               Expanded(
                 child: LayoutBuilder(
                   builder: (ctx, constraints) {
@@ -4082,9 +4672,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // =========================================================================
-  // 1. ZAPCUT PRO STUDIO HUB (Distinct Dark-Gold/Cyan Pro Architecture)
-  // =========================================================================
   Widget _buildStudioHub() {
     final hasVideoDraft = _segments.isNotEmpty;
     final hasPhotoDraft = _photoFile != null;
@@ -4098,7 +4685,6 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Brand Header
               Row(
                 children: [
                   Container(
@@ -4155,8 +4741,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 18),
-
-              // Primary Hero Card: Video Studio
               GestureDetector(
                 onTap: () => setState(() => _mode = _StudioMode.video),
                 child: Container(
@@ -4210,7 +4794,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(height: 4),
                             const Text(
-                              'Multi-Clip Timeline • Mute Clip • Split • PIP • Voice FX • Every Canvas Size Export',
+                              'Multi-Clip Timeline • Mute Clip • Hindi/English Audio • PIP • Voice FX',
                               style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
                             ),
                             const SizedBox(height: 12),
@@ -4269,8 +4853,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-
-              // Secondary Studio Row: Photo Studio & Collage Studio
               Row(
                 children: [
                   Expanded(
@@ -4357,8 +4939,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 18),
-
-              // Collage Quick Modes Strip (Grid, Freestyle, Stitch)
               const Text(
                 'Collage Quick Modes',
                 style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
@@ -4389,8 +4969,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 18),
-
-              // Active Drafts Section
               const Text(
                 'Studio Drafts',
                 style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
@@ -4531,9 +5109,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // =========================================================================
-  // 2. PHOTO STUDIO SCREEN
-  // =========================================================================
   Widget _buildPhotoStudioScreen() {
     final ratioOpt = _allRatios[_photoRatioIndex.clamp(0, _allRatios.length - 1)];
     final baseMatrix = _filters[_photoFilterIndex].matrix ??
@@ -4657,7 +5232,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            // Controls Panel
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -4668,7 +5242,6 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Ratio & Rotate/Frame Row
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -4781,9 +5354,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // =========================================================================
-  // 3. COLLAGE STUDIO SCREEN (Grid • Freestyle • Stitch)
-  // =========================================================================
   Widget _buildCollageStudioScreen() {
     final ratioOpt = _allRatios[_collageRatioIndex.clamp(0, _allRatios.length - 1)];
 
@@ -4857,7 +5427,6 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }
 
-      // Default Grid Layout
       final cols = _collageFiles.length <= 2 ? 2 : (_collageFiles.length <= 4 ? 2 : 3);
       return Padding(
         padding: EdgeInsets.all(_collageGap),
@@ -5033,9 +5602,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _countdownTimer?.cancel();
     _textInputController.dispose();
     _thumbnailTitleController.dispose();
     _audioPlayer.dispose();
+    _audioRecorder.dispose();
     _pipVideoController?.dispose();
     _controller?.dispose();
     super.dispose();
