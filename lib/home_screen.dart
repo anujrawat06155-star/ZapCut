@@ -820,11 +820,14 @@ class _HomeScreenState extends State<HomeScreen> {
     _StickerItem(id: 'zap', label: 'ZapCut', icon: Icons.verified, color: Colors.greenAccent),
   ];
 
+  // Cut, Trim, aur Precut ko alag-alag distinct tools ke roop mein rakha gaya hai
   static const List<_ToolButtonSpec> _bottomTools = [
     _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio, accentColor: Colors.amber),
     _ToolButtonSpec(id: 'Audio', label: 'Audio', icon: Icons.music_note, accentColor: Colors.cyanAccent),
-    _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split),
-    _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.cut),
+    _ToolButtonSpec(id: 'Cut', label: 'Cut', icon: Icons.content_cut, accentColor: Colors.redAccent),
+    _ToolButtonSpec(id: 'Trim', label: 'Trim', icon: Icons.straighten, accentColor: Colors.greenAccent),
+    _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.tune, accentColor: Colors.amber),
+    _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split, accentColor: Colors.lightBlueAccent),
     _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
     _ToolButtonSpec(id: 'Volume', label: 'Volume', icon: Icons.volume_up),
     _ToolButtonSpec(id: 'Background', label: 'Background', icon: Icons.wallpaper),
@@ -1709,7 +1712,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if ((cutLocalMs - seg.startMs) < 250 || (seg.endMs - cutLocalMs) < 250) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cursor ko clip ke andar rakhein jahan split karna hai.')),
+        const SnackBar(content: Text('Cursor ko clip ke andar rakhein jahan cut/split karna hai.')),
       );
       return;
     }
@@ -1738,6 +1741,54 @@ class _HomeScreenState extends State<HomeScreen> {
       _segments.replaceRange(idx, idx + 1, [firstPart, secondPart]);
       _selectedSegmentIndex = idx + 1;
     });
+  }
+
+  // Cut tool ke liye middle slice hataane ka action (cursor ke aas-paas ka 1.5s part kaat kar baaki clips jodne ke liye)
+  Future<void> _cutMiddleSliceAtCursor({double sliceMs = 1500.0}) async {
+    if (_segments.isEmpty) return;
+    final loc = _locateAtTimeline(_cursorMs);
+    final idx = loc.index;
+    final seg = _segments[idx];
+    final half = sliceMs * 0.5;
+    final cutStart = (loc.localMs - half).clamp(seg.startMs, seg.endMs);
+    final cutEnd = (loc.localMs + half).clamp(seg.startMs, seg.endMs);
+
+    if ((cutStart - seg.startMs) < 250 || (seg.endMs - cutEnd) < 250) {
+      await _splitAtCursor();
+      return;
+    }
+
+    final leftPart = _ClipSegment(
+      id: '${seg.id}_cutL_${DateTime.now().microsecondsSinceEpoch}',
+      file: seg.file,
+      sourceDurationMs: seg.sourceDurationMs,
+      startMs: seg.startMs,
+      endMs: cutStart,
+      storyRole: seg.storyRole,
+      isMuted: seg.isMuted,
+    );
+
+    final rightPart = _ClipSegment(
+      id: '${seg.id}_cutR_${DateTime.now().microsecondsSinceEpoch}',
+      file: seg.file,
+      sourceDurationMs: seg.sourceDurationMs,
+      startMs: cutEnd,
+      endMs: seg.endMs,
+      storyRole: seg.storyRole,
+      isMuted: seg.isMuted,
+    );
+
+    await _controller?.pause();
+    setState(() {
+      _segments.replaceRange(idx, idx + 1, [leftPart, rightPart]);
+      _selectedSegmentIndex = idx + 1;
+      _cursorMs = _timelineOffsetOfSegmentStart(idx + 1);
+    });
+    await _ensureControllerForSegment(idx + 1, seekLocalMs: rightPart.startMs);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${(sliceMs / 1000).toStringAsFixed(1)}s unwanted part cut ho gaya!')),
+    );
   }
 
   Future<void> _deleteSelectedSegment() async {
@@ -2003,60 +2054,27 @@ class _HomeScreenState extends State<HomeScreen> {
     await _audioPlayer.pause();
 
     final targetRatio = _selectedRatio;
-    final seg = _segments[_selectedSegmentIndex.clamp(0, _segments.length - 1)];
-
-    if (!seg.file.existsSync()) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Video file phone mein nahi mili, dobara add karein.')),
-      );
-      return;
-    }
-
     final dims = _resolveTargetDimensions();
     final tempDir = await getTemporaryDirectory();
     final outPath =
         '${tempDir.path}/ZapCut_${targetRatio.shortTag.replaceAll(':', 'x')}_${dims.width}x${dims.height}_${DateTime.now().millisecondsSinceEpoch}.mp4';
-
-    final startSec = (seg.startMs / 1000.0).clamp(0.0, 86400.0).toStringAsFixed(3);
-    final durSec = (seg.durationMs / 1000.0).clamp(0.2, 86400.0).toStringAsFixed(3);
 
     final scaleFilter = _fitMode
         ? 'scale=${dims.width}:${dims.height}:force_original_aspect_ratio=decrease,pad=${dims.width}:${dims.height}:(ow-iw)/2:(oh-ih)/2:black'
         : 'scale=${dims.width}:${dims.height}:force_original_aspect_ratio=increase,crop=${dims.width}:${dims.height}';
 
     final hasCustomAudioFile = _attachedAudioFile != null && _attachedAudioFile!.existsSync();
-    final clipMute = seg.isMuted || _volumePercent <= 0;
     final bgGain = (_bgMusicVolumePercent / 100.0).clamp(0.0, 1.5).toStringAsFixed(2);
     final clipGain = (_volumePercent / 100.0).clamp(0.0, 2.0).toStringAsFixed(2);
 
-    String cmd;
-    if (hasCustomAudioFile) {
-      if (clipMute) {
-        cmd =
-            '-y -ss $startSec -t $durSec -i ${_escapeFfArg(seg.file.path)} '
-            '-stream_loop -1 -i ${_escapeFfArg(_attachedAudioFile!.path)} -t $durSec '
-            '-vf "$scaleFilter,fps=$_selectedExportFps" '
-            '-map 0:v:0 -map 1:a:0 '
-            '-af "volume=$bgGain" '
-            '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p -c:a aac -b:a 128k ${_escapeFfArg(outPath)}';
-      } else {
-        cmd =
-            '-y -ss $startSec -t $durSec -i ${_escapeFfArg(seg.file.path)} '
-            '-stream_loop -1 -i ${_escapeFfArg(_attachedAudioFile!.path)} -t $durSec '
-            '-vf "$scaleFilter,fps=$_selectedExportFps" '
-            '-filter_complex "[0:a]volume=$clipGain[va];[1:a]volume=$bgGain[ba];[va][ba]amix=inputs=2:duration=shortest:dropout_transition=2[aout]" '
-            '-map 0:v:0 -map "[aout]" '
-            '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p -c:a aac -b:a 128k ${_escapeFfArg(outPath)}';
-      }
-    } else {
-      final audioArgs = clipMute
-          ? '-an'
-          : '-af "volume=$clipGain" -c:a aac -b:a 128k';
-      cmd =
-          '-y -ss $startSec -t $durSec -i ${_escapeFfArg(seg.file.path)} '
-          '-vf "$scaleFilter,fps=$_selectedExportFps" '
-          '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p $audioArgs ${_escapeFfArg(outPath)}';
+    // Sabhi edited segments ko sequence mein render karna taaki jo cut/trim/mute kiya hai wahi export ho
+    final validSegments = _segments.where((s) => s.file.existsSync()).toList();
+    if (validSegments.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Video file phone mein nahi mili, dobara add karein.')),
+      );
+      return;
     }
 
     setState(() {
@@ -2065,30 +2083,78 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      final session = await FFmpegKit.execute(cmd);
-      final returnCode = await session.getReturnCode();
+      final partPaths = <String>[];
+      for (int i = 0; i < validSegments.length; i++) {
+        final seg = validSegments[i];
+        final startSec = (seg.startMs / 1000.0).clamp(0.0, 86400.0).toStringAsFixed(3);
+        final durSec = (seg.durationMs / 1000.0).clamp(0.2, 86400.0).toStringAsFixed(3);
+        final partPath = '${tempDir.path}/ZapCut_part_${i}_${DateTime.now().millisecondsSinceEpoch}.mp4';
+        final muteSeg = seg.isMuted || _volumePercent <= 0;
 
-      if (ReturnCode.isSuccess(returnCode) && File(outPath).existsSync()) {
-        await Gal.putVideo(outPath);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Video gallery mein save ho gayi! (${dims.width}x${dims.height} • ${_selectedExportFps}fps • ${targetRatio.shortTag})',
-            ),
-          ),
-        );
-      } else {
-        final logs = await session.getAllLogsAsString();
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Render fail hua: ${(logs ?? 'FFmpeg error').split('\n').last}',
-            ),
-          ),
-        );
+        final partCmd = muteSeg
+            ? '-y -ss $startSec -t $durSec -i ${_escapeFfArg(seg.file.path)} '
+                '-f lavfi -t $durSec -i anullsrc=channel_layout=stereo:sample_rate=44100 '
+                '-vf "$scaleFilter,fps=$_selectedExportFps" '
+                '-map 0:v:0 -map 1:a:0 -shortest '
+                '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p -c:a aac -b:a 128k ${_escapeFfArg(partPath)}'
+            : '-y -ss $startSec -t $durSec -i ${_escapeFfArg(seg.file.path)} '
+                '-vf "$scaleFilter,fps=$_selectedExportFps" '
+                '-af "volume=$clipGain" '
+                '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p -c:a aac -b:a 128k ${_escapeFfArg(partPath)}';
+
+        final partSession = await FFmpegKit.execute(partCmd);
+        final partRc = await partSession.getReturnCode();
+        if (!ReturnCode.isSuccess(partRc) || !File(partPath).existsSync()) {
+          final logs = await partSession.getAllLogsAsString();
+          throw Exception((logs ?? 'Segment render error').split('\n').last);
+        }
+        partPaths.add(partPath);
       }
+
+      String finalCandidatePath = partPaths.first;
+      if (partPaths.length > 1) {
+        final concatListFile = File('${tempDir.path}/ZapCut_concat_${DateTime.now().millisecondsSinceEpoch}.txt');
+        final lines = partPaths.map((p) => "file '${p.replaceAll("'", "'\\''")}'").join('\n');
+        await concatListFile.writeAsString(lines);
+
+        final mergedPath = '${tempDir.path}/ZapCut_merged_${DateTime.now().millisecondsSinceEpoch}.mp4';
+        final concatCmd =
+            '-y -f concat -safe 0 -i ${_escapeFfArg(concatListFile.path)} '
+            '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p -c:a aac -b:a 128k ${_escapeFfArg(mergedPath)}';
+        final concatSession = await FFmpegKit.execute(concatCmd);
+        final concatRc = await concatSession.getReturnCode();
+        if (!ReturnCode.isSuccess(concatRc) || !File(mergedPath).existsSync()) {
+          throw Exception('Clips merge nahi ho paye');
+        }
+        finalCandidatePath = mergedPath;
+      }
+
+      if (hasCustomAudioFile) {
+        final totalDurSec = (_totalTimelineMs / 1000.0).clamp(0.2, 86400.0).toStringAsFixed(3);
+        final mixCmd =
+            '-y -i ${_escapeFfArg(finalCandidatePath)} '
+            '-stream_loop -1 -i ${_escapeFfArg(_attachedAudioFile!.path)} -t $totalDurSec '
+            '-filter_complex "[0:a]volume=1.0[va];[1:a]volume=$bgGain[ba];[va][ba]amix=inputs=2:duration=first:dropout_transition=2[aout]" '
+            '-map 0:v:0 -map "[aout]" '
+            '-c:v mpeg4 -q:v 3 -pix_fmt yuv420p -c:a aac -b:a 128k ${_escapeFfArg(outPath)}';
+        final mixSession = await FFmpegKit.execute(mixCmd);
+        final mixRc = await mixSession.getReturnCode();
+        if (!ReturnCode.isSuccess(mixRc) || !File(outPath).existsSync()) {
+          throw Exception('Audio mix render fail hua');
+        }
+      } else {
+        await File(finalCandidatePath).copy(outPath);
+      }
+
+      await Gal.putVideo(outPath);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Video gallery mein save ho gayi! (${dims.width}x${dims.height} • ${_selectedExportFps}fps • ${targetRatio.shortTag})',
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -3022,6 +3088,159 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
+        ],
+      );
+    } else if (_activeTool == 'Cut') {
+      // Dedicated CUT tool: middle unwanted part cut ya cursor cut
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: Colors.redAccent.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: const Icon(Icons.content_cut, color: Colors.redAccent, size: 15),
+              ),
+              const SizedBox(width: 7),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'CUT TOOL — Unwanted Part Kaatein',
+                      style: TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      'Cursor par middle part cut karein ya clip ko split karein',
+                      style: TextStyle(color: Colors.white60, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 17),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (!hasSeg)
+            const Text('Pehle + se video add karein.', style: TextStyle(color: Colors.white70, fontSize: 11))
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.redAccent,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    ),
+                    onPressed: () => _cutMiddleSliceAtCursor(sliceMs: 1500.0),
+                    icon: const Icon(Icons.content_cut, size: 14),
+                    label: const Text('Cut 1.5s Here', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.amber,
+                      side: const BorderSide(color: Colors.amber),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    ),
+                    onPressed: _splitAtCursor,
+                    icon: const Icon(Icons.vertical_split, size: 14),
+                    label: const Text('Cut / Split Clip', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white70,
+                      side: const BorderSide(color: Colors.white24),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    ),
+                    onPressed: _deleteSelectedSegment,
+                    icon: const Icon(Icons.delete_outline, size: 14),
+                    label: const Text('Remove Clip', style: TextStyle(fontSize: 11)),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    } else if (_activeTool == 'Trim') {
+      // Dedicated TRIM tool: start aur end trim
+      final maxDur = (seg?.sourceDurationMs ?? 15000.0).clamp(500.0, 600000.0).toDouble();
+      final startVal = (seg?.startMs ?? 0.0).clamp(0.0, (maxDur - 250.0).clamp(0.0, maxDur)).toDouble();
+      final endVal = (seg?.endMs ?? maxDur).clamp((startVal + 250.0).clamp(0.0, maxDur), maxDur).toDouble();
+
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: Colors.greenAccent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: const Icon(Icons.straighten, color: Colors.greenAccent, size: 15),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  hasSeg
+                      ? 'TRIM TOOL — Start ${_formatSec(startVal)} • End ${_formatSec(endVal)}'
+                      : 'TRIM TOOL — Video Add Karein',
+                  style: const TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                ),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 17),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (hasSeg)
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.cyanAccent,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                    ),
+                    onPressed: _setTrimInAtCursor,
+                    icon: const Icon(Icons.first_page, size: 15),
+                    label: const Text('Trim Start Here', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.greenAccent,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                    ),
+                    onPressed: _setTrimOutAtCursor,
+                    icon: const Icon(Icons.last_page, size: 15),
+                    label: const Text('Trim End Here', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
         ],
       );
     } else if (_activeTool == 'Capture') {
@@ -3995,7 +4214,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Colors.amber.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(7),
                 ),
-                child: const Icon(Icons.content_cut, color: Colors.amber, size: 15),
+                child: const Icon(Icons.tune, color: Colors.amber, size: 15),
               ),
               const SizedBox(width: 7),
               Expanded(
@@ -4004,8 +4223,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Text(
                       hasSeg
-                          ? 'Precut • Clip ${_selectedSegmentIndex + 1} (Bachega: ${_formatSec(keptDurMs)})'
-                          : 'Precut — Pehle + se video add karein',
+                          ? 'PRE-CUT FINE RANGE • Clip ${_selectedSegmentIndex + 1} (Bachega: ${_formatSec(keptDurMs)})'
+                          : 'PRE-CUT — Pehle + se video add karein',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
@@ -4777,7 +4996,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: _toggleMuteClip,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
-                    width: 48,
+                    width: 50,
                     height: 52,
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     decoration: BoxDecoration(
@@ -6374,16 +6593,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(tool.icon, size: 19, color: color),
+                            Icon(tool.icon, size: 20, color: color),
                             const SizedBox(height: 2),
                             Text(
                               tool.label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
+                                color: selected ? Colors.amber : Colors.white70,
                                 fontSize: 10,
                                 fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-                                color: color,
                               ),
                             ),
                           ],
