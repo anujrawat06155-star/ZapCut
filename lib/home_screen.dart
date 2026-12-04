@@ -116,7 +116,7 @@ class _ToolButtonSpec {
 class _SongTrackSpec {
   final String title;
   final String artist;
-  final String language; // 'Hindi' or 'English'
+  final String language;
   final String mood;
   final String durationText;
   final Color accent;
@@ -313,10 +313,10 @@ class _HomeScreenState extends State<HomeScreen> {
   String _selectedExportRes = '1080p';
   int _selectedExportFps = 30;
 
-  // Pro Audio Studio state (Hindi + English + Custom Phone Audio + Mic Record)
-  String _audioSubTab = 'Songs'; // 'Songs', 'My Audio', 'SFX', 'Record'
-  String _songLangFilter = 'Hindi'; // 'Hindi' or 'English'
-  String _sfxCategoryFilter = 'Popular'; // 'Popular', 'Transition', 'Dramatic', 'Game'
+  // Pro Audio Studio state
+  String _audioSubTab = 'Songs';
+  String _songLangFilter = 'Hindi';
+  String _sfxCategoryFilter = 'Popular';
   File? _attachedAudioFile;
   String? _selectedAudioLabel;
   bool _isAudioPlaying = false;
@@ -349,7 +349,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isSavingCollage = false;
 
   static const List<_SongTrackSpec> _curatedSongs = [
-    // Hindi / Desi Tone Songs
     _SongTrackSpec(
       title: 'Desi Energetic Beat',
       artist: 'ZapCut Hindi Studio',
@@ -390,8 +389,6 @@ class _HomeScreenState extends State<HomeScreen> {
       durationText: '01:24',
       accent: Colors.purpleAccent,
     ),
-
-    // English / Global Tone Songs
     _SongTrackSpec(
       title: 'Slip And Slide',
       artist: 'Pro Groove Lab',
@@ -2175,7 +2172,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Top Header + Active Audio Strip
         Row(
           children: [
             const Icon(Icons.music_note, color: Colors.cyanAccent, size: 16),
@@ -2223,8 +2219,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         const SizedBox(height: 5),
-
-        // 4 Sub-Tabs: Songs | My Audio | SFX | Record
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -2248,9 +2242,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 6),
-
         if (_audioSubTab == 'Songs') ...[
-          // Hindi / English Switcher
           Row(
             children: [
               ChoiceChip(
@@ -2423,7 +2415,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ] else ...[
-          // Mic Voiceover with 3-2-1 Countdown
           Row(
             children: [
               Expanded(
@@ -2449,8 +2440,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ],
-
-        // Song/Audio Mix Volume Slider
         Row(
           children: [
             const Text('Song Vol', style: TextStyle(color: Colors.white70, fontSize: 10.5)),
@@ -4688,319 +4677,245 @@ class _HomeScreenState extends State<HomeScreen> {
     final hasCollageDraft = _collageFiles.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0D14),
+      backgroundColor: const Color(0xFF090C12),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFFFFB800), Color(0xFFFF5E3A)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFFFB800), Color(0xFFFF5A36)],
                       ),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(11),
                     ),
-                    child: const Icon(Icons.movie_creation_outlined, color: Colors.black, size: 22),
+                    child: const Icon(Icons.bolt_rounded, color: Colors.black, size: 22),
                   ),
                   const SizedBox(width: 10),
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'ZapCut Studio',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.4,
-                        ),
+                  const Text(
+                    'ZapCut',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF132A22),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.55)),
+                    ),
+                    child: const Text(
+                      'NO WATERMARK',
+                      style: TextStyle(
+                        color: Colors.greenAccent,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
                       ),
-                      Text(
-                        'PRO VIDEO • PHOTO • COLLAGE',
-                        style: TextStyle(
-                          color: Colors.cyanAccent,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: Colors.greenAccent.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.6)),
+                      color: const Color(0xFF141926),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white12),
                     ),
-                    child: const Text(
-                      '4K / 60FPS READY',
-                      style: TextStyle(
-                        color: Colors.greenAccent,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.high_quality_rounded, color: Colors.amber, size: 15),
+                        SizedBox(width: 4),
+                        Text(
+                          '1080p / 60FPS',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              GestureDetector(
-                onTap: () => setState(() => _mode = _StudioMode.video),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF1B2336), Color(0xFF101522)],
+
+              const SizedBox(height: 22),
+
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF1A2234), Color(0xFF101521)],
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: Colors.amber.withValues(alpha: 0.35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'START CREATING',
+                      style: TextStyle(
+                        color: Colors.amber,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.4,
+                      ),
                     ),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.amber.withValues(alpha: 0.55), width: 1.4),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.amber.withValues(alpha: 0.12),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Fast cuts, reels & thumbnails—ek hi jagah.',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        height: 1.25,
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: Colors.amber,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: const Text(
-                                'TIMELINE ENGINE',
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Pro Video Studio',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Multi-Clip Timeline • Mute Clip • Hindi/English Audio • PIP • Voice FX',
-                              style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.3),
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.amber,
-                                    foregroundColor: Colors.black,
-                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  onPressed: _addVideoClip,
-                                  icon: const Icon(Icons.add_circle, size: 17),
-                                  label: const Text(
-                                    'New Video',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.white,
-                                    side: const BorderSide(color: Colors.white24),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  onPressed: () => setState(() => _mode = _StudioMode.video),
-                                  child: Text(
-                                    hasVideoDraft ? 'Resume (${_segments.length})' : 'Open Editor',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    Row(
+                      children: [
+                        _buildZapPrimaryModeTile(
+                          label: 'Video',
+                          sub: hasVideoDraft ? '${_segments.length} clip' : 'Edit & Cut',
+                          icon: Icons.movie_creation_rounded,
+                          accent: Colors.amber,
+                          onTap: () => setState(() => _mode = _StudioMode.video),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 68,
-                        height: 88,
-                        decoration: BoxDecoration(
-                          color: Colors.amber.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                        const SizedBox(width: 10),
+                        _buildZapPrimaryModeTile(
+                          label: 'Photo',
+                          sub: 'Enhance',
+                          icon: Icons.auto_fix_high_rounded,
+                          accent: Colors.cyanAccent,
+                          onTap: () => _openPhotoStudioWithPick(forcePick: !hasPhotoDraft),
                         ),
-                        child: const Icon(Icons.video_camera_back_rounded, color: Colors.amber, size: 36),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(width: 10),
+                        _buildZapPrimaryModeTile(
+                          label: 'Collage',
+                          sub: 'Grid & Mix',
+                          icon: Icons.dashboard_customize_rounded,
+                          accent: const Color(0xFFFF7A59),
+                          onTap: () => _openCollageStudioWithPick(layout: 'Grid', forcePick: !hasCollageDraft),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 14),
+
+              const SizedBox(height: 20),
+
+              const Text(
+                'ZapCut Quick Tools',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _buildZapQuickActionChip(
+                      title: 'Add Video',
+                      icon: Icons.video_call_rounded,
+                      color: Colors.amber,
+                      onTap: _addVideoClip,
+                    ),
+                    _buildZapQuickActionChip(
+                      title: 'Thumbnail',
+                      icon: Icons.add_photo_alternate_rounded,
+                      color: Colors.orangeAccent,
+                      onTap: () => setState(() {
+                        _mode = _StudioMode.video;
+                        _activeTool = 'Thumbnail';
+                        _showToolDrawer = true;
+                      }),
+                    ),
+                    _buildZapQuickActionChip(
+                      title: 'Voice FX',
+                      icon: Icons.graphic_eq_rounded,
+                      color: Colors.greenAccent,
+                      onTap: () => setState(() {
+                        _mode = _StudioMode.video;
+                        _activeTool = 'Voice Effect';
+                        _showToolDrawer = true;
+                      }),
+                    ),
+                    _buildZapQuickActionChip(
+                      title: 'Story Flow',
+                      icon: Icons.auto_stories_rounded,
+                      color: Colors.cyanAccent,
+                      onTap: () => setState(() {
+                        _mode = _StudioMode.video;
+                        _activeTool = 'Story Maker';
+                        _showToolDrawer = true;
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 22),
+
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => _openPhotoStudioWithPick(forcePick: !hasPhotoDraft),
-                      child: Container(
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF142A36), Color(0xFF0E1722)],
-                          ),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.45)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(9),
-                              decoration: BoxDecoration(
-                                color: Colors.cyanAccent.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(Icons.photo_filter, color: Colors.cyanAccent, size: 24),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Photo Studio',
-                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 3),
-                            const Text(
-                              'Filters • Color • Frames • Text',
-                              style: TextStyle(color: Colors.white60, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
+                  const Text(
+                    'Recent Drafts',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => _openCollageStudioWithPick(layout: 'Grid', forcePick: !hasCollageDraft),
-                      child: Container(
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF2B1B3D), Color(0xFF131122)],
-                          ),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: Colors.purpleAccent.withValues(alpha: 0.45)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(9),
-                              decoration: BoxDecoration(
-                                color: Colors.purpleAccent.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(Icons.dashboard_customize, color: Colors.purpleAccent, size: 24),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Collage Lab',
-                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 3),
-                            const Text(
-                              'Grid • Freestyle • Stitch',
-                              style: TextStyle(color: Colors.white60, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  Text(
+                    (hasVideoDraft || hasPhotoDraft || hasCollageDraft) ? 'Active' : 'Empty',
+                    style: const TextStyle(color: Colors.white38, fontSize: 11),
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              const Text(
-                'Collage Quick Modes',
-                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-              ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  _buildHubQuickModeChip(
-                    label: 'Grid Collage',
-                    icon: Icons.grid_view_rounded,
-                    color: Colors.purpleAccent,
-                    onTap: () => _openCollageStudioWithPick(layout: 'Grid', forcePick: true),
-                  ),
-                  const SizedBox(width: 8),
-                  _buildHubQuickModeChip(
-                    label: 'Freestyle',
-                    icon: Icons.open_with,
-                    color: Colors.pinkAccent,
-                    onTap: () => _openCollageStudioWithPick(layout: 'Freestyle', forcePick: true),
-                  ),
-                  const SizedBox(width: 8),
-                  _buildHubQuickModeChip(
-                    label: 'Stitch Strip',
-                    icon: Icons.view_day_rounded,
-                    color: Colors.tealAccent,
-                    onTap: () => _openCollageStudioWithPick(layout: 'Stitch', forcePick: true),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Studio Drafts',
-                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
+
               if (!hasVideoDraft && !hasPhotoDraft && !hasCollageDraft)
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF131722),
-                    borderRadius: BorderRadius.circular(14),
+                    color: const Color(0xFF111622),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: Colors.white10),
                   ),
                   child: const Row(
                     children: [
-                      Icon(Icons.folder_open, color: Colors.white38, size: 20),
+                      Icon(Icons.layers_clear_outlined, color: Colors.white38, size: 20),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Abhi koi active draft nahi hai — upar se Video, Photo ya Collage shuru karein.',
-                          style: TextStyle(color: Colors.white54, fontSize: 11),
+                          'Koi draft nahi hai — upar Video, Photo ya Collage par tap karke shuru karein.',
+                          style: TextStyle(color: Colors.white54, fontSize: 11.5),
                         ),
                       ),
                     ],
@@ -5011,26 +4926,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     if (hasVideoDraft)
                       _buildDraftTile(
-                        title: 'Video Timeline Draft (${_segments.length} clips)',
-                        subtitle: 'Duration: ${_formatClock(_totalTimelineMs)} • Canvas ${_selectedRatio.shortTag}',
-                        icon: Icons.movie_filter,
+                        title: 'Video Project (${_segments.length} clips)',
+                        subtitle: '${_formatClock(_totalTimelineMs)} • ${_selectedRatio.shortTag}',
+                        icon: Icons.movie_filter_rounded,
                         color: Colors.amber,
                         onTap: () => setState(() => _mode = _StudioMode.video),
                       ),
                     if (hasPhotoDraft)
                       _buildDraftTile(
-                        title: 'Photo Studio Draft',
-                        subtitle: 'Filter: ${_filters[_photoFilterIndex].name} • Canvas ${_allRatios[_photoRatioIndex].shortTag}',
-                        icon: Icons.image,
+                        title: 'Photo Project',
+                        subtitle: '${_filters[_photoFilterIndex].name} • ${_allRatios[_photoRatioIndex].shortTag}',
+                        icon: Icons.image_rounded,
                         color: Colors.cyanAccent,
                         onTap: () => setState(() => _mode = _StudioMode.photo),
                       ),
                     if (hasCollageDraft)
                       _buildDraftTile(
-                        title: 'Collage Lab Draft (${_collageFiles.length} photos)',
-                        subtitle: 'Layout: $_collageLayoutType • Canvas ${_allRatios[_collageRatioIndex].shortTag}',
-                        icon: Icons.grid_on,
-                        color: Colors.purpleAccent,
+                        title: 'Collage Project (${_collageFiles.length} photos)',
+                        subtitle: '$_collageLayoutType • ${_allRatios[_collageRatioIndex].shortTag}',
+                        icon: Icons.grid_view_rounded,
+                        color: const Color(0xFFFF7A59),
                         onTap: () => setState(() => _mode = _StudioMode.collage),
                       ),
                   ],
@@ -5042,34 +4957,93 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHubQuickModeChip({
+  Widget _buildZapPrimaryModeTile({
     required String label,
+    required String sub,
     required IconData icon,
-    required Color color,
+    required Color accent,
     required VoidCallback onTap,
   }) {
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
           decoration: BoxDecoration(
-            color: const Color(0xFF141824),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: color.withValues(alpha: 0.4)),
+            color: const Color(0xFF0D111A),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: accent.withValues(alpha: 0.45), width: 1.2),
           ),
           child: Column(
             children: [
-              Icon(icon, color: color, size: 20),
-              const SizedBox(height: 5),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: accent, size: 22),
+              ),
+              const SizedBox(height: 8),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: accent.withValues(alpha: 0.85),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildZapQuickActionChip({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(right: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF121724),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: color, size: 18),
+            const SizedBox(width: 7),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
     );
