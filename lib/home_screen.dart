@@ -1432,45 +1432,55 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _addVideoClip() async {
-    final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
-    if (picked == null) return;
+    try {
+      final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
+      if (picked == null) return;
 
-    await _controller?.pause();
-    final tempCtrl = VideoPlayerController.file(File(picked.path));
-    await tempCtrl.initialize();
-    final durMs = tempCtrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
-    final vidW = tempCtrl.value.size.width;
-    final vidH = tempCtrl.value.size.height;
-    final vidRatio = (vidW > 0 && vidH > 0) ? (vidW / vidH) : _selectedRatio.ratio;
-    await tempCtrl.dispose();
+      await _controller?.pause();
+      final tempCtrl = VideoPlayerController.file(File(picked.path));
+      await tempCtrl.initialize();
 
-    final matchedRatio = _matchClosestRatio(vidRatio);
+      final durMs =
+          tempCtrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
+      final vidW = tempCtrl.value.size.width;
+      final vidH = tempCtrl.value.size.height;
+      final vidRatio =
+          (vidW > 0 && vidH > 0) ? (vidW / vidH) : _selectedRatio.ratio;
+      await tempCtrl.dispose();
 
-    final newSeg = _ClipSegment(
-      id: '${DateTime.now().microsecondsSinceEpoch}',
-      file: File(picked.path),
-      sourceDurationMs: durMs,
-      startMs: 0.0,
-      endMs: durMs,
-    );
+      final matchedRatio = _matchClosestRatio(vidRatio);
 
-    final insertIndex = _segments.length;
-    if (!mounted) return;
-    setState(() {
-      _mode = _StudioMode.video;
-      _segments.add(newSeg);
-      _selectedSegmentIndex = insertIndex;
-      _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
-      _fixedIssueIds.clear();
-      _selectedRatio = matchedRatio;
-      _fitMode = true;
-      _cropZoomScale = 1.0;
-      _previewZoomScale = 1.0;
-      _quarterTurns = 0;
-    });
+      final newSeg = _ClipSegment(
+        id: '${DateTime.now().microsecondsSinceEpoch}',
+        file: File(picked.path),
+        sourceDurationMs: durMs,
+        startMs: 0.0,
+        endMs: durMs,
+      );
 
-    await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
-    await _controller?.play();
+      final insertIndex = _segments.length;
+      if (!mounted) return;
+      setState(() {
+        _mode = _StudioMode.video;
+        _segments.add(newSeg);
+        _selectedSegmentIndex = insertIndex;
+        _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
+        _fixedIssueIds.clear();
+        _selectedRatio = matchedRatio;
+        _fitMode = true;
+        _cropZoomScale = 1.0;
+        _previewZoomScale = 1.0;
+        _quarterTurns = 0;
+      });
+
+      await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
+      await _controller?.play();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Video add nahi ho paayi: $e')),
+      );
+    }
   }
 
   Future<void> _pickCustomBackgroundFromGallery() async {
