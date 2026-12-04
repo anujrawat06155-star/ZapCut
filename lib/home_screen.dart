@@ -3860,82 +3860,253 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       );
     } else if (_activeTool == 'Precut') {
-      final maxDur = seg?.sourceDurationMs ?? 15000.0;
+      final maxDur = (seg?.sourceDurationMs ?? 15000.0).clamp(500.0, 600000.0).toDouble();
       final startVal = (seg?.startMs ?? 0.0)
-          .clamp(0.0, (maxDur - 200).clamp(0.0, maxDur))
+          .clamp(0.0, (maxDur - 250.0).clamp(0.0, maxDur))
           .toDouble();
       final endVal = (seg?.endMs ?? maxDur)
-          .clamp((startVal + 200).clamp(0.0, maxDur), maxDur)
+          .clamp((startVal + 250.0).clamp(0.0, maxDur), maxDur)
           .toDouble();
+      final keptDurMs = (endVal - startVal).clamp(250.0, maxDur).toDouble();
+
+      Future<void> updateStart(double nextStart) async {
+        if (!hasSeg) return;
+        final clampedStart = nextStart.clamp(0.0, (endVal - 250.0).clamp(0.0, maxDur)).toDouble();
+        setState(() {
+          seg!.startMs = clampedStart;
+          _cursorMs = _timelineOffsetOfSegmentStart(_selectedSegmentIndex);
+        });
+        await _controller?.seekTo(Duration(milliseconds: clampedStart.round()));
+      }
+
+      Future<void> updateEnd(double nextEnd) async {
+        if (!hasSeg) return;
+        final clampedEnd = nextEnd.clamp((startVal + 250.0).clamp(0.0, maxDur), maxDur).toDouble();
+        setState(() {
+          seg!.endMs = clampedEnd;
+          _cursorMs = (_timelineOffsetOfSegmentStart(_selectedSegmentIndex) + seg.durationMs)
+              .clamp(0.0, _totalTimelineMs)
+              .toDouble();
+        });
+        await _controller?.seekTo(Duration(milliseconds: clampedEnd.round()));
+      }
 
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: const Icon(Icons.content_cut, color: Colors.amber, size: 15),
+              ),
+              const SizedBox(width: 7),
               Expanded(
-                child: Text(
-                  hasSeg
-                      ? 'Cut/Trim Clip ${_selectedSegmentIndex + 1}: ${_formatSec(seg!.startMs)} → ${_formatSec(seg.endMs)}'
-                      : 'Pehle + se video add karein',
-                  style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w600),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hasSeg
+                          ? 'Precut • Clip ${_selectedSegmentIndex + 1} (Bachega: ${_formatSec(keptDurMs)})'
+                          : 'Precut — Pehle + se video add karein',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                    if (hasSeg)
+                      Text(
+                        'Range: ${_formatSec(startVal)}  ➔  ${_formatSec(endVal)}  (Total: ${_formatSec(maxDur)})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.amber, fontSize: 10, fontWeight: FontWeight.w600),
+                      ),
+                  ],
                 ),
               ),
-              TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(52, 22)),
-                onPressed: hasSeg ? _setTrimInAtCursor : null,
-                child: const Text('Cut Left', style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(56, 22)),
-                onPressed: hasSeg ? _setTrimOutAtCursor : null,
-                child: const Text('Cut Right', style: TextStyle(color: Colors.greenAccent, fontSize: 11)),
-              ),
+              if (hasSeg)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    minimumSize: const Size(0, 24),
+                    foregroundColor: Colors.white70,
+                  ),
+                  onPressed: () async {
+                    setState(() {
+                      seg!.startMs = 0.0;
+                      seg.endMs = maxDur;
+                      _cursorMs = _timelineOffsetOfSegmentStart(_selectedSegmentIndex);
+                    });
+                    await _controller?.seekTo(Duration.zero);
+                  },
+                  icon: const Icon(Icons.refresh, size: 13),
+                  label: const Text('Reset', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
+                ),
               IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 17),
               ),
             ],
           ),
-          if (hasSeg)
-            Row(
-              children: [
-                const Text('Start', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                Expanded(
-                  child: Slider(
-                    value: startVal,
-                    min: 0.0,
-                    max: (endVal - 200).clamp(200.0, maxDur).toDouble(),
-                    activeColor: Colors.amber,
-                    inactiveColor: Colors.white24,
-                    onChanged: (v) async {
-                      setState(() {
-                        seg!.startMs = v;
-                        _cursorMs = _timelineOffsetOfSegmentStart(_selectedSegmentIndex);
-                      });
-                      await _controller?.seekTo(Duration(milliseconds: v.round()));
-                    },
+          if (hasSeg) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.fromLTRB(9, 7, 9, 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F131D),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const Text(
+                        '1. LEFT START CUT',
+                        style: TextStyle(color: Colors.cyanAccent, fontSize: 10, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _formatSec(startVal),
+                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                      const Spacer(),
+                      InkWell(
+                        onTap: () => updateStart(startVal - 500.0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white10,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: const Text('-0.5s', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: () => updateStart(startVal + 500.0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white10,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: const Text('+0.5s', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: _setTrimInAtCursor,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.cyanAccent,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'Cut To Cursor',
+                            style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const Text('End', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                Expanded(
-                  child: Slider(
-                    value: endVal,
-                    min: (startVal + 200).clamp(0.0, maxDur).toDouble(),
-                    max: maxDur,
-                    activeColor: Colors.greenAccent,
-                    inactiveColor: Colors.white24,
-                    onChanged: (v) {
-                      setState(() {
-                        seg!.endMs = v;
-                      });
-                    },
+                  SizedBox(
+                    height: 24,
+                    child: Slider(
+                      value: startVal,
+                      min: 0.0,
+                      max: (endVal - 250.0).clamp(250.0, maxDur).toDouble(),
+                      activeColor: Colors.cyanAccent,
+                      inactiveColor: Colors.white24,
+                      onChanged: (v) => updateStart(v),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.fromLTRB(9, 7, 9, 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F131D),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const Text(
+                        '2. RIGHT END CUT',
+                        style: TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _formatSec(endVal),
+                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                      const Spacer(),
+                      InkWell(
+                        onTap: () => updateEnd(endVal - 500.0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white10,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: const Text('-0.5s', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: () => updateEnd(endVal + 500.0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white10,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: const Text('+0.5s', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: _setTrimOutAtCursor,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.greenAccent,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'Cut To Cursor',
+                            style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(
+                    height: 24,
+                    child: Slider(
+                      value: endVal,
+                      min: (startVal + 250.0).clamp(0.0, maxDur).toDouble(),
+                      max: maxDur,
+                      activeColor: Colors.greenAccent,
+                      inactiveColor: Colors.white24,
+                      onChanged: (v) => updateEnd(v),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       );
     } else if (_activeTool == 'Volume') {
