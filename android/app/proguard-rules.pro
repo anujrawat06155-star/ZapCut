@@ -1,0 +1,5 @@
+-keep class io.flutter.plugins.imagepicker.** { *; }
+-keep class com.arthenica.ffmpegkit.** { *; }
+-keep class com.antonkarpenko.ffmpegkit.** { *; }
+-dontwarn com.arthenica.ffmpegkit.**
+-dontwarn com.antonkarpenko.ffmpegkit.**
