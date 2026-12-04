@@ -328,6 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
   // Photo Studio state
   File? _photoFile;
   int _photoFilterIndex = 0;
+  int _photoBlendIndex = 0;
   double _photoBrightness = 0.0;
   int _photoQuarterTurns = 0;
   bool _photoFlipH = false;
@@ -341,12 +342,26 @@ class _HomeScreenState extends State<HomeScreen> {
   // Collage Studio state
   List<File> _collageFiles = [];
   String _collageLayoutType = 'Grid';
+  int _collageBlendIndex = 0;
+  int _selectedCollageSlot = 0;
+  bool _collageSmartFit = true;
   double _collageGap = 6.0;
   double _collageRadius = 10.0;
   int _collageBgIndex = 0;
   int _collageRatioIndex = 2;
   final List<Offset> _freestyleOffsets = [];
   bool _isSavingCollage = false;
+
+  static const List<({String name, Color tint, IconData icon})>
+      _blendModesList = [
+    (name: 'Basic', tint: Colors.transparent, icon: Icons.auto_awesome),
+    (name: 'Comic', tint: Color(0x33FFD54F), icon: Icons.bolt),
+    (name: 'RGB Pop', tint: Color(0x2E00E5FF), icon: Icons.gradient),
+    (name: 'Rose Glow', tint: Color(0x33FF4081), icon: Icons.favorite),
+    (name: 'Starlight', tint: Color(0x33FFE082), icon: Icons.star),
+    (name: 'Dreamy', tint: Color(0x33CE93D8), icon: Icons.cloud),
+    (name: 'Frosted', tint: Color(0x2EB2EBF2), icon: Icons.ac_unit),
+  ];
 
   static const List<_SongTrackSpec> _curatedSongs = [
     _SongTrackSpec(
@@ -2466,6 +2481,82 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ---------------- PHOTO & COLLAGE UPGRADED HELPERS ----------------
+  Widget _applyBlendOverlay(Widget child, int blendIdx) {
+    final spec = _blendModesList[blendIdx.clamp(0, _blendModesList.length - 1)];
+    if (blendIdx == 0) return child;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        IgnorePointer(
+          child: Container(color: spec.tint),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _swapCollageSlots() async {
+    if (_collageFiles.length < 2) return;
+    final idxA = _selectedCollageSlot.clamp(0, _collageFiles.length - 1);
+    final idxB = (idxA + 1) % _collageFiles.length;
+    setState(() {
+      final tmpFile = _collageFiles[idxA];
+      _collageFiles[idxA] = _collageFiles[idxB];
+      _collageFiles[idxB] = tmpFile;
+      if (_freestyleOffsets.length == _collageFiles.length) {
+        final tmpOff = _freestyleOffsets[idxA];
+        _freestyleOffsets[idxA] = _freestyleOffsets[idxB];
+        _freestyleOffsets[idxB] = tmpOff;
+      }
+      _selectedCollageSlot = idxB;
+    });
+  }
+
+  Future<void> _replaceSelectedCollagePhoto() async {
+    if (_collageFiles.isEmpty) return;
+    final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
+    if (picked == null || !mounted) return;
+    final idx = _selectedCollageSlot.clamp(0, _collageFiles.length - 1);
+    setState(() {
+      _collageFiles[idx] = File(picked.path);
+    });
+  }
+
+  void _deleteSelectedCollagePhoto() {
+    if (_collageFiles.isEmpty) return;
+    final idx = _selectedCollageSlot.clamp(0, _collageFiles.length - 1);
+    setState(() {
+      _collageFiles.removeAt(idx);
+      if (idx < _freestyleOffsets.length) {
+        _freestyleOffsets.removeAt(idx);
+      }
+      if (_collageFiles.isEmpty) {
+        _selectedCollageSlot = 0;
+      } else {
+        _selectedCollageSlot = idx.clamp(0, _collageFiles.length - 1);
+      }
+    });
+  }
+
+  void _applyMagicSmartLayout() {
+    setState(() {
+      _collageSmartFit = true;
+      _collageGap = 8.0;
+      _collageRadius = 12.0;
+      if (_collageFiles.length <= 2) {
+        _collageLayoutType = 'Grid';
+        _collageRatioIndex = 3;
+      } else if (_collageFiles.length <= 4) {
+        _collageLayoutType = 'Grid';
+        _collageRatioIndex = 2;
+      } else {
+        _collageLayoutType = 'Stitch';
+        _collageRatioIndex = 1;
+      }
+    });
+  }
+
   // ---------------- PHOTO STUDIO ACTIONS ----------------
   Future<void> _openPhotoStudioWithPick({bool forcePick = false}) async {
     if (forcePick || _photoFile == null) {
@@ -2474,6 +2565,7 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() {
           _photoFile = File(picked.path);
           _photoFilterIndex = 0;
+          _photoBlendIndex = 0;
           _photoBrightness = 0.0;
           _photoQuarterTurns = 0;
           _photoFlipH = false;
@@ -2520,6 +2612,7 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() {
           _collageFiles = files;
           _collageLayoutType = layout;
+          _selectedCollageSlot = 0;
           _freestyleOffsets
             ..clear()
             ..addAll(List.generate(files.length, (i) => Offset((i % 2 == 0 ? -36.0 : 36.0), (i - 1) * 28.0)));
@@ -4924,9 +5017,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 22),
-
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
@@ -4962,7 +5053,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-
                     Row(
                       children: [
                         _buildZapPrimaryModeTile(
@@ -4993,9 +5083,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-
               const SizedBox(height: 20),
-
               const Text(
                 'ZapCut Quick Tools',
                 style: TextStyle(
@@ -5048,9 +5136,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-
               const SizedBox(height: 22),
-
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -5069,7 +5155,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 8),
-
               if (!hasVideoDraft && !hasPhotoDraft && !hasCollageDraft)
                 Container(
                   width: double.infinity,
@@ -5288,7 +5373,13 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: const Icon(Icons.home_outlined),
           onPressed: () => setState(() => _mode = _StudioMode.hub),
         ),
-        title: const Text('ZapCut Photo Studio', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Row(
+          children: [
+            Text('ZapCut Photo', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            SizedBox(width: 6),
+            Icon(Icons.bolt, color: Colors.amber, size: 16),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Change Photo',
@@ -5299,7 +5390,7 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.only(right: 10),
             child: TextButton.icon(
               style: TextButton.styleFrom(
-                backgroundColor: _photoFile != null ? Colors.cyanAccent : Colors.white12,
+                backgroundColor: _photoFile != null ? Colors.amber : Colors.white12,
                 foregroundColor: Colors.black,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -5325,7 +5416,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: EdgeInsets.all(_photoFrameBorder),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Container(
                         color: Colors.black,
@@ -5333,7 +5424,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ? Center(
                                 child: ElevatedButton.icon(
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.cyanAccent,
+                                    backgroundColor: Colors.amber,
                                     foregroundColor: Colors.black,
                                   ),
                                   onPressed: () => _openPhotoStudioWithPick(forcePick: true),
@@ -5344,15 +5435,18 @@ class _HomeScreenState extends State<HomeScreen> {
                             : Stack(
                                 fit: StackFit.expand,
                                 children: [
-                                  ColorFiltered(
-                                    colorFilter: ColorFilter.matrix(adjusted),
-                                    child: RotatedBox(
-                                      quarterTurns: _photoQuarterTurns,
-                                      child: Transform.scale(
-                                        scaleX: _photoFlipH ? -1.0 : 1.0,
-                                        child: Image.file(_photoFile!, fit: BoxFit.cover),
+                                  _applyBlendOverlay(
+                                    ColorFiltered(
+                                      colorFilter: ColorFilter.matrix(adjusted),
+                                      child: RotatedBox(
+                                        quarterTurns: _photoQuarterTurns,
+                                        child: Transform.scale(
+                                          scaleX: _photoFlipH ? -1.0 : 1.0,
+                                          child: Image.file(_photoFile!, fit: BoxFit.contain),
+                                        ),
                                       ),
                                     ),
+                                    _photoBlendIndex,
                                   ),
                                   if (_photoShowText && _textInputController.text.trim().isNotEmpty)
                                     Center(
@@ -5397,6 +5491,25 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: List.generate(_blendModesList.length, (i) {
+                        final b = _blendModesList[i];
+                        final sel = _photoBlendIndex == i;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            avatar: Icon(b.icon, size: 13, color: sel ? Colors.black : Colors.cyanAccent),
+                            label: Text(b.name, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                            selected: sel,
+                            onSelected: (_) => setState(() => _photoBlendIndex = i),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -5511,13 +5624,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildCollageStudioScreen() {
     final ratioOpt = _allRatios[_collageRatioIndex.clamp(0, _allRatios.length - 1)];
+    final imgBoxFit = _collageSmartFit ? BoxFit.contain : BoxFit.cover;
 
     Widget buildCollageBody() {
       if (_collageFiles.isEmpty) {
         return Center(
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.purpleAccent,
+              backgroundColor: Colors.amber,
               foregroundColor: Colors.black,
             ),
             onPressed: () => _openCollageStudioWithPick(layout: _collageLayoutType, forcePick: true),
@@ -5531,18 +5645,30 @@ class _HomeScreenState extends State<HomeScreen> {
         return Padding(
           padding: EdgeInsets.all(_collageGap),
           child: Column(
-            children: _collageFiles.map((f) {
+            children: List.generate(_collageFiles.length, (i) {
+              final isSel = _selectedCollageSlot == i;
               return Expanded(
-                child: Container(
-                  width: double.infinity,
-                  margin: EdgeInsets.only(bottom: _collageGap * 0.6),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(_collageRadius),
-                    child: Image.file(f, fit: BoxFit.cover),
+                child: GestureDetector(
+                  onTap: () => setState(() => _selectedCollageSlot = i),
+                  child: Container(
+                    width: double.infinity,
+                    margin: EdgeInsets.only(bottom: _collageGap * 0.6),
+                    decoration: BoxDecoration(
+                      color: Colors.black38,
+                      borderRadius: BorderRadius.circular(_collageRadius),
+                      border: Border.all(
+                        color: isSel ? Colors.cyanAccent : Colors.white24,
+                        width: isSel ? 2.2 : 1.0,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular((_collageRadius - 1).clamp(0, 30)),
+                      child: Image.file(_collageFiles[i], fit: imgBoxFit),
+                    ),
                   ),
                 ),
               );
-            }).toList(),
+            }),
           ),
         );
       }
@@ -5551,28 +5677,35 @@ class _HomeScreenState extends State<HomeScreen> {
         return Stack(
           children: List.generate(_collageFiles.length, (i) {
             final off = i < _freestyleOffsets.length ? _freestyleOffsets[i] : Offset.zero;
+            final isSel = _selectedCollageSlot == i;
             return Center(
               child: Transform.translate(
                 offset: off,
                 child: GestureDetector(
+                  onTap: () => setState(() => _selectedCollageSlot = i),
                   onPanUpdate: (d) {
                     setState(() {
+                      _selectedCollageSlot = i;
                       if (i < _freestyleOffsets.length) {
                         _freestyleOffsets[i] += d.delta;
                       }
                     });
                   },
                   child: Container(
-                    width: 120,
-                    height: 120,
+                    width: 126,
+                    height: 126,
                     decoration: BoxDecoration(
+                      color: Colors.black54,
                       borderRadius: BorderRadius.circular(_collageRadius),
-                      border: Border.all(color: Colors.white, width: 2),
+                      border: Border.all(
+                        color: isSel ? Colors.cyanAccent : Colors.white,
+                        width: isSel ? 2.5 : 2.0,
+                      ),
                       boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 8)],
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular((_collageRadius - 2).clamp(0, 30)),
-                      child: Image.file(_collageFiles[i], fit: BoxFit.cover),
+                      child: Image.file(_collageFiles[i], fit: imgBoxFit),
                     ),
                   ),
                 ),
@@ -5594,9 +5727,23 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           itemCount: _collageFiles.length,
           itemBuilder: (ctx, idx) {
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(_collageRadius),
-              child: Image.file(_collageFiles[idx], fit: BoxFit.cover),
+            final isSel = _selectedCollageSlot == idx;
+            return GestureDetector(
+              onTap: () => setState(() => _selectedCollageSlot = idx),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.black38,
+                  borderRadius: BorderRadius.circular(_collageRadius),
+                  border: Border.all(
+                    color: isSel ? Colors.cyanAccent : Colors.white24,
+                    width: isSel ? 2.2 : 1.0,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular((_collageRadius - 1).clamp(0, 30)),
+                  child: Image.file(_collageFiles[idx], fit: imgBoxFit),
+                ),
+              ),
             );
           },
         ),
@@ -5613,18 +5760,42 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: const Icon(Icons.home_outlined),
           onPressed: () => setState(() => _mode = _StudioMode.hub),
         ),
-        title: const Text('ZapCut Collage Lab', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Row(
+          children: [
+            const Text('ZapCut Collage', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(width: 6),
+            GestureDetector(
+              onTap: _applyMagicSmartLayout,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.amber),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.auto_fix_high, color: Colors.amber, size: 12),
+                    SizedBox(width: 3),
+                    Text('Smart Fit', style: TextStyle(color: Colors.amber, fontSize: 10, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Pick Photos',
-            icon: const Icon(Icons.add_photo_alternate, color: Colors.purpleAccent),
+            icon: const Icon(Icons.add_photo_alternate, color: Colors.cyanAccent),
             onPressed: () => _openCollageStudioWithPick(layout: _collageLayoutType, forcePick: true),
           ),
           Padding(
             padding: const EdgeInsets.only(right: 10),
             child: TextButton.icon(
               style: TextButton.styleFrom(
-                backgroundColor: _collageFiles.isNotEmpty ? Colors.purpleAccent : Colors.white12,
+                backgroundColor: _collageFiles.isNotEmpty ? Colors.amber : Colors.white12,
                 foregroundColor: Colors.black,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -5648,19 +5819,51 @@ class _HomeScreenState extends State<HomeScreen> {
                     aspectRatio: ratioOpt.ratio,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          _buildBackgroundLayer(overrideIndex: _collageBgIndex),
-                          buildCollageBody(),
-                        ],
+                      child: _applyBlendOverlay(
+                        Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            _buildBackgroundLayer(overrideIndex: _collageBgIndex),
+                            buildCollageBody(),
+                          ],
+                        ),
+                        _collageBlendIndex,
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFF10141E),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.25)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildCollageActionBtn(Icons.swap_horiz, 'Swap', Colors.cyanAccent, _swapCollageSlots),
+                  _buildCollageActionBtn(
+                    Icons.crop_free,
+                    _collageSmartFit ? 'Smart Fit' : 'Full Crop',
+                    Colors.amber,
+                    () => setState(() => _collageSmartFit = !_collageSmartFit),
+                  ),
+                  _buildCollageActionBtn(
+                    Icons.rotate_90_degrees_cw,
+                    'Rotate',
+                    Colors.orangeAccent,
+                    () => setState(() => _collageBgIndex = (_collageBgIndex + 1) % _backgrounds.length),
+                  ),
+                  _buildCollageActionBtn(Icons.find_replace, 'Replace', Colors.greenAccent, _replaceSelectedCollagePhoto),
+                  _buildCollageActionBtn(Icons.delete_outline, 'Delete', Colors.redAccent, _deleteSelectedCollagePhoto),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -5671,17 +5874,34 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: ['Grid', 'Freestyle', 'Stitch'].map((lay) {
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text(lay, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                          selected: _collageLayoutType == lay,
-                          onSelected: (_) => setState(() => _collageLayoutType = lay),
-                        ),
-                      );
-                    }).toList(),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        ...['Grid', 'Freestyle', 'Stitch'].map((lay) {
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(lay, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                              selected: _collageLayoutType == lay,
+                              onSelected: (_) => setState(() => _collageLayoutType = lay),
+                            ),
+                          );
+                        }),
+                        const SizedBox(width: 4),
+                        ...List.generate(_blendModesList.length, (bIdx) {
+                          final b = _blendModesList[bIdx];
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(b.name, style: const TextStyle(fontSize: 10)),
+                              selected: _collageBlendIndex == bIdx,
+                              onSelected: (_) => setState(() => _collageBlendIndex = bIdx),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
                   ),
                   Row(
                     children: [
@@ -5691,7 +5911,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           value: _collageGap,
                           min: 0,
                           max: 20,
-                          activeColor: Colors.purpleAccent,
+                          activeColor: Colors.cyanAccent,
                           inactiveColor: Colors.white24,
                           onChanged: (v) => setState(() => _collageGap = v),
                         ),
@@ -5713,7 +5933,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        ...List.generate(4, (i) {
+                        ...List.generate(5, (i) {
                           final r = _allRatios[i];
                           return Padding(
                             padding: const EdgeInsets.only(right: 6),
@@ -5748,6 +5968,34 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCollageActionBtn(
+    IconData icon,
+    String label,
+    Color color,
+    VoidCallback onTap,
+  ) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: color),
             ),
           ],
         ),
