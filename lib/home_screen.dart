@@ -107,6 +107,8 @@ class _StickerItem {
   final String category;
   final IconData icon;
   final Color color;
+  final bool isGif;
+  final bool isTextBadge;
 
   const _StickerItem({
     required this.id,
@@ -114,6 +116,26 @@ class _StickerItem {
     required this.category,
     required this.icon,
     required this.color,
+    this.isGif = false,
+    this.isTextBadge = false,
+  });
+}
+
+class _StickerPackSpec {
+  final String id;
+  final String title;
+  final int count;
+  final IconData icon;
+  final Color accent;
+  final List<String> sampleTags;
+
+  const _StickerPackSpec({
+    required this.id,
+    required this.title,
+    required this.count,
+    required this.icon,
+    required this.accent,
+    required this.sampleTags,
   });
 }
 
@@ -279,6 +301,7 @@ class _HomeScreenState extends State<HomeScreen> {
       TextEditingController(text: 'ZapCut Pro');
   final TextEditingController _thumbnailTitleController =
       TextEditingController(text: 'BIG REVEAL!');
+  final TextEditingController _stickerSearchController = TextEditingController();
 
   _StudioMode _mode = _StudioMode.hub;
 
@@ -302,11 +325,17 @@ class _HomeScreenState extends State<HomeScreen> {
   String _selectedEffectId = 'none';
   double _effectIntensity = 0.8;
 
-  String _stickerCategory = 'All';
+  // Sticker Studio state (GIF, Sticker, Text, Emoji, Packs, Import/Cutout)
+  String _stickerMainTab = 'GIF';
+  String _stickerCategory = 'Trending';
+  String _stickerSearchQuery = '';
   String? _selectedStickerId;
   final Set<String> _addedStickers = {};
   final Map<String, Offset> _stickerOffsets = {};
   final Map<String, double> _stickerScales = {};
+  final Set<String> _downloadedPackIds = {'social_media'};
+  File? _importedCustomStickerFile;
+  bool _cutoutFocusMode = false;
 
   String _animTab = 'In';
   String _selectedInAnim = 'Fade In';
@@ -534,25 +563,52 @@ class _HomeScreenState extends State<HomeScreen> {
     Colors.black,
   ];
 
+  static const List<_StickerPackSpec> _stickerPacksList = [
+    _StickerPackSpec(id: 'celebrate', title: 'CELEBRATE', count: 20, icon: Icons.celebration, accent: Colors.amber, sampleTags: ['Party', 'Confetti', ' Cheers']),
+    _StickerPackSpec(id: 'neon_effect', title: 'NEON EFFECT', count: 32, icon: Icons.flash_on, accent: Colors.purpleAccent, sampleTags: ['Glow', 'Bolt', 'Frame']),
+    _StickerPackSpec(id: 'line_trail', title: 'LINE ANIMATION - TRAIL', count: 20, icon: Icons.gesture, accent: Colors.cyanAccent, sampleTags: ['Arrow', 'Spark', 'Trail']),
+    _StickerPackSpec(id: 'social_media', title: 'SOCIAL MEDIA', count: 16, icon: Icons.thumb_up, accent: Colors.redAccent, sampleTags: ['Like', 'Share', 'Sub']),
+    _StickerPackSpec(id: 'cute_garden', title: 'CUTE GARDEN', count: 24, icon: Icons.local_florist, accent: Colors.greenAccent, sampleTags: ['Flower', 'Leaf', 'Nature']),
+    _StickerPackSpec(id: 'line_anim', title: 'LINE ANIMATION', count: 32, icon: Icons.draw, accent: Colors.orangeAccent, sampleTags: ['Sketch', 'Doodle', 'Pop']),
+    _StickerPackSpec(id: 'love_you', title: 'LOVE YOU', count: 20, icon: Icons.favorite, accent: Colors.pinkAccent, sampleTags: ['Heart', 'Kiss', 'Couple']),
+    _StickerPackSpec(id: 'neon_time', title: 'NEON TIME', count: 16, icon: Icons.schedule, accent: Colors.lightBlueAccent, sampleTags: ['Clock', 'Timer', 'Now']),
+    _StickerPackSpec(id: 'fitness', title: 'FITNESS', count: 19, icon: Icons.fitness_center, accent: Colors.limeAccent, sampleTags: ['Gym', 'Run', 'Focus']),
+  ];
+
   static const List<_StickerItem> _stickersList = [
-    _StickerItem(id: 'fire', label: 'Fire', category: 'Emoji', icon: Icons.local_fire_department, color: Colors.deepOrange),
-    _StickerItem(id: 'angry', label: 'Angry', category: 'Emoji', icon: Icons.sentiment_very_dissatisfied, color: Colors.redAccent),
-    _StickerItem(id: 'clap', label: 'Clap', category: 'Emoji', icon: Icons.front_hand, color: Color(0xFFFFCCBC)),
-    _StickerItem(id: 'eyes', label: 'Eyes', category: 'Emoji', icon: Icons.visibility, color: Colors.lightBlueAccent),
-    _StickerItem(id: 'love', label: 'Love', category: 'Emoji', icon: Icons.favorite, color: Colors.pinkAccent),
-    _StickerItem(id: 'crown', label: 'Crown', category: 'Badges', icon: Icons.workspace_premium, color: Colors.amber),
-    _StickerItem(id: 'share', label: 'Share', category: 'Badges', icon: Icons.share, color: Colors.greenAccent),
-    _StickerItem(id: 'rec', label: 'REC', category: 'Badges', icon: Icons.fiber_manual_record, color: Colors.redAccent),
-    _StickerItem(id: 'news', label: 'NEWS', category: 'Badges', icon: Icons.campaign, color: Colors.amber),
-    _StickerItem(id: 'pro', label: 'PRO', category: 'Badges', icon: Icons.verified, color: Colors.cyanAccent),
-    _StickerItem(id: 'cam', label: 'Cam', category: 'Icons', icon: Icons.photo_camera, color: Colors.purpleAccent),
-    _StickerItem(id: 'time', label: 'Time', category: 'Icons', icon: Icons.schedule, color: Colors.cyanAccent),
-    _StickerItem(id: 'star', label: 'Star', category: 'Icons', icon: Icons.star, color: Colors.yellowAccent),
-    _StickerItem(id: 'bolt', label: 'Bolt', category: 'Icons', icon: Icons.bolt, color: Colors.orangeAccent),
-    _StickerItem(id: 'mic', label: 'Mic', category: 'Icons', icon: Icons.mic, color: Colors.tealAccent),
-    _StickerItem(id: 'music', label: 'Beat', category: 'Icons', icon: Icons.music_note, color: Colors.pinkAccent),
-    _StickerItem(id: 'rocket', label: 'Boost', category: 'Icons', icon: Icons.rocket_launch, color: Colors.amberAccent),
-    _StickerItem(id: 'spark', label: 'Spark', category: 'Icons', icon: Icons.auto_awesome, color: Colors.cyanAccent),
+    // GIF items
+    _StickerItem(id: 'gif_sub', label: 'SUBSCRIBE GIF', category: 'Subscribe', icon: Icons.subscriptions, color: Colors.redAccent, isGif: true),
+    _StickerItem(id: 'gif_like', label: 'LIKE & SHARE', category: 'Share', icon: Icons.share, color: Colors.cyanAccent, isGif: true),
+    _StickerItem(id: 'gif_love', label: 'LOVE BURST', category: 'Love', icon: Icons.favorite, color: Colors.pinkAccent, isGif: true),
+    _StickerItem(id: 'gif_bday', label: 'BIRTHDAY GIF', category: 'Birthday', icon: Icons.cake, color: Colors.amber, isGif: true),
+    _StickerItem(id: 'gif_thanks', label: 'THANK YOU', category: 'Thank You', icon: Icons.volunteer_activism, color: Colors.greenAccent, isGif: true),
+    _StickerItem(id: 'gif_xmas', label: 'CHRISTMAS GIF', category: 'Christmas', icon: Icons.ac_unit, color: Colors.lightBlueAccent, isGif: true),
+    _StickerItem(id: 'gif_ny', label: 'NEW YEAR GIF', category: 'New Year', icon: Icons.auto_awesome, color: Colors.orangeAccent, isGif: true),
+    _StickerItem(id: 'gif_hello', label: 'HELLO WAVE', category: 'Hello', icon: Icons.waving_hand, color: Colors.amberAccent, isGif: true),
+    _StickerItem(id: 'gif_meme', label: 'MEME REACTION', category: 'Meme', icon: Icons.sentiment_very_satisfied, color: Colors.purpleAccent, isGif: true),
+
+    // Text Badges items
+    _StickerItem(id: 'txt_sub', label: 'SUBSCRIBE', category: 'Trending', icon: Icons.play_arrow, color: Colors.redAccent, isTextBadge: true),
+    _StickerItem(id: 'txt_new', label: 'NEW POST', category: 'Share', icon: Icons.new_releases, color: Colors.cyanAccent, isTextBadge: true),
+    _StickerItem(id: 'txt_sale', label: '50% OFF', category: 'Trending', icon: Icons.local_offer, color: Colors.pinkAccent, isTextBadge: true),
+    _StickerItem(id: 'txt_news', label: 'BREAKING', category: 'Trending', icon: Icons.campaign, color: Colors.amber, isTextBadge: true),
+    _StickerItem(id: 'txt_love', label: 'LOVE YOU', category: 'Love', icon: Icons.favorite, color: Colors.pinkAccent, isTextBadge: true),
+    _StickerItem(id: 'txt_ny26', label: 'HAPPY NEW YEAR', category: 'New Year', icon: Icons.celebration, color: Colors.greenAccent, isTextBadge: true),
+
+    // Emoji & Sticker items
+    _StickerItem(id: 'fire', label: 'Fire', category: 'Trending', icon: Icons.local_fire_department, color: Colors.deepOrange),
+    _StickerItem(id: 'angry', label: 'Angry', category: 'Reaction', icon: Icons.sentiment_very_dissatisfied, color: Colors.redAccent),
+    _StickerItem(id: 'clap', label: 'Clap', category: 'Reaction', icon: Icons.front_hand, color: Color(0xFFFFCCBC)),
+    _StickerItem(id: 'eyes', label: 'Eyes', category: 'Reaction', icon: Icons.visibility, color: Colors.lightBlueAccent),
+    _StickerItem(id: 'love', label: 'Love', category: 'Love', icon: Icons.favorite, color: Colors.pinkAccent),
+    _StickerItem(id: 'crown', label: 'Crown', category: 'Trending', icon: Icons.workspace_premium, color: Colors.amber),
+    _StickerItem(id: 'share', label: 'Share', category: 'Share', icon: Icons.share, color: Colors.greenAccent),
+    _StickerItem(id: 'rec', label: 'REC', category: 'Trending', icon: Icons.fiber_manual_record, color: Colors.redAccent),
+    _StickerItem(id: 'news', label: 'NEWS', category: 'Trending', icon: Icons.campaign, color: Colors.amber),
+    _StickerItem(id: 'pro', label: 'PRO', category: 'Trending', icon: Icons.verified, color: Colors.cyanAccent),
+    _StickerItem(id: 'xmas_tree', label: 'Xmas Tree', category: 'Christmas', icon: Icons.park, color: Colors.greenAccent),
+    _StickerItem(id: 'gift_box', label: 'Gift', category: 'Birthday', icon: Icons.card_giftcard, color: Colors.pinkAccent),
+    _StickerItem(id: 'spark', label: 'Spark', category: 'New Year', icon: Icons.auto_awesome, color: Colors.cyanAccent),
   ];
 
   static const List<_ToolButtonSpec> _bottomTools = [
@@ -1186,6 +1242,19 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _customBgImage = File(picked.path);
       _useCustomBgImage = true;
+    });
+  }
+
+  Future<void> _pickCustomStickerFromGallery() async {
+    final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
+    if (picked == null || !mounted) return;
+    final file = File(picked.path);
+    setState(() {
+      _importedCustomStickerFile = file;
+      _addedStickers.add('custom_import');
+      _stickerOffsets.putIfAbsent('custom_import', () => Offset.zero);
+      _stickerScales.putIfAbsent('custom_import', () => 1.0);
+      _selectedStickerId = 'custom_import';
     });
   }
 
@@ -1866,7 +1935,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final hasVisualOverlays = _addedStickers.isNotEmpty ||
           (_showOverlayText && _textInputController.text.trim().isNotEmpty) ||
           _selectedEffectId != 'none' ||
-          _pulseEffectEnabled;
+          _pulseEffectEnabled ||
+          _cutoutFocusMode;
 
       if (hasVisualOverlays) {
         try {
@@ -2014,6 +2084,326 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedStickerId = id;
       }
     });
+  }
+
+  Widget _buildStickerStudioDrawerWidget() {
+    final q = _stickerSearchQuery.trim().toLowerCase();
+
+    List<_StickerItem> listForTab() {
+      if (_stickerMainTab == 'GIF') {
+        return _stickersList.where((s) {
+          if (!s.isGif) return false;
+          final catMatch = _stickerCategory == 'Trending' || s.category == _stickerCategory;
+          final qMatch = q.isEmpty || s.label.toLowerCase().contains(q) || s.category.toLowerCase().contains(q);
+          return catMatch && qMatch;
+        }).toList();
+      }
+      if (_stickerMainTab == 'Text') {
+        return _stickersList.where((s) {
+          if (!s.isTextBadge) return false;
+          final qMatch = q.isEmpty || s.label.toLowerCase().contains(q) || s.category.toLowerCase().contains(q);
+          return qMatch;
+        }).toList();
+      }
+      if (_stickerMainTab == 'Emoji') {
+        return _stickersList.where((s) {
+          if (s.isGif || s.isTextBadge) return false;
+          final qMatch = q.isEmpty || s.label.toLowerCase().contains(q) || s.category.toLowerCase().contains(q);
+          return qMatch;
+        }).toList();
+      }
+      // 'Sticker' tab
+      return _stickersList.where((s) {
+        if (s.isGif) return false;
+        final catMatch = _stickerCategory == 'Trending' || s.category == _stickerCategory;
+        final qMatch = q.isEmpty || s.label.toLowerCase().contains(q) || s.category.toLowerCase().contains(q);
+        return catMatch && qMatch;
+      }).toList();
+    }
+
+    final items = listForTab();
+    final activeScale = _selectedStickerId != null
+        ? (_stickerScales[_selectedStickerId] ?? 1.0).clamp(0.5, 2.4).toDouble()
+        : 1.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Top header + 6 main tabs (GIF, Sticker, Text, Emoji, Packs, Import)
+        Row(
+          children: [
+            const Icon(Icons.emoji_emotions_outlined, color: Colors.amber, size: 16),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text(
+                'ZapCut Stickers (${_addedStickers.length} active) • Drag & Scale',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.amber, fontSize: 11.5, fontWeight: FontWeight.bold),
+              ),
+            ),
+            if (_addedStickers.isNotEmpty)
+              TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(44, 22)),
+                onPressed: () => setState(() {
+                  _addedStickers.clear();
+                  _selectedStickerId = null;
+                }),
+                child: const Text('Clear', style: TextStyle(color: Colors.redAccent, fontSize: 10.5)),
+              ),
+            IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: () => setState(() => _showToolDrawer = false),
+              icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ('GIF', Icons.gif_box),
+              ('Sticker', Icons.auto_awesome),
+              ('Text', Icons.text_fields),
+              ('Emoji', Icons.mood),
+              ('Packs', Icons.shopping_bag),
+              ('Import', Icons.add_photo_alternate),
+            ].map((t) {
+              final active = _stickerMainTab == t.$1;
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  avatar: Icon(t.$2, size: 13, color: active ? Colors.black : Colors.amber),
+                  label: Text(t.$1, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                  selected: active,
+                  onSelected: (_) => setState(() => _stickerMainTab = t.$1),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 5),
+
+        if (_stickerMainTab == 'Packs') ...[
+          SizedBox(
+            height: 76,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _stickerPacksList.length,
+              itemBuilder: (ctx, i) {
+                final pack = _stickerPacksList[i];
+                final isGot = _downloadedPackIds.contains(pack.id);
+                return Container(
+                  width: 158,
+                  margin: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0E1118),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: isGot ? Colors.greenAccent : pack.accent.withValues(alpha: 0.45)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(pack.icon, color: pack.accent, size: 15),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              pack.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        '${pack.count} stickers • ${pack.sampleTags.join(", ")}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white54, fontSize: 9),
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            isGot ? 'Added' : 'Pack',
+                            style: TextStyle(color: isGot ? Colors.greenAccent : Colors.white70, fontSize: 9.5, fontWeight: FontWeight.bold),
+                          ),
+                          InkWell(
+                            onTap: () {
+                              setState(() {
+                                if (isGot) {
+                                  _downloadedPackIds.remove(pack.id);
+                                } else {
+                                  _downloadedPackIds.add(pack.id);
+                                }
+                              });
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: isGot ? Colors.white12 : const Color(0xFF00C853),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                isGot ? 'Remove' : 'Get',
+                                style: TextStyle(color: isGot ? Colors.white70 : Colors.black, fontSize: 9.5, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ] else if (_stickerMainTab == 'Import') ...[
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.amber,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                  ),
+                  onPressed: _pickCustomStickerFromGallery,
+                  icon: const Icon(Icons.add_photo_alternate, size: 16),
+                  label: const Text('Import Photo / PNG Sticker', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _cutoutFocusMode ? Colors.black : Colors.cyanAccent,
+                  backgroundColor: _cutoutFocusMode ? Colors.cyanAccent : Colors.transparent,
+                  side: const BorderSide(color: Colors.cyanAccent),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                ),
+                onPressed: () => setState(() => _cutoutFocusMode = !_cutoutFocusMode),
+                icon: const Icon(Icons.content_cut, size: 15),
+                label: Text(_cutoutFocusMode ? 'Cutout On' : 'Cutout', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ] else ...[
+          TextField(
+            controller: _stickerSearchController,
+            style: const TextStyle(color: Colors.white, fontSize: 11.5),
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              prefixIcon: const Icon(Icons.search, color: Colors.white54, size: 16),
+              suffixIcon: _stickerSearchQuery.isNotEmpty
+                  ? IconButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () {
+                        _stickerSearchController.clear();
+                        setState(() => _stickerSearchQuery = '');
+                      },
+                      icon: const Icon(Icons.clear, color: Colors.white54, size: 15),
+                    )
+                  : null,
+              hintText: 'Search $_stickerMainTab (Love, Share, Subscribe, Birthday...)',
+              hintStyle: const TextStyle(color: Colors.white38, fontSize: 10.5),
+              filled: true,
+              fillColor: const Color(0xFF0E1015),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(9), borderSide: BorderSide.none),
+            ),
+            onChanged: (v) => setState(() => _stickerSearchQuery = v),
+          ),
+          const SizedBox(height: 5),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: ['Trending', 'Christmas', 'New Year', 'Love', 'Share', 'Subscribe', 'Birthday', 'Thank You', 'Hello', 'Meme', 'Reaction'].map((cat) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 5),
+                  child: ChoiceChip(
+                    label: Text(cat, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold)),
+                    selected: _stickerCategory == cat,
+                    onSelected: (_) => setState(() => _stickerCategory = cat),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 5),
+          SizedBox(
+            height: 54,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              itemBuilder: (ctx, idx) {
+                final st = items[idx];
+                final active = _addedStickers.contains(st.id);
+                return GestureDetector(
+                  onTap: () => _toggleSticker(st.id),
+                  child: Container(
+                    width: st.isTextBadge ? 86 : 64,
+                    margin: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: active ? Colors.amber.withValues(alpha: 0.22) : const Color(0xFF0E1015),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: _selectedStickerId == st.id ? Colors.cyanAccent : (active ? Colors.amber : Colors.white12),
+                        width: _selectedStickerId == st.id ? 1.8 : 1.0,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(st.icon, color: st.color, size: 17),
+                        const SizedBox(height: 2),
+                        Text(
+                          st.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+
+        if (_selectedStickerId != null)
+          Row(
+            children: [
+              const Text('Size', style: TextStyle(color: Colors.white70, fontSize: 10.5)),
+              Expanded(
+                child: Slider(
+                  value: activeScale,
+                  min: 0.5,
+                  max: 2.4,
+                  activeColor: Colors.amber,
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) {
+                    setState(() {
+                      _stickerScales[_selectedStickerId!] = v;
+                    });
+                  },
+                ),
+              ),
+              Text('${activeScale.toStringAsFixed(1)}x', style: const TextStyle(color: Colors.amber, fontSize: 10.5, fontWeight: FontWeight.bold)),
+            ],
+          ),
+      ],
+    );
   }
 
   Widget _buildProAudioDrawerWidget() {
@@ -2649,6 +3039,15 @@ class _HomeScreenState extends State<HomeScreen> {
       colorFilter: ColorFilter.matrix(adjusted),
       child: transformed,
     );
+
+    if (_cutoutFocusMode) {
+      filtered = Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.9), width: 2.5),
+        ),
+        child: filtered,
+      );
+    }
 
     if (_selectedEffectId == 'glitch_rgb') {
       filtered = Stack(
@@ -4146,110 +4545,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else if (_activeTool == 'Audio') {
       content = _buildProAudioDrawerWidget();
     } else if (_activeTool == 'Sticker') {
-      final filteredStickers = _stickerCategory == 'All'
-          ? _stickersList
-          : _stickersList.where((s) => s.category == _stickerCategory).toList();
-      final activeScale = _selectedStickerId != null
-          ? (_stickerScales[_selectedStickerId] ?? 1.0).clamp(0.5, 2.4).toDouble()
-          : 1.0;
-
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.emoji_emotions_outlined, color: Colors.amber, size: 16),
-              const SizedBox(width: 6),
-              Expanded(child: Text('Stickers (${_addedStickers.length} active) • Drag & Scale', style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold))),
-              if (_addedStickers.isNotEmpty)
-                TextButton(
-                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 22)),
-                  onPressed: () => setState(() {
-                    _addedStickers.clear();
-                    _selectedStickerId = null;
-                  }),
-                  child: const Text('Clear All', style: TextStyle(color: Colors.redAccent, fontSize: 10.5)),
-                ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: ['All', 'Emoji', 'Badges', 'Icons'].map((cat) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(cat, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-                    selected: _stickerCategory == cat,
-                    onSelected: (_) => setState(() => _stickerCategory = cat),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 5),
-          SizedBox(
-            height: 52,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: filteredStickers.length,
-              itemBuilder: (ctx, idx) {
-                final st = filteredStickers[idx];
-                final active = _addedStickers.contains(st.id);
-                return GestureDetector(
-                  onTap: () => _toggleSticker(st.id),
-                  child: Container(
-                    width: 58,
-                    margin: const EdgeInsets.only(right: 6),
-                    decoration: BoxDecoration(
-                      color: active ? Colors.amber.withValues(alpha: 0.22) : const Color(0xFF0E1015),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: _selectedStickerId == st.id ? Colors.cyanAccent : (active ? Colors.amber : Colors.white12),
-                        width: _selectedStickerId == st.id ? 1.8 : 1.0,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(st.icon, color: st.color, size: 18),
-                        Text(st.label, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 9)),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          if (_selectedStickerId != null)
-            Row(
-              children: [
-                const Text('Size', style: TextStyle(color: Colors.white70, fontSize: 10.5)),
-                Expanded(
-                  child: Slider(
-                    value: activeScale,
-                    min: 0.5,
-                    max: 2.4,
-                    activeColor: Colors.amber,
-                    inactiveColor: Colors.white24,
-                    onChanged: (v) {
-                      setState(() {
-                        _stickerScales[_selectedStickerId!] = v;
-                      });
-                    },
-                  ),
-                ),
-                Text('${activeScale.toStringAsFixed(1)}x', style: const TextStyle(color: Colors.amber, fontSize: 10.5, fontWeight: FontWeight.bold)),
-              ],
-            ),
-        ],
-      );
+      content = _buildStickerStudioDrawerWidget();
     } else {
       content = Column(
         children: [
@@ -4642,6 +4938,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   children: [
                     _buildZapQuickActionChip(title: 'Add Video', icon: Icons.video_call_rounded, color: Colors.amber, onTap: _addVideoClip),
+                    _buildZapQuickActionChip(title: 'Sticker & GIF', icon: Icons.emoji_emotions_outlined, color: Colors.pinkAccent, onTap: () => setState(() { _mode = _StudioMode.video; _activeTool = 'Sticker'; _showToolDrawer = true; })),
                     _buildZapQuickActionChip(title: 'Thumbnail', icon: Icons.add_photo_alternate_rounded, color: Colors.orangeAccent, onTap: () => setState(() { _mode = _StudioMode.video; _activeTool = 'Thumbnail'; _showToolDrawer = true; })),
                     _buildZapQuickActionChip(title: 'Voice FX', icon: Icons.graphic_eq_rounded, color: Colors.greenAccent, onTap: () => setState(() { _mode = _StudioMode.video; _activeTool = 'Voice Effect'; _showToolDrawer = true; })),
                     _buildZapQuickActionChip(title: 'Story Flow', icon: Icons.auto_stories_rounded, color: Colors.cyanAccent, onTap: () => setState(() { _mode = _StudioMode.video; _activeTool = 'Story Maker'; _showToolDrawer = true; })),
@@ -5012,7 +5309,10 @@ class _HomeScreenState extends State<HomeScreen> {
         return Center(
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black),
-            onPressed: () => _openCollageStudioWithPick(layout: _collageLayoutType, forcePick: true),
+            onPressed: () => _openCollageStudioWithPick(
+              layout: _collageLayoutType,
+              forcePick: true,
+            ),
             icon: const Icon(Icons.collections),
             label: const Text('Select 2-6 Photos', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
@@ -5133,27 +5433,13 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             const Text('ZapCut Collage', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             const SizedBox(width: 6),
-            GestureDetector(
-              onTap: _applyMagicSmartLayout,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.amber)),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.auto_fix_high, color: Colors.amber, size: 12),
-                    SizedBox(width: 3),
-                    Text('Smart Fit', style: TextStyle(color: Colors.amber, fontSize: 10, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-            ),
+            Icon(Icons.bolt, color: Colors.amber, size: 16),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'Pick Photos',
-            icon: const Icon(Icons.add_photo_alternate, color: Colors.cyanAccent),
+            tooltip: 'Change Photos',
+            icon: const Icon(Icons.collections, color: Colors.cyanAccent),
             onPressed: () => _openCollageStudioWithPick(layout: _collageLayoutType, forcePick: true),
           ),
           Padding(
@@ -5184,37 +5470,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     aspectRatio: ratioOpt.ratio,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: _applyBlendOverlay(
-                        Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            _buildBackgroundLayer(overrideIndex: _collageBgIndex),
-                            buildCollageBody(),
-                          ],
-                        ),
-                        _collageBlendIndex,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _buildBackgroundLayer(overrideIndex: _collageBgIndex),
+                          _applyBlendOverlay(buildCollageBody(), _collageBlendIndex),
+                        ],
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-              decoration: BoxDecoration(color: const Color(0xFF10141E), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.25))),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildCollageActionBtn(Icons.swap_horiz, 'Swap', Colors.cyanAccent, _swapCollageSlots),
-                  _buildCollageActionBtn(Icons.crop_free, _collageSmartFit ? 'Smart Fit' : 'Full Crop', Colors.amber, () => setState(() => _collageSmartFit = !_collageSmartFit)),
-                  _buildCollageActionBtn(Icons.rotate_90_degrees_cw, 'Rotate', Colors.orangeAccent, () => setState(() => _collageBgIndex = (_collageBgIndex + 1) % _backgrounds.length)),
-                  _buildCollageActionBtn(Icons.find_replace, 'Replace', Colors.greenAccent, _replaceSelectedCollagePhoto),
-                  _buildCollageActionBtn(Icons.delete_outline, 'Delete', Colors.redAccent, _deleteSelectedCollagePhoto),
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(color: const Color(0xFF141824), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white12)),
@@ -5225,12 +5493,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        ...['Grid', 'Stitch', 'Freestyle'].map((lt) {
+                        ...['Grid', 'Stitch', 'Freestyle'].map((tp) {
                           return Padding(
                             padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(label: Text(lt, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)), selected: _collageLayoutType == lt, onSelected: (_) => setState(() => _collageLayoutType = lt)),
+                            child: ChoiceChip(label: Text(tp, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)), selected: _collageLayoutType == tp, onSelected: (_) => setState(() => _collageLayoutType = tp)),
                           );
                         }),
+                        ActionChip(avatar: const Icon(Icons.auto_awesome, size: 14, color: Colors.amber), label: const Text('Smart Layout', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)), onPressed: _applyMagicSmartLayout),
+                        const SizedBox(width: 6),
+                        FilterChip(label: Text(_collageSmartFit ? 'Smart Fit' : 'Fill Crop', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)), selected: _collageSmartFit, onSelected: (v) => setState(() => _collageSmartFit = v)),
+                        const SizedBox(width: 6),
                         ...List.generate(5, (i) {
                           final r = _allRatios[i];
                           return Padding(
@@ -5245,13 +5517,43 @@ class _HomeScreenState extends State<HomeScreen> {
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
+                      children: [
+                        ActionChip(avatar: const Icon(Icons.swap_horiz, size: 14, color: Colors.cyanAccent), label: const Text('Swap', style: TextStyle(fontSize: 10)), onPressed: _collageFiles.length >= 2 ? _swapCollageSlots : null),
+                        const SizedBox(width: 6),
+                        ActionChip(avatar: const Icon(Icons.find_replace, size: 14, color: Colors.amber), label: const Text('Replace', style: TextStyle(fontSize: 10)), onPressed: _collageFiles.isNotEmpty ? _replaceSelectedCollagePhoto : null),
+                        const SizedBox(width: 6),
+                        ActionChip(avatar: const Icon(Icons.delete_outline, size: 14, color: Colors.redAccent), label: const Text('Delete', style: TextStyle(fontSize: 10)), onPressed: _collageFiles.isNotEmpty ? _deleteSelectedCollagePhoto : null),
+                        const SizedBox(width: 8),
+                        ...List.generate(6, (i) {
+                          final bg = _backgrounds[i];
+                          return GestureDetector(
+                            onTap: () => setState(() => _collageBgIndex = i),
+                            child: Container(
+                              width: 24,
+                              height: 24,
+                              margin: const EdgeInsets.only(right: 6),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(colors: bg.colors),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: _collageBgIndex == i ? Colors.amber : Colors.white38, width: _collageBgIndex == i ? 2 : 1),
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
                       children: List.generate(_blendModesList.length, (i) {
                         final b = _blendModesList[i];
                         final sel = _collageBlendIndex == i;
                         return Padding(
                           padding: const EdgeInsets.only(right: 6),
                           child: ChoiceChip(
-                            avatar: Icon(b.icon, size: 13, color: sel ? Colors.black : Colors.amber),
+                            avatar: Icon(b.icon, size: 13, color: sel ? Colors.black : Colors.pinkAccent),
                             label: Text(b.name, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                             selected: sel,
                             onSelected: (_) => setState(() => _collageBlendIndex = i),
@@ -5273,12 +5575,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           onChanged: (v) => setState(() => _collageGap = v),
                         ),
                       ),
-                      const Text('Corner', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                      const Text('Radius', style: TextStyle(color: Colors.white70, fontSize: 11)),
                       Expanded(
                         child: Slider(
                           value: _collageRadius,
                           min: 0,
-                          max: 28,
+                          max: 32,
                           activeColor: Colors.cyanAccent,
                           inactiveColor: Colors.white24,
                           onChanged: (v) => setState(() => _collageRadius = v),
@@ -5286,55 +5588,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
-                  SizedBox(
-                    height: 36,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _backgrounds.length,
-                      itemBuilder: (ctx, i) {
-                        final bg = _backgrounds[i];
-                        return GestureDetector(
-                          onTap: () => setState(() => _collageBgIndex = i),
-                          child: Container(
-                            width: 46,
-                            margin: const EdgeInsets.only(right: 6),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(colors: bg.colors),
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(color: _collageBgIndex == i ? Colors.amber : Colors.white24, width: _collageBgIndex == i ? 2 : 1),
-                            ),
-                            child: Center(child: Text(bg.name, style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.bold))),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCollageActionBtn(
-    IconData icon,
-    String label,
-    Color color,
-    VoidCallback onTap,
-  ) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-        decoration: BoxDecoration(color: const Color(0xFF171C2A), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.white10)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 16),
-            const SizedBox(height: 2),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.w600)),
           ],
         ),
       ),
@@ -5351,6 +5607,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _audioRecorder.dispose();
     _textInputController.dispose();
     _thumbnailTitleController.dispose();
+    _stickerSearchController.dispose();
     super.dispose();
   }
 
@@ -5366,77 +5623,69 @@ class _HomeScreenState extends State<HomeScreen> {
       return _buildCollageStudioScreen();
     }
 
-    final isReady =
-        !_isSwitchingController && _controller != null && _controller!.value.isInitialized;
+    final isReady = !_isSwitchingController &&
+        _controller != null &&
+        _controller!.value.isInitialized;
     final isPlaying = isReady && _controller!.value.isPlaying;
-    final hasAnyMedia = _segments.isNotEmpty || (_useCustomBgImage && _customBgImage != null);
-    final showHeadlineBanner =
-        _thumbnailModeActive && _showThumbnailBanner && _thumbnailTitleController.text.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: const Color(0xFF0A0D14),
       appBar: AppBar(
-        backgroundColor: Colors.black,
+        backgroundColor: const Color(0xFF0A0D14),
         foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.home_outlined, color: Colors.white),
-          onPressed: () async {
-            await _controller?.pause();
-            if (!mounted) return;
-            setState(() {
-              _expandPreview = false;
-              _mode = _StudioMode.hub;
-            });
-          },
+          tooltip: 'ZapCut Home',
+          icon: const Icon(Icons.home_outlined),
+          onPressed: () => setState(() => _mode = _StudioMode.hub),
         ),
-        title: GestureDetector(
-          onTap: () => setState(() => _expandPreview = !_expandPreview),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('ZapCut', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.amber)),
-                child: Text(_selectedRatio.shortTag, style: const TextStyle(color: Colors.amber, fontSize: 10, fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(width: 4),
-              Icon(_expandPreview ? Icons.close_fullscreen : Icons.open_in_full, size: 15, color: Colors.amber),
-            ],
-          ),
+        title: Row(
+          children: [
+            const Text('ZapCut', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(width: 6),
+            const Icon(Icons.bolt, color: Colors.amber, size: 18),
+            const SizedBox(width: 8),
+            Text(
+              '${_selectedRatio.shortTag} • ${_fitMode ? 'Fit' : 'Fill'}',
+              style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ],
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 10),
+            padding: const EdgeInsets.only(right: 12),
             child: TextButton.icon(
               style: TextButton.styleFrom(
-                backgroundColor: hasAnyMedia ? Colors.amber : Colors.white12,
+                backgroundColor: _segments.isNotEmpty ? Colors.amber : Colors.white12,
                 foregroundColor: Colors.black,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              onPressed: (hasAnyMedia && !_isSaving) ? _openExportSheet : null,
-              icon: const Icon(Icons.download, size: 17),
-              label: Text(_isSaving ? 'Exporting' : 'Export', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              onPressed: (_segments.isNotEmpty && !_isSaving) ? _openExportSheet : null,
+              icon: const Icon(Icons.upload, size: 17),
+              label: Text(
+                _isSaving
+                    ? (_exportStatusText.isNotEmpty ? _exportStatusText : 'Saving...')
+                    : 'Save',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+              ),
             ),
           ),
         ],
       ),
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
         child: Column(
           children: [
             Expanded(
-              flex: _expandPreview ? 9 : 4,
+              flex: _expandPreview ? 9 : 6,
               child: Center(
                 child: RepaintBoundary(
                   key: _canvasBoundaryKey,
                   child: AspectRatio(
                     aspectRatio: _selectedRatio.ratio,
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
@@ -5455,108 +5704,124 @@ class _HomeScreenState extends State<HomeScreen> {
                                   : FittedBox(
                                       fit: BoxFit.cover,
                                       child: SizedBox(
-                                        width: _controller!.value.size.width > 0 ? _controller!.value.size.width : 1080,
-                                        height: _controller!.value.size.height > 0 ? _controller!.value.size.height : 1920,
+                                        width: _controller!.value.size.width,
+                                        height: _controller!.value.size.height,
                                         child: VideoPlayer(_controller!),
                                       ),
                                     ),
                             )
-                          else if (!(_useCustomBgImage && _customBgImage != null))
+                          else if (_isSwitchingController)
+                            const Center(child: CircularProgressIndicator(color: Colors.amber))
+                          else
                             Center(
-                              child: GestureDetector(
-                                onTap: _addVideoClip,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white24)),
-                                  child: const Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.add_circle_outline, color: Colors.amber, size: 30),
-                                      SizedBox(height: 6),
-                                      Text('Tap + to Add Video', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-                                    ],
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.movie_creation_outlined, color: Colors.amber, size: 38),
+                                  const SizedBox(height: 8),
+                                  const Text('Neeche timeline ke + se video add karein', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                                  const SizedBox(height: 10),
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black),
+                                    onPressed: _addVideoClip,
+                                    icon: const Icon(Icons.add, size: 18),
+                                    label: const Text('Add Video', style: TextStyle(fontWeight: FontWeight.bold)),
                                   ),
-                                ),
+                                ],
                               ),
                             ),
+
                           _buildPipOverlay(),
+
                           if (_showSafeZone)
-                            IgnorePointer(
-                              child: Container(decoration: BoxDecoration(border: Border.all(color: Colors.amber.withValues(alpha: 0.7), width: 2))),
-                            ),
-                          if (showHeadlineBanner)
-                            Align(
-                              alignment: _thumbnailTitleAlign,
-                              child: Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: GestureDetector(
-                                  onTap: () => setState(() {
-                                    if (_thumbnailTitleAlign == Alignment.topLeft) {
-                                      _thumbnailTitleAlign = Alignment.center;
-                                    } else if (_thumbnailTitleAlign == Alignment.center) {
-                                      _thumbnailTitleAlign = Alignment.bottomLeft;
-                                    } else {
-                                      _thumbnailTitleAlign = Alignment.topLeft;
-                                    }
-                                  }),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: _thumbnailHighlightBox
-                                        ? BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(7), border: Border.all(color: Colors.orangeAccent, width: 1.4))
-                                        : null,
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                          decoration: BoxDecoration(color: Colors.orangeAccent, borderRadius: BorderRadius.circular(4)),
-                                          child: Text(_thumbnailBadge, style: const TextStyle(color: Colors.black, fontSize: 8.5, fontWeight: FontWeight.w900)),
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Flexible(
-                                          child: Text(
-                                            _thumbnailTitleController.text.trim(),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(color: Colors.white, fontSize: _thumbnailFontSize.clamp(11.0, 22.0).toDouble(), fontWeight: FontWeight.w900, shadows: const [Shadow(color: Colors.black, blurRadius: 4)]),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: Container(
+                                  margin: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: Colors.amber.withValues(alpha: 0.55), width: 1.2),
+                                    borderRadius: BorderRadius.circular(8),
                                   ),
                                 ),
                               ),
                             ),
+
+                          // Stickers, GIFs, Text Badges & Imported PNGs on Canvas
                           ..._addedStickers.map((stId) {
-                            final spec = _stickersList.firstWhere((e) => e.id == stId, orElse: () => _stickersList.first);
+                            final isCustomImport = stId == 'custom_import' && _importedCustomStickerFile != null;
+                            final spec = _stickersList.firstWhere(
+                              (e) => e.id == stId,
+                              orElse: () => _stickersList.first,
+                            );
                             final off = _stickerOffsets[stId] ?? Offset.zero;
-                            final sc = (_stickerScales[stId] ?? 1.0).clamp(0.5, 2.4).toDouble();
+                            final scale = (_stickerScales[stId] ?? 1.0).clamp(0.5, 2.4).toDouble();
                             final isSel = _selectedStickerId == stId;
+
+                            Widget stickerVisual;
+                            if (isCustomImport) {
+                              stickerVisual = Container(
+                                width: 68 * scale,
+                                height: 68 * scale,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: isSel ? Border.all(color: Colors.cyanAccent, width: 2) : null,
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image.file(_importedCustomStickerFile!, fit: BoxFit.cover),
+                                ),
+                              );
+                            } else if (spec.isTextBadge) {
+                              stickerVisual = Container(
+                                padding: EdgeInsets.symmetric(horizontal: 10 * scale, vertical: 4 * scale),
+                                decoration: BoxDecoration(
+                                  color: spec.color,
+                                  borderRadius: BorderRadius.circular(7 * scale),
+                                  border: isSel ? Border.all(color: Colors.white, width: 2) : null,
+                                  boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 6)],
+                                ),
+                                child: Text(
+                                  spec.label,
+                                  style: TextStyle(color: Colors.white, fontSize: 12 * scale, fontWeight: FontWeight.w900),
+                                ),
+                              );
+                            } else {
+                              stickerVisual = Container(
+                                padding: EdgeInsets.all(6 * scale),
+                                decoration: BoxDecoration(
+                                  color: spec.isGif ? Colors.black.withValues(alpha: 0.65) : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(10 * scale),
+                                  border: isSel ? Border.all(color: Colors.amber, width: 1.8) : null,
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(spec.icon, color: spec.color, size: 30 * scale),
+                                    if (spec.isGif)
+                                      Text(
+                                        'GIF',
+                                        style: TextStyle(color: Colors.white, fontSize: 8.5 * scale, fontWeight: FontWeight.bold),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            }
+
                             return Center(
                               child: Transform.translate(
                                 offset: off,
-                                child: Transform.scale(
-                                  scale: sc,
-                                  child: GestureDetector(
-                                    onTap: () => setState(() => _selectedStickerId = stId),
-                                    onPanUpdate: (d) => setState(() {
-                                      _selectedStickerId = stId;
-                                      _stickerOffsets[stId] = (_stickerOffsets[stId] ?? Offset.zero) + d.delta;
-                                    }),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withValues(alpha: 0.45),
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: isSel ? Border.all(color: Colors.cyanAccent, width: 1.5) : null,
-                                      ),
-                                      child: Icon(spec.icon, color: spec.color, size: 28),
-                                    ),
-                                  ),
+                                child: GestureDetector(
+                                  onTap: () => setState(() => _selectedStickerId = stId),
+                                  onPanUpdate: (d) => setState(() {
+                                    _selectedStickerId = stId;
+                                    _stickerOffsets[stId] = (_stickerOffsets[stId] ?? Offset.zero) + d.delta;
+                                  }),
+                                  child: stickerVisual,
                                 ),
                               ),
                             );
                           }),
+
                           if (_showOverlayText && _textInputController.text.trim().isNotEmpty)
                             Center(
                               child: Transform.translate(
@@ -5564,35 +5829,76 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: GestureDetector(
                                   onPanUpdate: (d) => setState(() => _textOffset += d.delta),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: _textHasBackground
-                                        ? BoxDecoration(color: Colors.black.withValues(alpha: 0.65), borderRadius: BorderRadius.circular(8))
-                                        : null,
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: _textHasBackground ? Colors.black54 : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
                                     child: Text(
                                       _textInputController.text.trim(),
-                                      style: TextStyle(color: _selectedTextColor, fontSize: _textFontSize, fontWeight: FontWeight.bold),
+                                      style: TextStyle(
+                                        color: _selectedTextColor,
+                                        fontSize: _textFontSize,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          if (_isSaving)
-                            Container(
-                              color: Colors.black.withValues(alpha: 0.72),
-                              child: Center(
+
+                          if (_thumbnailModeActive &&
+                              _showThumbnailBanner &&
+                              _thumbnailTitleController.text.trim().isNotEmpty)
+                            Align(
+                              alignment: _thumbnailTitleAlign,
+                              child: Padding(
+                                padding: const EdgeInsets.all(10),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const CircularProgressIndicator(color: Colors.amber),
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      _exportStatusText.isEmpty ? 'Exporting...' : 'Exporting $_exportStatusText',
-                                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(5)),
+                                      child: Text(_thumbnailBadge, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: _thumbnailHighlightBox ? Colors.amber : Colors.black87,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(color: Colors.black, width: 1.5),
+                                      ),
+                                      child: Text(
+                                        _thumbnailTitleController.text.trim(),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: _thumbnailHighlightBox ? Colors.black : Colors.white,
+                                          fontSize: _thumbnailFontSize,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
                             ),
+
+                          Positioned(
+                            right: 8,
+                            top: 8,
+                            child: GestureDetector(
+                              onTap: () => setState(() => _expandPreview = !_expandPreview),
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+                                child: Icon(_expandPreview ? Icons.close_fullscreen : Icons.open_in_full, color: Colors.white70, size: 15),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -5600,70 +5906,77 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 6),
-            GestureDetector(
-              onTap: isReady
-                  ? () async {
-                      if (isPlaying) {
-                        await _controller!.pause();
-                        await _audioPlayer.pause();
-                        if (_pipVideoController != null && _pipVideoController!.value.isPlaying) {
-                          await _pipVideoController!.pause();
+
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  icon: Icon(isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled, color: Colors.amber, size: 36),
+                  onPressed: isReady
+                      ? () async {
+                          if (isPlaying) {
+                            await _controller!.pause();
+                            await _audioPlayer.pause();
+                          } else {
+                            await _applyAudioSettingsToPlayer();
+                            await _controller!.play();
+                            if (_selectedAudioLabel != null &&
+                                _attachedAudioFile != null &&
+                                _attachedAudioFile!.existsSync()) {
+                              await _audioPlayer.resume();
+                            }
+                          }
+                          setState(() {});
                         }
-                      } else {
-                        if (_cursorMs >= _totalTimelineMs - 100 && _segments.isNotEmpty) {
-                          await _commitSeekToCursor(0.0, selectSegment: true);
-                        }
-                        await _applyAudioSettingsToPlayer();
-                        await _controller!.play();
-                        if (_pipVideoController != null && _pipVideoController!.value.isInitialized) {
-                          await _pipVideoController!.play();
-                        }
-                        if (_selectedAudioLabel != null &&
-                            _attachedAudioFile != null &&
-                            _attachedAudioFile!.existsSync()) {
-                          await _audioPlayer.setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
-                          await _audioPlayer.play(DeviceFileSource(_attachedAudioFile!.path));
-                        }
-                      }
-                      setState(() {});
-                    }
-                  : null,
-              child: Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(color: isReady ? Colors.amber : Colors.white24, shape: BoxShape.circle),
-                child: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: Colors.black, size: 26),
-              ),
+                      : null,
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
+
+            _buildActiveToolDrawer(),
             _buildInShotFilmstripTrack(),
             const SizedBox(height: 6),
-            _buildActiveToolDrawer(),
+
             SizedBox(
-              height: 64,
+              height: 62,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 itemCount: _bottomTools.length,
                 itemBuilder: (ctx, i) {
                   final t = _bottomTools[i];
-                  final isSelected = _activeTool == t.id && _showToolDrawer;
+                  final isSelected = _showToolDrawer && _activeTool == t.id;
+                  final iconCol = isSelected
+                      ? Colors.amber
+                      : (t.accentColor ?? Colors.white70);
+
                   return GestureDetector(
                     onTap: () => _onBottomToolTap(t.id),
                     child: Container(
                       width: 62,
                       margin: const EdgeInsets.only(right: 6),
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFF242938) : const Color(0xFF141720),
+                        color: isSelected ? const Color(0xFF262A36) : const Color(0xFF141720),
                         borderRadius: BorderRadius.circular(11),
-                        border: Border.all(color: isSelected ? Colors.amber : Colors.white10, width: isSelected ? 1.5 : 1),
+                        border: Border.all(color: isSelected ? Colors.amber : Colors.white12),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(t.icon, color: isSelected ? Colors.amber : (t.accentColor ?? Colors.white), size: 20),
+                          Icon(t.icon, color: iconCol, size: 20),
                           const SizedBox(height: 3),
-                          Text(t.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: isSelected ? Colors.amber : Colors.white70, fontSize: 10, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+                          Text(
+                            t.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isSelected ? Colors.amber : Colors.white70,
+                              fontSize: 10,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            ),
+                          ),
                         ],
                       ),
                     ),
