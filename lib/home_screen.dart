@@ -72,7 +72,6 @@ class _BackgroundPreset {
 class _VoicePreset {
   final String id;
   final String name;
-  final String tag;
   final IconData icon;
   final Color color;
   final double pitchScale;
@@ -81,7 +80,6 @@ class _VoicePreset {
   const _VoicePreset({
     required this.id,
     required this.name,
-    required this.tag,
     required this.icon,
     required this.color,
     this.pitchScale = 1.0,
@@ -139,7 +137,6 @@ class _ToolButtonSpec {
 
 class _SongTrackSpec {
   final String title;
-  final String artist;
   final String language;
   final String mood;
   final String durationText;
@@ -147,7 +144,6 @@ class _SongTrackSpec {
 
   const _SongTrackSpec({
     required this.title,
-    required this.artist,
     required this.language,
     required this.mood,
     required this.durationText,
@@ -209,59 +205,15 @@ class _ClipSegment {
   }
 }
 
-class _DirectorPlanItem {
-  final String actionType;
-  final String title;
-  final String detail;
-  final double targetGlobalMs;
-  final IconData icon;
-  final Color color;
+class _EditorSnapshot {
+  final List<_ClipSegment> segments;
+  final int selectedSegmentIndex;
+  final double cursorMs;
 
-  const _DirectorPlanItem({
-    required this.actionType,
-    required this.title,
-    required this.detail,
-    required this.targetGlobalMs,
-    required this.icon,
-    required this.color,
-  });
-}
-
-class _MistakeIssue {
-  final String id;
-  final String category;
-  final String title;
-  final String fixLabel;
-  final double targetGlobalMs;
-  final IconData icon;
-  final Color color;
-
-  const _MistakeIssue({
-    required this.id,
-    required this.category,
-    required this.title,
-    required this.fixLabel,
-    required this.targetGlobalMs,
-    required this.icon,
-    required this.color,
-  });
-}
-
-class _EmotionSoundOption {
-  final String id;
-  final String emotionLabel;
-  final String soundTitle;
-  final String fxNote;
-  final IconData icon;
-  final Color color;
-
-  const _EmotionSoundOption({
-    required this.id,
-    required this.emotionLabel,
-    required this.soundTitle,
-    required this.fxNote,
-    required this.icon,
-    required this.color,
+  const _EditorSnapshot({
+    required this.segments,
+    required this.selectedSegmentIndex,
+    required this.cursorMs,
   });
 }
 
@@ -282,7 +234,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey _collageBoundaryKey = GlobalKey();
 
   final TextEditingController _textInputController =
-      TextEditingController(text: 'ZapCut Fast');
+      TextEditingController(text: 'Anuj');
+  final TextEditingController _captionController =
+      TextEditingController(text: 'ZAPCUT');
   final TextEditingController _thumbnailTitleController =
       TextEditingController(text: 'BIG REVEAL!');
 
@@ -292,6 +246,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _loadedFilePath;
   bool _isSwitchingController = false;
   bool _isDraggingTimeline = false;
+
+  final List<_EditorSnapshot> _undoStack = [];
+  final List<_EditorSnapshot> _redoStack = [];
 
   Uint8List? _lastCapturedBytes;
   bool _isCapturing = false;
@@ -309,7 +266,6 @@ class _HomeScreenState extends State<HomeScreen> {
   double _effectDurationSec = 2.0;
   double _effectStartMs = 0.0;
 
-  String _stickerCategory = 'Trending';
   String? _selectedStickerId;
   final Set<String> _addedStickers = {};
   final Map<String, Offset> _stickerOffsets = {};
@@ -333,22 +289,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _thumbnailModeActive = false;
   bool _showThumbnailBanner = true;
-  String _thumbnailBadge = 'CLICKBAIT';
-  Alignment _thumbnailTitleAlign = Alignment.topLeft;
-  double _thumbnailFontSize = 15.0;
-  bool _thumbnailHighlightBox = true;
   bool _isSavingThumbnail = false;
 
   double _previewZoomScale = 1.0;
-  String _activeEmotionSoundTag = '';
-  final Set<String> _fixedIssueIds = {};
 
   String _selectedExportRes = '1080p';
   int _selectedExportFps = 30;
 
   String _audioSubTab = 'Songs';
   String _songLangFilter = 'Hindi';
-  String _sfxCategoryFilter = 'Popular';
   File? _attachedAudioFile;
   String? _selectedAudioLabel;
   bool _isAudioPlaying = false;
@@ -404,11 +353,8 @@ class _HomeScreenState extends State<HomeScreen> {
     'Analog',
     'Split',
     'Retro',
-    'Retro2',
     'Lens',
     'Bling',
-    'Glass',
-    'Netting',
     'Weather',
     'Celebrate',
     'Style',
@@ -422,208 +368,116 @@ class _HomeScreenState extends State<HomeScreen> {
     _EffectPreset(id: 'zoom_out', name: 'Zoom Out', category: 'Basic', icon: Icons.zoom_out, color: Colors.orangeAccent),
     _EffectPreset(id: 'tremble', name: 'Tremble', category: 'Basic', icon: Icons.vibration, color: Colors.pinkAccent),
     _EffectPreset(id: 'bounce', name: 'Bounce', category: 'Basic', icon: Icons.keyboard_double_arrow_up, color: Colors.lightGreenAccent),
-    _EffectPreset(id: 'thrill', name: 'Thrill', category: 'Basic', icon: Icons.whatshot, color: Colors.deepOrangeAccent),
     _EffectPreset(id: 'roll', name: 'Roll', category: 'Basic', icon: Icons.rotate_right, color: Colors.lightBlueAccent),
 
     _EffectPreset(id: 'glitch_rgb', name: 'RGB Glitch', category: 'Glitch', icon: Icons.bolt, color: Colors.redAccent),
     _EffectPreset(id: 'scan_flash', name: 'Flash Pulse', category: 'Glitch', icon: Icons.flash_on, color: Colors.yellowAccent),
     _EffectPreset(id: 'vhs_shift', name: 'VHS Shift', category: 'Glitch', icon: Icons.tv, color: Colors.cyanAccent),
     _EffectPreset(id: 'flicker_pro', name: 'Flicker', category: 'Glitch', icon: Icons.fluorescent, color: Colors.purpleAccent),
-    _EffectPreset(id: 'noise', name: 'Noise', category: 'Glitch', icon: Icons.grain, color: Colors.grey),
-    _EffectPreset(id: 'convex', name: 'Convex', category: 'Glitch', icon: Icons.lens, color: Colors.amber),
     _EffectPreset(id: 'ghost', name: 'Ghost', category: 'Glitch', icon: Icons.blur_on, color: Colors.purpleAccent),
-    _EffectPreset(id: 'jpeg', name: 'JPEG', category: 'Glitch', icon: Icons.broken_image, color: Colors.orangeAccent),
 
     _EffectPreset(id: 'vibrate_fast', name: 'Vibrate', category: 'Vibrate', icon: Icons.sensors, color: Colors.greenAccent),
     _EffectPreset(id: 'beat_punch', name: 'Beat Punch', category: 'Vibrate', icon: Icons.graphic_eq, color: Colors.amber),
     _EffectPreset(id: 'pulse_ring', name: 'Pulse Zoom', category: 'Vibrate', icon: Icons.radio_button_checked, color: Colors.pinkAccent),
     _EffectPreset(id: 'strobe', name: 'Strobe', category: 'Vibrate', icon: Icons.flash_auto, color: Colors.yellowAccent),
-    _EffectPreset(id: 'flash', name: 'Flash', category: 'Vibrate', icon: Icons.flare, color: Colors.white),
-    _EffectPreset(id: 'flip', name: 'Flip', category: 'Vibrate', icon: Icons.flip, color: Colors.amber),
-    _EffectPreset(id: 'multi', name: 'Multi', category: 'Vibrate', icon: Icons.filter_none, color: Colors.pinkAccent),
-    _EffectPreset(id: 'leap', name: 'Leap', category: 'Vibrate', icon: Icons.arrow_upward, color: Colors.lightGreenAccent),
-    _EffectPreset(id: 'node', name: 'Node', category: 'Vibrate', icon: Icons.hub, color: Colors.purpleAccent),
 
     _EffectPreset(id: 'shake_pro', name: 'Shake Pro', category: 'Shake', icon: Icons.waves, color: Colors.purpleAccent),
     _EffectPreset(id: 'earthquake', name: 'Earthquake', category: 'Shake', icon: Icons.crisis_alert, color: Colors.deepOrangeAccent),
     _EffectPreset(id: 'swing_shake', name: 'Swing Shake', category: 'Shake', icon: Icons.swap_horiz, color: Colors.cyanAccent),
-    _EffectPreset(id: 'left', name: 'Left', category: 'Shake', icon: Icons.arrow_back, color: Colors.cyanAccent),
-    _EffectPreset(id: 'flutter', name: 'Flutter', category: 'Shake', icon: Icons.air, color: Colors.amber),
     _EffectPreset(id: 'bass', name: 'Bass', category: 'Shake', icon: Icons.speaker, color: Colors.redAccent),
-    _EffectPreset(id: 'cam_shake', name: 'Cam Shake', category: 'Shake', icon: Icons.videocam, color: Colors.pinkAccent),
 
     _EffectPreset(id: 'twist_wave', name: 'Twist Wave', category: 'Twist', icon: Icons.sync, color: Colors.lightBlueAccent),
     _EffectPreset(id: 'skew_warp', name: 'Warp Skew', category: 'Twist', icon: Icons.transform, color: Colors.amber),
-    _EffectPreset(id: 'wave_roll', name: 'Wave Roll', category: 'Twist', icon: Icons.waves, color: Colors.pinkAccent),
     _EffectPreset(id: 'soul', name: 'Soul', category: 'Twist', icon: Icons.auto_awesome, color: Colors.purpleAccent),
-    _EffectPreset(id: 'choppy', name: 'Choppy', category: 'Twist', icon: Icons.content_cut, color: Colors.amber),
-    _EffectPreset(id: 'elastic', name: 'Elastic', category: 'Twist', icon: Icons.open_with, color: Colors.pinkAccent),
-    _EffectPreset(id: 'sway', name: 'Sway', category: 'Twist', icon: Icons.swap_horiz, color: Colors.lightGreenAccent),
-    _EffectPreset(id: 'circle', name: 'Circle', category: 'Twist', icon: Icons.circle_outlined, color: Colors.lightBlueAccent),
-    _EffectPreset(id: 'raindrop', name: 'Raindrop', category: 'Twist', icon: Icons.water_drop, color: Colors.cyanAccent),
-    _EffectPreset(id: 'tilt_x', name: 'Tilt X', category: 'Twist', icon: Icons.stay_current_landscape, color: Colors.orangeAccent),
-    _EffectPreset(id: 'tilt_y', name: 'Tilt Y', category: 'Twist', icon: Icons.stay_current_portrait, color: Colors.amber),
 
     _EffectPreset(id: 'black', name: 'Black', category: 'Fade', icon: Icons.brightness_2, color: Colors.white70),
     _EffectPreset(id: 'blur', name: 'Blur', category: 'Fade', icon: Icons.blur_circular, color: Colors.cyanAccent),
     _EffectPreset(id: 'glass', name: 'Glass', category: 'Fade', icon: Icons.window, color: Colors.lightBlueAccent),
-    _EffectPreset(id: 'mosaic', name: 'Mosaic', category: 'Fade', icon: Icons.grid_4x4, color: Colors.amber),
 
     _EffectPreset(id: 'bw', name: 'B&W', category: 'Film', icon: Icons.monochrome_photos, color: Colors.white70),
     _EffectPreset(id: 'focus', name: 'Focus', category: 'Film', icon: Icons.center_focus_strong, color: Colors.cyanAccent),
-    _EffectPreset(id: 'zoom_film', name: 'Zoom', category: 'Film', icon: Icons.zoom_in_map, color: Colors.amber),
     _EffectPreset(id: 'shutter', name: 'Shutter', category: 'Film', icon: Icons.camera, color: Colors.pinkAccent),
 
-    _EffectPreset(id: 'blur_bass', name: 'Bass', category: 'Blur', icon: Icons.blur_linear, color: Colors.redAccent),
-    _EffectPreset(id: 'blur_circle', name: 'Circle', category: 'Blur', icon: Icons.lens_blur, color: Colors.cyanAccent),
-    _EffectPreset(id: 'blur_diamond', name: 'Diamond', category: 'Blur', icon: Icons.diamond, color: Colors.amber),
-    _EffectPreset(id: 'blur_hexagon', name: 'Hexagon', category: 'Blur', icon: Icons.hexagon, color: Colors.purpleAccent),
+    _EffectPreset(id: 'blur_bass', name: 'Bass Blur', category: 'Blur', icon: Icons.blur_linear, color: Colors.redAccent),
+    _EffectPreset(id: 'blur_circle', name: 'Circle Blur', category: 'Blur', icon: Icons.lens_blur, color: Colors.cyanAccent),
 
-    _EffectPreset(id: 'beat_zoom', name: 'Zoom', category: 'Beats', icon: Icons.graphic_eq, color: Colors.amber),
-    _EffectPreset(id: 'beat_soul', name: 'Soul', category: 'Beats', icon: Icons.music_note, color: Colors.pinkAccent),
-    _EffectPreset(id: 'beat_shake', name: 'Shake', category: 'Beats', icon: Icons.vibration, color: Colors.redAccent),
-    _EffectPreset(id: 'beat_white', name: 'White', category: 'Beats', icon: Icons.wb_incandescent, color: Colors.white),
+    _EffectPreset(id: 'beat_zoom', name: 'Beat Zoom', category: 'Beats', icon: Icons.graphic_eq, color: Colors.amber),
+    _EffectPreset(id: 'beat_shake', name: 'Beat Shake', category: 'Beats', icon: Icons.vibration, color: Colors.redAccent),
 
     _EffectPreset(id: 'bright', name: 'Bright', category: 'Analog', icon: Icons.wb_sunny, color: Colors.yellowAccent),
-    _EffectPreset(id: 'analog_rgb', name: 'RGB', category: 'Analog', icon: Icons.gradient, color: Colors.pinkAccent),
-    _EffectPreset(id: 'analog_noise', name: 'Noise', category: 'Analog', icon: Icons.texture, color: Colors.cyanAccent),
-    _EffectPreset(id: 'date', name: 'Date', category: 'Analog', icon: Icons.calendar_today, color: Colors.orangeAccent),
     _EffectPreset(id: 'short_film', name: 'Short Film', category: 'Analog', icon: Icons.movie, color: Colors.amber),
     _EffectPreset(id: 'super_8', name: 'Super 8', category: 'Analog', icon: Icons.theaters, color: Colors.brown),
-    _EffectPreset(id: 'analog_flicker', name: 'Flicker', category: 'Analog', icon: Icons.lightbulb, color: Colors.purpleAccent),
-    _EffectPreset(id: 'classic', name: 'Classic', category: 'Analog', icon: Icons.photo_camera, color: Colors.lightGreenAccent),
 
     _EffectPreset(id: 'split_2', name: 'Split 2x', category: 'Split', icon: Icons.vertical_split, color: Colors.amber),
     _EffectPreset(id: 'split_4', name: 'Split 4x', category: 'Split', icon: Icons.grid_view, color: Colors.greenAccent),
-    _EffectPreset(id: 'split_nine', name: 'Nine', category: 'Split', icon: Icons.grid_3x3, color: Colors.cyanAccent),
-    _EffectPreset(id: 'split_kaleido', name: 'Kaleido', category: 'Split', icon: Icons.auto_awesome_mosaic, color: Colors.purpleAccent),
 
     _EffectPreset(id: 'retro_noise', name: 'Noise', category: 'Retro', icon: Icons.radio, color: Colors.amber),
-    _EffectPreset(id: 'retro_bw', name: 'B&W', category: 'Retro', icon: Icons.filter_b_and_w, color: Colors.white70),
-    _EffectPreset(id: 'retro2_light', name: 'Light', category: 'Retro2', icon: Icons.highlight, color: Colors.yellowAccent),
-    _EffectPreset(id: 'retro2_rec', name: 'REC', category: 'Retro2', icon: Icons.fiber_manual_record, color: Colors.redAccent),
-    _EffectPreset(id: 'retro2_vhs', name: 'VHS', category: 'Retro2', icon: Icons.settings_input_svideo, color: Colors.cyanAccent),
-    _EffectPreset(id: 'retro2_line', name: 'Line', category: 'Retro2', icon: Icons.dehaze, color: Colors.pinkAccent),
-    _EffectPreset(id: 'retro2_grain', name: 'Grain', category: 'Retro2', icon: Icons.grain, color: Colors.orangeAccent),
-    _EffectPreset(id: 'retro2_flash', name: 'Flash', category: 'Retro2', icon: Icons.bolt, color: Colors.white),
+    _EffectPreset(id: 'retro_bw', name: 'Retro B&W', category: 'Retro', icon: Icons.filter_b_and_w, color: Colors.white70),
 
-    _EffectPreset(id: 'lens_light', name: 'Light', category: 'Lens', icon: Icons.wb_iridescent, color: Colors.yellowAccent),
-    _EffectPreset(id: 'lens_number', name: 'Number', category: 'Lens', icon: Icons.pin, color: Colors.cyanAccent),
+    _EffectPreset(id: 'lens_light', name: 'Lens Light', category: 'Lens', icon: Icons.wb_iridescent, color: Colors.yellowAccent),
     _EffectPreset(id: 'lens_invert', name: 'Invert', category: 'Lens', icon: Icons.invert_colors, color: Colors.pinkAccent),
-    _EffectPreset(id: 'lens_leakage', name: 'Leakage', category: 'Lens', icon: Icons.blur_on, color: Colors.redAccent),
 
     _EffectPreset(id: 'bling_spark', name: 'Spark', category: 'Bling', icon: Icons.auto_fix_high, color: Colors.amber),
-    _EffectPreset(id: 'bling_shimmer', name: 'Shimmer', category: 'Bling', icon: Icons.star_border, color: Colors.cyanAccent),
     _EffectPreset(id: 'bling_glow', name: 'Glow', category: 'Bling', icon: Icons.brightness_high, color: Colors.pinkAccent),
-    _EffectPreset(id: 'bling_pink', name: 'Pink', category: 'Bling', icon: Icons.favorite, color: Colors.pinkAccent),
-    _EffectPreset(id: 'bling_shine', name: 'Shine', category: 'Bling', icon: Icons.wb_twilight, color: Colors.yellowAccent),
-    _EffectPreset(id: 'bling_twinkle', name: 'Twinkle', category: 'Bling', icon: Icons.stars, color: Colors.purpleAccent),
-    _EffectPreset(id: 'bling_glimmer', name: 'Glimmer', category: 'Bling', icon: Icons.flare, color: Colors.lightBlueAccent),
-    _EffectPreset(id: 'bling_love', name: 'Love', category: 'Bling', icon: Icons.favorite_border, color: Colors.redAccent),
-    _EffectPreset(id: 'bling_star', name: 'Star', category: 'Bling', icon: Icons.star, color: Colors.amber),
-
-    _EffectPreset(id: 'glass_crack', name: 'Crack', category: 'Glass', icon: Icons.call_split, color: Colors.cyanAccent),
-    _EffectPreset(id: 'glass_fracture', name: 'Fracture', category: 'Glass', icon: Icons.broken_image, color: Colors.lightBlueAccent),
-    _EffectPreset(id: 'glass_shard', name: 'Shard', category: 'Glass', icon: Icons.change_history, color: Colors.white),
-    _EffectPreset(id: 'glass_grid', name: 'Grid', category: 'Glass', icon: Icons.grid_on, color: Colors.amber),
-    _EffectPreset(id: 'net_dot', name: 'Dot', category: 'Netting', icon: Icons.blur_circular, color: Colors.cyanAccent),
-    _EffectPreset(id: 'net_arc', name: 'Arc', category: 'Netting', icon: Icons.architecture, color: Colors.pinkAccent),
-    _EffectPreset(id: 'net_moire', name: 'Moire', category: 'Netting', icon: Icons.line_weight, color: Colors.purpleAccent),
-    _EffectPreset(id: 'net_bandhnu', name: 'Bandhnu', category: 'Netting', icon: Icons.pattern, color: Colors.orangeAccent),
 
     _EffectPreset(id: 'weather_snow', name: 'Snow', category: 'Weather', icon: Icons.ac_unit, color: Colors.lightBlueAccent),
-    _EffectPreset(id: 'weather_ripple', name: 'Ripple', category: 'Weather', icon: Icons.water, color: Colors.cyanAccent),
-    _EffectPreset(id: 'weather_lightning', name: 'Lightning', category: 'Weather', icon: Icons.electric_bolt, color: Colors.yellowAccent),
     _EffectPreset(id: 'weather_sunlight', name: 'Sunlight', category: 'Weather', icon: Icons.wb_sunny, color: Colors.orangeAccent),
-    _EffectPreset(id: 'cel_scan', name: 'Scan', category: 'Celebrate', icon: Icons.radar, color: Colors.cyanAccent),
-    _EffectPreset(id: 'cel_colorama', name: 'Colorama', category: 'Celebrate', icon: Icons.palette, color: Colors.pinkAccent),
+
     _EffectPreset(id: 'cel_neon', name: 'Neon', category: 'Celebrate', icon: Icons.light_mode, color: Colors.purpleAccent),
-    _EffectPreset(id: 'cel_flash', name: 'Flash', category: 'Celebrate', icon: Icons.flash_auto, color: Colors.amber),
-    _EffectPreset(id: 'cel_interstellar', name: 'Interstellar', category: 'Celebrate', icon: Icons.nights_stay, color: Colors.indigoAccent),
     _EffectPreset(id: 'cel_fire', name: 'Fire', category: 'Celebrate', icon: Icons.local_fire_department, color: Colors.deepOrangeAccent),
-    _EffectPreset(id: 'cel_ribbon', name: 'Ribbon', category: 'Celebrate', icon: Icons.card_giftcard, color: Colors.pinkAccent),
-    _EffectPreset(id: 'cel_bubble', name: 'Bubble', category: 'Celebrate', icon: Icons.bubble_chart, color: Colors.lightBlueAccent),
 
     _EffectPreset(id: 'cinema_bar', name: 'Cinema Bars', category: 'Style', icon: Icons.movie_filter, color: Colors.white),
     _EffectPreset(id: 'motion_blur', name: 'Motion Blur', category: 'Style', icon: Icons.blur_linear, color: Colors.cyanAccent),
-    _EffectPreset(id: 'style_motion_h', name: 'Motion H', category: 'Style', icon: Icons.swap_horiz, color: Colors.amber),
-    _EffectPreset(id: 'style_motion_v', name: 'Motion V', category: 'Style', icon: Icons.swap_vert, color: Colors.cyanAccent),
-    _EffectPreset(id: 'style_motion_x', name: 'Motion X', category: 'Style', icon: Icons.close, color: Colors.pinkAccent),
-    _EffectPreset(id: 'dist_print', name: 'Print', category: 'Distort', icon: Icons.print, color: Colors.white70),
-    _EffectPreset(id: 'dist_comic', name: 'Comic', category: 'Distort', icon: Icons.auto_stories, color: Colors.amber),
-    _EffectPreset(id: 'dist_flip', name: 'Flip', category: 'Distort', icon: Icons.flip_camera_android, color: Colors.cyanAccent),
+
     _EffectPreset(id: 'dist_mirror', name: 'Mirror', category: 'Distort', icon: Icons.compare, color: Colors.pinkAccent),
-    _EffectPreset(id: 'dist_scan_v', name: 'Scan V', category: 'Distort', icon: Icons.vertical_align_center, color: Colors.greenAccent),
-    _EffectPreset(id: 'dist_scan_h', name: 'Scan H', category: 'Distort', icon: Icons.align_horizontal_center, color: Colors.orangeAccent),
-    _EffectPreset(id: 'dist_fisheye', name: 'Fisheye', category: 'Distort', icon: Icons.camera_enhance, color: Colors.purpleAccent),
-    _EffectPreset(id: 'dist_swirl', name: 'Swirl', category: 'Distort', icon: Icons.cyclone, color: Colors.lightBlueAccent),
     _EffectPreset(id: 'dist_wave', name: 'Wave', category: 'Distort', icon: Icons.waves, color: Colors.amber),
   ];
 
   static const List<_SongTrackSpec> _curatedSongs = [
-    _SongTrackSpec(title: 'Desi Energetic Beat', artist: 'ZapCut Hindi Studio', language: 'Hindi', mood: 'जोश / रील', durationText: '01:12', accent: Colors.amber),
-    _SongTrackSpec(title: 'Emotional Kahani', artist: 'Desi Acoustic', language: 'Hindi', mood: 'भावनात्मक / स्टोरी', durationText: '01:38', accent: Colors.cyanAccent),
-    _SongTrackSpec(title: 'Sufi Lo-Fi Raat', artist: 'Mehfil Chill', language: 'Hindi', mood: 'रोमांटिक / सुकून', durationText: '01:50', accent: Colors.pinkAccent),
-    _SongTrackSpec(title: 'Dhol Dhamaka Hook', artist: 'Desi Groove', language: 'Hindi', mood: 'पार्टी / धमाका', durationText: '00:58', accent: Colors.orangeAccent),
-    _SongTrackSpec(title: 'Dil Se Baat Lo-Fi', artist: 'Shayari Beat', language: 'Hindi', mood: 'सैड / डीप', durationText: '01:24', accent: Colors.purpleAccent),
-    _SongTrackSpec(title: 'Slip And Slide', artist: 'Pro Groove Lab', language: 'English', mood: 'Trendy / Vlog', durationText: '01:15', accent: Colors.greenAccent),
-    _SongTrackSpec(title: 'Rise (Epic Trailer)', artist: 'Cinema Score', language: 'English', mood: 'Dramatic / Action', durationText: '01:42', accent: Colors.redAccent),
-    _SongTrackSpec(title: 'Voyage (Cityscape)', artist: 'Night Synth', language: 'English', mood: 'Travel / Aesthetic', durationText: '01:30', accent: Colors.lightBlueAccent),
-    _SongTrackSpec(title: 'Spitfire Lo-Fi Beat', artist: 'Urban Chill', language: 'English', mood: 'Focus / Reel', durationText: '01:18', accent: Colors.tealAccent),
-    _SongTrackSpec(title: 'Can You Feel My Love', artist: 'Pop Pulse', language: 'English', mood: 'Upbeat / Love', durationText: '01:35', accent: Colors.amberAccent),
+    _SongTrackSpec(title: 'Desi Energetic Beat', language: 'Hindi', mood: 'जोश / रील', durationText: '01:12', accent: Colors.amber),
+    _SongTrackSpec(title: 'Emotional Kahani', language: 'Hindi', mood: 'भावनात्मक / स्टोरी', durationText: '01:38', accent: Colors.cyanAccent),
+    _SongTrackSpec(title: 'Sufi Lo-Fi Raat', language: 'Hindi', mood: 'रोमांटिक / सुकून', durationText: '01:50', accent: Colors.pinkAccent),
+    _SongTrackSpec(title: 'Slip And Slide', language: 'English', mood: 'Trendy / Vlog', durationText: '01:15', accent: Colors.greenAccent),
+    _SongTrackSpec(title: 'Rise (Epic Trailer)', language: 'English', mood: 'Dramatic / Action', durationText: '01:42', accent: Colors.redAccent),
+    _SongTrackSpec(title: 'Voyage (Cityscape)', language: 'English', mood: 'Travel / Aesthetic', durationText: '01:30', accent: Colors.lightBlueAccent),
   ];
 
   static const List<_SfxItemSpec> _sfxItems = [
     _SfxItemSpec(name: 'Whoosh Fast', category: 'Popular', icon: Icons.air, color: Colors.cyanAccent),
     _SfxItemSpec(name: 'Success Chime', category: 'Popular', icon: Icons.check_circle, color: Colors.greenAccent),
     _SfxItemSpec(name: 'Pop Click', category: 'Popular', icon: Icons.touch_app, color: Colors.amber),
-    _SfxItemSpec(name: 'Cash Register', category: 'Popular', icon: Icons.attach_money, color: Colors.lightGreenAccent),
     _SfxItemSpec(name: 'Transition 01', category: 'Transition', icon: Icons.swap_horiz, color: Colors.purpleAccent),
-    _SfxItemSpec(name: 'Rewind Tape', category: 'Transition', icon: Icons.fast_rewind, color: Colors.orangeAccent),
     _SfxItemSpec(name: 'Dun Dun Dun', category: 'Dramatic', icon: Icons.campaign, color: Colors.redAccent),
-    _SfxItemSpec(name: 'Heartbeat Pulse', category: 'Dramatic', icon: Icons.favorite, color: Colors.pinkAccent),
-    _SfxItemSpec(name: 'Coin Collect', category: 'Game', icon: Icons.monetization_on, color: Colors.amber),
     _SfxItemSpec(name: 'Level Up', category: 'Game', icon: Icons.sports_esports, color: Colors.cyanAccent),
   ];
 
-  static const List<_RatioOption> _thumbnailSizes = [
-    _RatioOption(label: '9:16 Reels/Shorts', shortTag: '9:16', ratio: 9 / 16, exportWidth: 720, exportHeight: 1280, platformIcon: Icons.play_circle_fill, platformColor: Colors.pinkAccent),
-    _RatioOption(label: '16:9 YouTube', shortTag: '16:9', ratio: 16 / 9, exportWidth: 1280, exportHeight: 720, platformIcon: Icons.smart_display, platformColor: Colors.redAccent),
-    _RatioOption(label: '4:5 Post', shortTag: '4:5', ratio: 4 / 5, exportWidth: 864, exportHeight: 1080, platformIcon: Icons.view_agenda, platformColor: Colors.cyanAccent),
-    _RatioOption(label: '1:1 Square', shortTag: '1:1', ratio: 1 / 1, exportWidth: 1080, exportHeight: 1080, platformIcon: Icons.crop_square, platformColor: Colors.greenAccent),
-    _RatioOption(label: '3:4 Portrait', shortTag: '3:4', ratio: 3 / 4, exportWidth: 810, exportHeight: 1080, platformIcon: Icons.portrait, platformColor: Colors.purpleAccent),
-    _RatioOption(label: '2.35:1 Cinema', shortTag: '2.35:1', ratio: 2.35 / 1, exportWidth: 1410, exportHeight: 600, platformIcon: Icons.movie_filter, platformColor: Colors.amber),
-  ];
-
+  // Video mein dikhne wale sabhi canvas sizes (Fit + 1:1, 4:5, 9:16, 16:9, 3:4, 4:3, 2:3, 3:2, 2.35:1, 2:1, 1:2)
   static const List<_RatioOption> _allRatios = [
-    _RatioOption(label: '9:16', shortTag: '9:16', ratio: 9 / 16, exportWidth: 720, exportHeight: 1280, platformIcon: Icons.play_circle_fill, platformColor: Colors.pinkAccent),
+    _RatioOption(label: '1:1', shortTag: '1:1', ratio: 1 / 1, exportWidth: 1080, exportHeight: 1080, platformIcon: Icons.crop_square, platformColor: Colors.white),
+    _RatioOption(label: '4:5', shortTag: '4:5', ratio: 4 / 5, exportWidth: 864, exportHeight: 1080, platformIcon: Icons.view_agenda, platformColor: Colors.white),
+    _RatioOption(label: '9:16', shortTag: '9:16', ratio: 9 / 16, exportWidth: 720, exportHeight: 1280, platformIcon: Icons.play_circle_fill, platformColor: Colors.amber),
     _RatioOption(label: '16:9', shortTag: '16:9', ratio: 16 / 9, exportWidth: 1280, exportHeight: 720, platformIcon: Icons.smart_display, platformColor: Colors.redAccent),
-    _RatioOption(label: '1:1', shortTag: '1:1', ratio: 1 / 1, exportWidth: 1080, exportHeight: 1080, platformIcon: Icons.crop_square, platformColor: Colors.greenAccent),
-    _RatioOption(label: '4:5', shortTag: '4:5', ratio: 4 / 5, exportWidth: 864, exportHeight: 1080, platformIcon: Icons.view_agenda, platformColor: Colors.cyanAccent),
-    _RatioOption(label: '3:4', shortTag: '3:4', ratio: 3 / 4, exportWidth: 810, exportHeight: 1080, platformIcon: Icons.portrait, platformColor: Colors.purpleAccent),
-    _RatioOption(label: '4:3', shortTag: '4:3', ratio: 4 / 3, exportWidth: 960, exportHeight: 720, platformIcon: Icons.tv, platformColor: Colors.lightBlueAccent),
-    _RatioOption(label: '2:3', shortTag: '2:3', ratio: 2 / 3, exportWidth: 720, exportHeight: 1080, platformIcon: Icons.photo, platformColor: Colors.orangeAccent),
-    _RatioOption(label: '3:2', shortTag: '3:2', ratio: 3 / 2, exportWidth: 1080, exportHeight: 720, platformIcon: Icons.camera_alt, platformColor: Colors.tealAccent),
-    _RatioOption(label: '2.35:1', shortTag: '2.35:1', ratio: 2.35 / 1, exportWidth: 1410, exportHeight: 600, platformIcon: Icons.movie_filter, platformColor: Colors.amber),
+    _RatioOption(label: '9:16 TikTok', shortTag: '9:16', ratio: 9 / 16, exportWidth: 720, exportHeight: 1280, platformIcon: Icons.music_note, platformColor: Colors.cyanAccent),
+    _RatioOption(label: '3:4', shortTag: '3:4', ratio: 3 / 4, exportWidth: 810, exportHeight: 1080, platformIcon: Icons.portrait, platformColor: Colors.white),
+    _RatioOption(label: '4:3', shortTag: '4:3', ratio: 4 / 3, exportWidth: 960, exportHeight: 720, platformIcon: Icons.tv, platformColor: Colors.white),
+    _RatioOption(label: '2:3', shortTag: '2:3', ratio: 2 / 3, exportWidth: 720, exportHeight: 1080, platformIcon: Icons.photo, platformColor: Colors.white),
+    _RatioOption(label: '3:2', shortTag: '3:2', ratio: 3 / 2, exportWidth: 1080, exportHeight: 720, platformIcon: Icons.camera_alt, platformColor: Colors.white),
+    _RatioOption(label: '2.35:1', shortTag: '2.35:1', ratio: 2.35 / 1, exportWidth: 1410, exportHeight: 600, platformIcon: Icons.movie_filter, platformColor: Colors.white),
+    _RatioOption(label: '2:1', shortTag: '2:1', ratio: 2.0 / 1, exportWidth: 1280, exportHeight: 640, platformIcon: Icons.panorama_wide_angle, platformColor: Colors.white),
+    _RatioOption(label: '1:2', shortTag: '1:2', ratio: 0.5, exportWidth: 640, exportHeight: 1280, platformIcon: Icons.view_day, platformColor: Colors.white),
   ];
 
   static const List<_AnimPreset> _animPresets = [
     _AnimPreset(id: 'Fade In', name: 'Fade In', category: 'In', icon: Icons.blur_on),
     _AnimPreset(id: 'Slide Up', name: 'Slide Up', category: 'In', icon: Icons.arrow_upward),
     _AnimPreset(id: 'Zoom In', name: 'Zoom In', category: 'In', icon: Icons.zoom_in),
-    _AnimPreset(id: 'Pop In', name: 'Pop In', category: 'In', icon: Icons.open_in_full),
     _AnimPreset(id: 'Fade Out', name: 'Fade Out', category: 'Out', icon: Icons.blur_off),
     _AnimPreset(id: 'Slide Down', name: 'Slide Down', category: 'Out', icon: Icons.arrow_downward),
     _AnimPreset(id: 'Zoom Out', name: 'Zoom Out', category: 'Out', icon: Icons.zoom_out),
-    _AnimPreset(id: 'Shrink Out', name: 'Shrink Out', category: 'Out', icon: Icons.close_fullscreen),
     _AnimPreset(id: 'Zoom Pop', name: 'Zoom Pop', category: 'Combo', icon: Icons.auto_awesome),
     _AnimPreset(id: 'Swing Combo', name: 'Swing Combo', category: 'Combo', icon: Icons.swap_horiz),
-    _AnimPreset(id: 'Dramatic Push', name: 'Dramatic Push', category: 'Combo', icon: Icons.trending_up),
-    _AnimPreset(id: 'Smooth Wave', name: 'Smooth Wave', category: 'Combo', icon: Icons.waves),
     _AnimPreset(id: 'Pulse', name: 'Pulse', category: 'Loop', icon: Icons.favorite_border),
     _AnimPreset(id: 'Shake', name: 'Shake', category: 'Loop', icon: Icons.vibration),
-    _AnimPreset(id: 'Float', name: 'Float', category: 'Loop', icon: Icons.air),
-    _AnimPreset(id: 'Heartbeat', name: 'Heartbeat', category: 'Loop', icon: Icons.monitor_heart),
   ];
 
   static const List<_FilterPreset> _filters = [
@@ -633,54 +487,32 @@ class _HomeScreenState extends State<HomeScreen> {
     _FilterPreset(name: 'Warm Reel', matrix: [1.26, 0.05, 0, 0, 10, 0, 1.08, 0, 0, 5, 0, 0, 0.86, 0, -5, 0, 0, 0, 1, 0]),
     _FilterPreset(name: 'Moody', matrix: [0.88, 0, 0, 0, -8, 0, 0.90, 0, 0, -6, 0, 0, 1.10, 0, 5, 0, 0, 0, 1, 0]),
     _FilterPreset(name: 'Golden Flash', matrix: [1.30, 0.08, 0, 0, 12, 0, 1.15, 0, 0, 6, 0, 0, 0.80, 0, -8, 0, 0, 0, 1, 0]),
-    _FilterPreset(name: 'Cyber Neon', matrix: [1.20, 0, 0.25, 0, 4, 0, 0.95, 0.15, 0, 0, 0.22, 0, 1.35, 0, 12, 0, 0, 0, 1, 0]),
     _FilterPreset(name: 'Vintage Film', matrix: [1.12, 0.06, 0.02, 0, 12, 0.04, 1.02, 0.02, 0, 8, 0.02, 0.02, 0.82, 0, -6, 0, 0, 0, 1, 0]),
-    _FilterPreset(name: 'Emerald Lush', matrix: [0.92, 0.05, 0, 0, -2, 0.05, 1.28, 0.04, 0, 8, 0, 0.04, 0.94, 0, 0, 0, 0, 0, 1, 0]),
-    _FilterPreset(name: 'Sunset Glow', matrix: [1.35, 0.10, 0, 0, 10, 0.05, 1.02, 0, 0, 2, 0, 0, 0.84, 0, -4, 0, 0, 0, 1, 0]),
-    _FilterPreset(name: 'Ice Blue', matrix: [0.84, 0, 0.05, 0, -4, 0, 1.02, 0.08, 0, 4, 0.05, 0.10, 1.32, 0, 14, 0, 0, 0, 1, 0]),
-    _FilterPreset(name: 'Sepia Story', matrix: [0.393, 0.769, 0.189, 0, 6, 0.349, 0.686, 0.168, 0, 4, 0.272, 0.534, 0.131, 0, 0, 0, 0, 0, 1, 0]),
     _FilterPreset(name: 'Dramatic B&W', matrix: [0.35, 0.35, 0.35, 0, -6, 0.35, 0.35, 0.35, 0, -6, 0.35, 0.35, 0.35, 0, -6, 0, 0, 0, 1, 0]),
   ];
 
-  static final List<_BackgroundPreset> _backgrounds = List.generate(45, (idx) {
+  static final List<_BackgroundPreset> _backgrounds = List.generate(20, (idx) {
     final num = (idx + 1).toString().padLeft(2, '0');
     const palettes = [
-      [Color(0xFF141824), Color(0xFF28324B)],
+      [Color(0xFF0E1117), Color(0xFF1A202C)],
       [Color(0xFFFF512F), Color(0xFFDD2476)],
       [Color(0xFF1FA2FF), Color(0xFF12D8FA)],
       [Color(0xFF833AB4), Color(0xFFFD1D1D)],
       [Color(0xFF11998E), Color(0xFF38EF7D)],
       [Color(0xFFF7971E), Color(0xFFFFD200)],
-      [Color(0xFF654EA3), Color(0xFFEAAFC8)],
-      [Color(0xFF00B4DB), Color(0xFF0083B0)],
-      [Color(0xFFFF758C), Color(0xFFFF7EB3)],
       [Color(0xFF2B5876), Color(0xFF4E4376)],
-      [Color(0xFF43C6AC), Color(0xFFF8FFAE)],
-      [Color(0xFFDA22FF), Color(0xFF9733EE)],
-      [Color(0xFFFF8008), Color(0xFFFFC837)],
       [Color(0xFF0F2027), Color(0xFF2C5364)],
-      [Color(0xFFEC008C), Color(0xFFFC6767)],
     ];
     final pair = palettes[idx % palettes.length];
     return _BackgroundPreset(name: 'BG $num', colors: [pair[0], pair[1]]);
   });
 
   static const List<_VoicePreset> _voicePresets = [
-    _VoicePreset(id: 'original', name: 'Clean Raw', tag: 'Natural', icon: Icons.graphic_eq, color: Colors.white, pitchScale: 1.0, brightnessShift: 0.0),
-    _VoicePreset(id: 'studio', name: 'Studio Mic', tag: 'Crystal Vocal', icon: Icons.mic, color: Colors.amber, pitchScale: 1.03, brightnessShift: 4.0),
-    _VoicePreset(id: 'radio', name: 'Deep Radio', tag: 'Rich Bass', icon: Icons.radio, color: Colors.cyanAccent, pitchScale: 0.90, brightnessShift: -2.0),
-    _VoicePreset(id: 'chipmunk', name: 'High Cute', tag: 'Bright High', icon: Icons.face_retouching_natural, color: Colors.pinkAccent, pitchScale: 1.28, brightnessShift: 6.0),
-    _VoicePreset(id: 'monster', name: 'Heavy Bass', tag: 'Deep Low', icon: Icons.speaker, color: Colors.deepOrangeAccent, pitchScale: 0.78, brightnessShift: -4.0),
-    _VoicePreset(id: 'echo', name: 'Echo Hall', tag: 'Spacious', icon: Icons.surround_sound, color: Colors.purpleAccent, pitchScale: 1.0, brightnessShift: 2.0),
-    _VoicePreset(id: 'podcast', name: 'Podcast Pro', tag: 'Warm Clear', icon: Icons.podcasts, color: Colors.greenAccent, pitchScale: 0.96, brightnessShift: 3.0),
-    _VoicePreset(id: 'robot', name: 'Tech Voice', tag: 'Sharp Clean', icon: Icons.smart_toy, color: Colors.lightBlueAccent, pitchScale: 1.08, brightnessShift: 5.0),
-  ];
-
-  static const List<_EmotionSoundOption> _emotionSoundOptions = [
-    _EmotionSoundOption(id: 'victory', emotionLabel: 'जीत / जोश', soundTitle: 'Desi Energetic Beat', fxNote: 'High-Energy Rise + Punch', icon: Icons.emoji_events, color: Colors.amber),
-    _EmotionSoundOption(id: 'sad', emotionLabel: 'दुख / हल्का', soundTitle: 'Emotional Kahani', fxNote: 'Soft Piano + Calm Pad', icon: Icons.sentiment_dissatisfied, color: Colors.lightBlueAccent),
-    _EmotionSoundOption(id: 'slowmo', emotionLabel: 'स्लो मोशन', soundTitle: 'Spitfire Lo-Fi Beat', fxNote: 'Deep Slow-Mo Whoosh + Bass Drop', icon: Icons.slow_motion_video, color: Colors.purpleAccent),
-    _EmotionSoundOption(id: 'happy', emotionLabel: 'खुशी / व्लॉग', soundTitle: 'Slip And Slide', fxNote: 'Bright Pop + Tap SFX', icon: Icons.sentiment_very_satisfied, color: Colors.greenAccent),
+    _VoicePreset(id: 'original', name: 'Clean Raw', icon: Icons.graphic_eq, color: Colors.white, pitchScale: 1.0, brightnessShift: 0.0),
+    _VoicePreset(id: 'studio', name: 'Studio Mic', icon: Icons.mic, color: Colors.amber, pitchScale: 1.03, brightnessShift: 4.0),
+    _VoicePreset(id: 'radio', name: 'Deep Radio', icon: Icons.radio, color: Colors.cyanAccent, pitchScale: 0.90, brightnessShift: -2.0),
+    _VoicePreset(id: 'chipmunk', name: 'High Cute', icon: Icons.face_retouching_natural, color: Colors.pinkAccent, pitchScale: 1.25, brightnessShift: 5.0),
+    _VoicePreset(id: 'monster', name: 'Heavy Bass', icon: Icons.speaker, color: Colors.deepOrangeAccent, pitchScale: 0.80, brightnessShift: -3.0),
   ];
 
   static const List<Color> _textColors = [
@@ -698,35 +530,29 @@ class _HomeScreenState extends State<HomeScreen> {
     _StickerItem(id: 'gif_sub', label: 'SUBSCRIBE GIF', category: 'Subscribe', icon: Icons.subscriptions, color: Colors.redAccent, isGif: true),
     _StickerItem(id: 'gif_like', label: 'LIKE & SHARE', category: 'Share', icon: Icons.share, color: Colors.cyanAccent, isGif: true),
     _StickerItem(id: 'gif_love', label: 'LOVE BURST', category: 'Love', icon: Icons.favorite, color: Colors.pinkAccent, isGif: true),
-    _StickerItem(id: 'gif_bday', label: 'BIRTHDAY GIF', category: 'Birthday', icon: Icons.cake, color: Colors.amber, isGif: true),
-    _StickerItem(id: 'gif_thanks', label: 'THANK YOU', category: 'Thank You', icon: Icons.volunteer_activism, color: Colors.greenAccent, isGif: true),
-    _StickerItem(id: 'gif_ny', label: 'NEW YEAR GIF', category: 'New Year', icon: Icons.auto_awesome, color: Colors.orangeAccent, isGif: true),
     _StickerItem(id: 'txt_sub', label: 'SUBSCRIBE', category: 'Trending', icon: Icons.play_arrow, color: Colors.redAccent, isTextBadge: true),
     _StickerItem(id: 'txt_new', label: 'NEW POST', category: 'Share', icon: Icons.new_releases, color: Colors.cyanAccent, isTextBadge: true),
-    _StickerItem(id: 'txt_sale', label: '50% OFF', category: 'Trending', icon: Icons.local_offer, color: Colors.pinkAccent, isTextBadge: true),
     _StickerItem(id: 'fire', label: 'Fire', category: 'Trending', icon: Icons.local_fire_department, color: Colors.deepOrange),
     _StickerItem(id: 'love', label: 'Love', category: 'Love', icon: Icons.favorite, color: Colors.pinkAccent),
     _StickerItem(id: 'crown', label: 'Crown', category: 'Trending', icon: Icons.workspace_premium, color: Colors.amber),
-    _StickerItem(id: 'rec', label: 'REC', category: 'Trending', icon: Icons.fiber_manual_record, color: Colors.redAccent),
     _StickerItem(id: 'pro', label: 'PRO', category: 'Trending', icon: Icons.verified, color: Colors.cyanAccent),
   ];
 
   static const List<_ToolButtonSpec> _bottomTools = [
     _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio, accentColor: Colors.amber),
     _ToolButtonSpec(id: 'Audio', label: 'Audio', icon: Icons.music_note, accentColor: Colors.cyanAccent),
-    _ToolButtonSpec(id: 'Effect', label: 'Effect', icon: Icons.auto_awesome, accentColor: Colors.purpleAccent),
-    _ToolButtonSpec(id: 'Filter', label: 'Filter', icon: Icons.filter_vintage, accentColor: Colors.pinkAccent),
     _ToolButtonSpec(id: 'Sticker', label: 'Sticker', icon: Icons.emoji_emotions_outlined, accentColor: Colors.amber),
     _ToolButtonSpec(id: 'Text', label: 'Text', icon: Icons.text_fields, accentColor: Colors.greenAccent),
+    _ToolButtonSpec(id: 'Effect', label: 'Effect', icon: Icons.auto_awesome, accentColor: Colors.purpleAccent),
+    _ToolButtonSpec(id: 'Filter', label: 'Filter', icon: Icons.filter_vintage, accentColor: Colors.pinkAccent),
+    _ToolButtonSpec(id: 'PIP', label: 'PIP', icon: Icons.picture_in_picture_alt, accentColor: Colors.cyanAccent),
     _ToolButtonSpec(id: 'Cut', label: 'Cut', icon: Icons.content_cut, accentColor: Colors.redAccent),
     _ToolButtonSpec(id: 'Trim', label: 'Trim', icon: Icons.straighten, accentColor: Colors.greenAccent),
-    _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.tune, accentColor: Colors.amber),
     _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split, accentColor: Colors.lightBlueAccent),
     _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
-    _ToolButtonSpec(id: 'Volume', label: 'Volume', icon: Icons.volume_up),
-    _ToolButtonSpec(id: 'Background', label: 'Background', icon: Icons.wallpaper),
-    _ToolButtonSpec(id: 'Speed', label: 'Speed', icon: Icons.speed),
-    _ToolButtonSpec(id: 'PIP', label: 'PIP', icon: Icons.picture_in_picture_alt, accentColor: Colors.cyanAccent),
+    _ToolButtonSpec(id: 'Volume', label: 'Volume', icon: Icons.volume_up, accentColor: Colors.greenAccent),
+    _ToolButtonSpec(id: 'Speed', label: 'Speed', icon: Icons.speed, accentColor: Colors.orangeAccent),
+    _ToolButtonSpec(id: 'Background', label: 'Background', icon: Icons.wallpaper, accentColor: Colors.amber),
     _ToolButtonSpec(id: 'Animation', label: 'Animation', icon: Icons.animation, accentColor: Colors.pinkAccent),
     _ToolButtonSpec(id: 'Crop', label: 'Crop', icon: Icons.crop, accentColor: Colors.cyanAccent),
     _ToolButtonSpec(id: 'Rotate', label: 'Rotate', icon: Icons.rotate_90_degrees_cw, accentColor: Colors.orangeAccent),
@@ -735,15 +561,11 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Thumbnail', label: 'Thumbnail', icon: Icons.add_photo_alternate, accentColor: Colors.orangeAccent),
     _ToolButtonSpec(id: 'Voice Effect', label: 'Voice FX', icon: Icons.graphic_eq, accentColor: Colors.greenAccent),
     _ToolButtonSpec(id: 'Capture', label: 'Capture', icon: Icons.camera, accentColor: Colors.tealAccent),
-    _ToolButtonSpec(id: 'Magic Director', label: 'Director', icon: Icons.auto_fix_high, accentColor: Colors.amber),
-    _ToolButtonSpec(id: 'Mistake Doctor', label: 'Doctor', icon: Icons.healing, accentColor: Colors.cyanAccent),
-    _ToolButtonSpec(id: 'Story Maker', label: 'Story', icon: Icons.auto_stories, accentColor: Colors.greenAccent),
-    _ToolButtonSpec(id: 'Emotion Sound', label: 'Emotion FX', icon: Icons.mood, accentColor: Colors.pinkAccent),
   ];
 
-  _RatioOption _selectedRatio = _allRatios.first;
+  // Default 9:16 + Fit (video ki tarah clean vertical preview)
+  _RatioOption _selectedRatio = _allRatios[2];
   bool _fitMode = true;
-  bool _showSafeZone = true;
   bool _isSaving = false;
   String _exportStatusText = '';
 
@@ -756,11 +578,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _selectedVoiceIndex = 0;
 
-  bool _showOverlayText = false;
-  Color _selectedTextColor = Colors.white;
+  bool _showOverlayText = true;
+  bool _showLowerCaption = true;
+  Color _selectedTextColor = Colors.amber;
   bool _textHasBackground = true;
-  double _textFontSize = 18.0;
-  Offset _textOffset = Offset.zero;
+  double _textFontSize = 16.0;
+  Offset _textOffset = const Offset(-65, 45);
+  Offset _captionOffset = const Offset(-70, 95);
 
   int _selectedFilterIndex = 0;
   double _brightnessOffset = 0.0;
@@ -794,7 +618,73 @@ class _HomeScreenState extends State<HomeScreen> {
     return sum;
   }
 
-  // Mute clip ya 0% volume hone par sirf audio 0.0 gain par mute rahe, video playback chalti rahe
+  void _pushUndoSnapshot() {
+    if (_segments.isEmpty) return;
+    _undoStack.add(
+      _EditorSnapshot(
+        segments: _segments.map((s) => s.clone(newId: s.id)).toList(),
+        selectedSegmentIndex: _selectedSegmentIndex,
+        cursorMs: _cursorMs,
+      ),
+    );
+    if (_undoStack.length > 25) {
+      _undoStack.removeAt(0);
+    }
+    _redoStack.clear();
+  }
+
+  Future<void> _undoEdit() async {
+    if (_undoStack.isEmpty) return;
+    _redoStack.add(
+      _EditorSnapshot(
+        segments: _segments.map((s) => s.clone(newId: s.id)).toList(),
+        selectedSegmentIndex: _selectedSegmentIndex,
+        cursorMs: _cursorMs,
+      ),
+    );
+    final snap = _undoStack.removeLast();
+    setState(() {
+      _segments
+        ..clear()
+        ..addAll(snap.segments);
+      _selectedSegmentIndex =
+          snap.selectedSegmentIndex.clamp(0, math.max(0, _segments.length - 1));
+      _cursorMs = snap.cursorMs.clamp(0.0, _totalTimelineMs).toDouble();
+    });
+    if (_segments.isNotEmpty) {
+      await _ensureControllerForSegment(
+        _selectedSegmentIndex,
+        seekLocalMs: _segments[_selectedSegmentIndex].startMs,
+      );
+    }
+  }
+
+  Future<void> _redoEdit() async {
+    if (_redoStack.isEmpty) return;
+    _undoStack.add(
+      _EditorSnapshot(
+        segments: _segments.map((s) => s.clone(newId: s.id)).toList(),
+        selectedSegmentIndex: _selectedSegmentIndex,
+        cursorMs: _cursorMs,
+      ),
+    );
+    final snap = _redoStack.removeLast();
+    setState(() {
+      _segments
+        ..clear()
+        ..addAll(snap.segments);
+      _selectedSegmentIndex =
+          snap.selectedSegmentIndex.clamp(0, math.max(0, _segments.length - 1));
+      _cursorMs = snap.cursorMs.clamp(0.0, _totalTimelineMs).toDouble();
+    });
+    if (_segments.isNotEmpty) {
+      await _ensureControllerForSegment(
+        _selectedSegmentIndex,
+        seekLocalMs: _segments[_selectedSegmentIndex].startMs,
+      );
+    }
+  }
+
   double _effectiveVolumeGain() {
     if (_isCurrentClipMuted || _volumePercent <= 0.0) return 0.0;
     return (_volumePercent / 100.0).clamp(0.0, 2.0);
@@ -816,6 +706,21 @@ class _HomeScreenState extends State<HomeScreen> {
     await _controller?.setPlaybackSpeed(_effectiveSpeed());
   }
 
+  Future<void> _toggleMuteCurrentClip() async {
+    if (_segments.isEmpty) return;
+    final seg = _segments[_selectedSegmentIndex.clamp(0, _segments.length - 1)];
+    setState(() {
+      seg.isMuted = !seg.isMuted;
+    });
+    await _applyAudioSettingsToPlayer();
+    if (_controller != null &&
+        _controller!.value.isInitialized &&
+        !_controller!.value.isPlaying) {
+      await _controller!.play();
+      setState(() {});
+    }
+  }
+
   String _formatClock(double ms) {
     final totalSec = (ms / 1000).clamp(0, 359999);
     final mins = (totalSec ~/ 60).toString().padLeft(2, '0');
@@ -826,15 +731,6 @@ class _HomeScreenState extends State<HomeScreen> {
   String _formatSec(double ms) {
     final sec = (ms / 1000).clamp(0, 9999);
     return '${sec.toStringAsFixed(1)}s';
-  }
-
-  String _estimateExportSizeMb() {
-    if (_segments.isEmpty) return '0.0 MB';
-    final totalSec = (_totalTimelineMs / 1000.0).clamp(1.0, 3600.0);
-    final double mbPerSec = _selectedExportRes == '1080p' ? 1.8 : 0.9;
-    final double fpsFactor = _selectedExportFps == 60 ? 1.35 : 1.0;
-    final estMb = totalSec * mbPerSec * fpsFactor;
-    return '${estMb.toStringAsFixed(1)} MB';
   }
 
   ({int index, double localMs}) _locateAtTimeline(double globalMs) {
@@ -905,7 +801,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onPlayerTick() {
-    if (!mounted || _isDraggingTimeline || _controller == null || !_controller!.value.isInitialized) {
+    if (!mounted ||
+        _isDraggingTimeline ||
+        _controller == null ||
+        !_controller!.value.isInitialized) {
       return;
     }
     if (_segments.isEmpty) return;
@@ -962,9 +861,10 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    final currentGlobal = (segStartGlobal + (posMs - seg.startMs).clamp(0.0, seg.durationMs))
-        .clamp(0.0, _totalTimelineMs)
-        .toDouble();
+    final currentGlobal =
+        (segStartGlobal + (posMs - seg.startMs).clamp(0.0, seg.durationMs))
+            .clamp(0.0, _totalTimelineMs)
+            .toDouble();
 
     if ((currentGlobal - _cursorMs).abs() >= 60.0) {
       setState(() {
@@ -1062,6 +962,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _duplicateCurrentClip() async {
     if (_segments.isEmpty) return;
+    _pushUndoSnapshot();
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
     final copySeg = _segments[idx].clone();
     setState(() {
@@ -1078,6 +979,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _createFreezeAtCursor() async {
     if (_segments.isEmpty) return;
+    _pushUndoSnapshot();
     final loc = _locateAtTimeline(_cursorMs);
     final idx = loc.index;
     final seg = _segments[idx];
@@ -1105,17 +1007,6 @@ class _HomeScreenState extends State<HomeScreen> {
     await _ensureControllerForSegment(idx + 1, seekLocalMs: freezeFrameMs);
   }
 
-  Future<void> _pickThumbnailPhotoFromGallery() async {
-    final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
-    if (picked == null || !mounted) return;
-    setState(() {
-      _customBgImage = File(picked.path);
-      _useCustomBgImage = true;
-      _thumbnailModeActive = true;
-      _showThumbnailBanner = true;
-    });
-  }
-
   Future<void> _saveThumbnailImage() async {
     if (_isSavingThumbnail) return;
     setState(() => _isSavingThumbnail = true);
@@ -1126,101 +1017,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  List<_DirectorPlanItem> _buildMagicDirectorPlan() {
-    final total = _totalTimelineMs;
-    if (total <= 0) return const [];
-    return [
-      _DirectorPlanItem(actionType: 'cut', title: 'Hook Cut', detail: 'शुरुआती तेज़ हिस्से पर कट लगाएं', targetGlobalMs: (total * 0.22).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.cut, color: Colors.amber),
-      _DirectorPlanItem(actionType: 'zoom', title: 'Focus Zoom', detail: 'मुख्य सीन को 1.25x ज़ूम करें', targetGlobalMs: (total * 0.45).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.zoom_in, color: Colors.cyanAccent),
-      _DirectorPlanItem(actionType: 'music', title: 'Beat Sync', detail: 'म्यूजिक बीट जोड़ें', targetGlobalMs: (total * 0.65).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.music_note, color: Colors.greenAccent),
-      _DirectorPlanItem(actionType: 'slowmo', title: '0.5x Slow-Mo', detail: 'खास पल को धीमी गति में चलाएं', targetGlobalMs: (total * 0.80).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.slow_motion_video, color: Colors.purpleAccent),
-    ];
-  }
-
-  Future<void> _applyDirectorRecommendation(_DirectorPlanItem item) async {
-    await _commitSeekToCursor(item.targetGlobalMs, selectSegment: true);
-    if (item.actionType == 'cut') {
-      await _splitAtCursor();
-    } else if (item.actionType == 'zoom') {
-      setState(() {
-        _previewZoomScale = _previewZoomScale > 1.05 ? 1.0 : 1.25;
-      });
-    } else if (item.actionType == 'music') {
-      _selectPresetTrack('Desi Energetic Beat');
-    } else if (item.actionType == 'slowmo') {
-      setState(() => _playbackSpeed = 0.5);
-      await _applyAudioSettingsToPlayer();
-    }
-  }
-
-  List<_MistakeIssue> _buildMistakeDoctorList() {
-    final total = _totalTimelineMs;
-    if (total <= 0) return const [];
-    return [
-      _MistakeIssue(id: 'shake_1', category: 'Shake', title: 'कैमरा झटका (${_formatSec(total * 0.30)})', fixLabel: 'Zoom Stabilize', targetGlobalMs: (total * 0.30).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.vibration, color: Colors.orangeAccent),
-      _MistakeIssue(id: 'audio_1', category: 'Audio', title: 'आवाज़ स्तर (${_formatSec(total * 0.55)})', fixLabel: 'Boost 200%', targetGlobalMs: (total * 0.55).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.volume_up, color: Colors.cyanAccent),
-      _MistakeIssue(id: 'unwanted_1', category: 'Trim', title: 'अंत का भाग (${_formatSec(total * 0.88)})', fixLabel: 'Trim End', targetGlobalMs: (total * 0.88).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.content_cut, color: Colors.redAccent),
-    ];
-  }
-
-  Future<void> _fixMistakeWithOneTap(_MistakeIssue issue) async {
-    await _commitSeekToCursor(issue.targetGlobalMs, selectSegment: true);
-    if (issue.id == 'shake_1') {
-      setState(() {
-        _previewZoomScale = 1.15;
-        _fixedIssueIds.add(issue.id);
-      });
-    } else if (issue.id == 'audio_1') {
-      setState(() {
-        if (_currentSegment != null) _currentSegment!.isMuted = false;
-        _volumePercent = 200.0;
-        _fixedIssueIds.add(issue.id);
-      });
-      await _applyAudioSettingsToPlayer();
-    } else if (issue.id == 'unwanted_1') {
-      await _setTrimOutAtCursor();
-      setState(() {
-        _fixedIssueIds.add(issue.id);
-      });
-    }
-  }
-
-  Future<void> _arrangeStoryClipsInOrder() async {
-    if (_segments.length < 2) return;
-    final sorted = List<_ClipSegment>.from(_segments)
-      ..sort((a, b) => a.durationMs.compareTo(b.durationMs));
-    setState(() {
-      _segments
-        ..clear()
-        ..addAll(sorted);
-      _selectedSegmentIndex = 0;
-      _cursorMs = 0.0;
-    });
-    await _ensureControllerForSegment(0, seekLocalMs: _segments.first.startMs);
-  }
-
-  Future<void> _applyEmotionSoundOption(_EmotionSoundOption opt) async {
-    setState(() {
-      _selectedAudioLabel = opt.soundTitle;
-      _activeEmotionSoundTag = '${opt.emotionLabel} • ${opt.fxNote}';
-      if (opt.id == 'slowmo') {
-        _playbackSpeed = 0.5;
-      } else if (opt.id == 'victory') {
-        _volumePercent = 200.0;
-        if (_currentSegment != null) _currentSegment!.isMuted = false;
-      } else if (opt.id == 'sad') {
-        _volumePercent = 80.0;
-        if (_currentSegment != null) _currentSegment!.isMuted = false;
-      }
-    });
-    await _applyAudioSettingsToPlayer();
-  }
-
   Future<void> _addVideoClip() async {
     try {
       final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
       if (picked == null) return;
 
+      _pushUndoSnapshot();
       await _controller?.pause();
       final tempCtrl = VideoPlayerController.file(File(picked.path));
       await tempCtrl.initialize();
@@ -1244,10 +1046,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _segments.add(newSeg);
         _selectedSegmentIndex = insertIndex;
         _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
-        _fixedIssueIds.clear();
-        _selectedRatio = _allRatios.first;
         _fitMode = true;
-        _showSafeZone = true;
         _cropZoomScale = 1.0;
         _previewZoomScale = 1.0;
         _quarterTurns = 0;
@@ -1308,47 +1107,11 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedAudioLabel = name;
         _isAudioPlaying = true;
       });
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Audio file select nahi ho payi: $e')),
-      );
-    }
-  }
-
-  Future<void> _extractAudioFromPickedVideo() async {
-    try {
-      final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
-      if (picked == null) return;
-
-      final tempDir = await getTemporaryDirectory();
-      final outAudioPath =
-          '${tempDir.path}/ZapCut_Extracted_${DateTime.now().millisecondsSinceEpoch}.m4a';
-
-      final cmd =
-          '-y -i ${_escapeFfArg(picked.path)} -vn -c:a aac -b:a 128k ${_escapeFfArg(outAudioPath)}';
-      final session = await FFmpegKit.execute(cmd);
-      final rc = await session.getReturnCode();
-
-      if (ReturnCode.isSuccess(rc) && File(outAudioPath).existsSync()) {
-        final file = File(outAudioPath);
-        await _audioPlayer.stop();
-        await _audioPlayer.setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
-        await _audioPlayer.play(DeviceFileSource(file.path));
-
-        if (!mounted) return;
-        setState(() {
-          _attachedAudioFile = file;
-          _selectedAudioLabel = 'Extracted Audio (${picked.name})';
-          _isAudioPlaying = true;
-        });
-      }
     } catch (_) {}
   }
 
   Future<void> _startMicRecordingWithCountdown() async {
     if (_isRecordingMic || _countdownSec > 0) return;
-
     final hasPerm = await _audioRecorder.hasPermission();
     if (!hasPerm) return;
 
@@ -1453,6 +1216,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if ((cutLocalMs - seg.startMs) < 250 || (seg.endMs - cutLocalMs) < 250) return;
 
+    _pushUndoSnapshot();
     final firstPart = _ClipSegment(
       id: '${seg.id}_a_${DateTime.now().microsecondsSinceEpoch}',
       file: seg.file,
@@ -1479,51 +1243,9 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> _cutMiddleSliceAtCursor({double sliceMs = 1500.0}) async {
-    if (_segments.isEmpty) return;
-    final loc = _locateAtTimeline(_cursorMs);
-    final idx = loc.index;
-    final seg = _segments[idx];
-    final half = sliceMs * 0.5;
-    final cutStart = (loc.localMs - half).clamp(seg.startMs, seg.endMs);
-    final cutEnd = (loc.localMs + half).clamp(seg.startMs, seg.endMs);
-
-    if ((cutStart - seg.startMs) < 250 || (seg.endMs - cutEnd) < 250) {
-      await _splitAtCursor();
-      return;
-    }
-
-    final leftPart = _ClipSegment(
-      id: '${seg.id}_cutL_${DateTime.now().microsecondsSinceEpoch}',
-      file: seg.file,
-      sourceDurationMs: seg.sourceDurationMs,
-      startMs: seg.startMs,
-      endMs: cutStart,
-      storyRole: seg.storyRole,
-      isMuted: seg.isMuted,
-    );
-
-    final rightPart = _ClipSegment(
-      id: '${seg.id}_cutR_${DateTime.now().microsecondsSinceEpoch}',
-      file: seg.file,
-      sourceDurationMs: seg.sourceDurationMs,
-      startMs: cutEnd,
-      endMs: seg.endMs,
-      storyRole: seg.storyRole,
-      isMuted: seg.isMuted,
-    );
-
-    await _controller?.pause();
-    setState(() {
-      _segments.replaceRange(idx, idx + 1, [leftPart, rightPart]);
-      _selectedSegmentIndex = idx + 1;
-      _cursorMs = _timelineOffsetOfSegmentStart(idx + 1);
-    });
-    await _ensureControllerForSegment(idx + 1, seekLocalMs: rightPart.startMs);
-  }
-
   Future<void> _deleteSelectedSegment() async {
     if (_segments.isEmpty) return;
+    _pushUndoSnapshot();
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
 
     await _controller?.pause();
@@ -1554,6 +1276,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _setTrimInAtCursor() async {
     if (_segments.isEmpty) return;
+    _pushUndoSnapshot();
     final loc = _locateAtTimeline(_cursorMs);
     final idx = loc.index;
     final seg = _segments[idx];
@@ -1571,6 +1294,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _setTrimOutAtCursor() async {
     if (_segments.isEmpty) return;
+    _pushUndoSnapshot();
     final loc = _locateAtTimeline(_cursorMs);
     final idx = loc.index;
     final seg = _segments[idx];
@@ -1616,7 +1340,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _attachedAudioFile = null;
       _selectedAudioLabel = null;
       _isAudioPlaying = false;
-      _activeEmotionSoundTag = '';
     });
   }
 
@@ -1667,7 +1390,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final filterName = _filters[_selectedFilterIndex.clamp(0, _filters.length - 1)].name;
-    if (filterName == 'Dramatic B&W' || filterName == 'Sepia Story') {
+    if (filterName == 'Dramatic B&W') {
       parts.add('hue=s=0');
     }
 
@@ -1699,7 +1422,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() {
       _isSaving = true;
-      _exportStatusText = 'Fast Export (${_selectedRatio.shortTag}, ${_selectedExportRes}, ${_playbackSpeed.toStringAsFixed(2)}x)...';
+      _exportStatusText =
+          'Exporting ${_selectedRatio.shortTag} (${_selectedExportRes})...';
     });
 
     try {
@@ -1732,11 +1456,14 @@ class _HomeScreenState extends State<HomeScreen> {
       if (renderedParts.length == 1) {
         finalOutput = renderedParts.first;
       } else if (renderedParts.length > 1) {
-        final listFile = File('${tempDir.path}/ZapCut_concat_${DateTime.now().millisecondsSinceEpoch}.txt');
-        final lines = renderedParts.map((p) => "file '${p.replaceAll("'", "'\\''")}'").join('\n');
+        final listFile = File(
+            '${tempDir.path}/ZapCut_concat_${DateTime.now().millisecondsSinceEpoch}.txt');
+        final lines = renderedParts
+            .map((p) => "file '${p.replaceAll("'", "'\\''")}'")
+            .join('\n');
         await listFile.writeAsString(lines);
         final mergedPath =
-            '${tempDir.path}/ZapCut_Fast_${_selectedRatio.shortTag.replaceAll(':', 'x')}_${DateTime.now().millisecondsSinceEpoch}.mp4';
+            '${tempDir.path}/ZapCut_${_selectedRatio.shortTag.replaceAll(':', 'x')}_${DateTime.now().millisecondsSinceEpoch}.mp4';
         final mergeCmd =
             '-y -f concat -safe 0 -i ${_escapeFfArg(listFile.path)} -c copy ${_escapeFfArg(mergedPath)}';
         final mergeSession = await FFmpegKit.execute(mergeCmd);
@@ -1753,7 +1480,8 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Video (${_selectedRatio.shortTag}, ${_selectedExportRes}) bina watermark ke gallery mein save ho gayi!'),
+            content: Text(
+                'Video (${_selectedRatio.shortTag}, ${_selectedExportRes}) bina watermark ke gallery mein save ho gayi!'),
           ),
         );
       } else {
@@ -1809,11 +1537,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Edited photo gallery mein save ho gayi!')),
       );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Photo save error: $e')),
-      );
     } finally {
       if (mounted) setState(() => _isSavingPhoto = false);
     }
@@ -1845,11 +1568,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Collage photo gallery mein save ho gayi!')),
       );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Collage save error: $e')),
-      );
     } finally {
       if (mounted) setState(() => _isSavingCollage = false);
     }
@@ -1864,6 +1582,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _audioPlayer.dispose();
     _audioRecorder.dispose();
     _textInputController.dispose();
+    _captionController.dispose();
     _thumbnailTitleController.dispose();
     super.dispose();
   }
@@ -1913,11 +1632,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_selectedInAnim == 'Fade In') {
         opacity = p;
       } else if (_selectedInAnim == 'Slide Up') {
-        dy = (1.0 - p) * 32.0;
+        dy = (1.0 - p) * 28.0;
       } else if (_selectedInAnim == 'Zoom In') {
-        scale = 0.75 + (0.25 * p);
-      } else if (_selectedInAnim == 'Pop In') {
-        scale = 0.5 + (0.5 * p);
+        scale = 0.78 + (0.22 * p);
       }
     }
 
@@ -1926,33 +1643,22 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_selectedOutAnim == 'Fade Out') {
         opacity = math.min(opacity, pOut);
       } else if (_selectedOutAnim == 'Slide Down') {
-        dy += (1.0 - pOut) * 32.0;
+        dy += (1.0 - pOut) * 28.0;
       } else if (_selectedOutAnim == 'Zoom Out') {
-        scale *= 0.8 + (0.2 * pOut);
-      } else if (_selectedOutAnim == 'Shrink Out') {
-        scale *= 0.65 + (0.35 * pOut);
+        scale *= 0.82 + (0.18 * pOut);
       }
     }
 
     if (_selectedComboAnim == 'Zoom Pop') {
-      scale *= 1.0 + 0.04 * math.sin(t * 3.0);
+      scale *= 1.0 + 0.03 * math.sin(t * 3.0);
     } else if (_selectedComboAnim == 'Swing Combo') {
-      dx += 10.0 * math.sin(t * 2.5);
-    } else if (_selectedComboAnim == 'Dramatic Push') {
-      scale *= 1.0 + 0.05 * ((t * 0.4) % 1.0);
-    } else if (_selectedComboAnim == 'Smooth Wave') {
-      dy += 8.0 * math.cos(t * 2.8);
+      dx += 8.0 * math.sin(t * 2.5);
     }
 
     if (_selectedLoopAnim == 'Pulse') {
-      scale *= 1.0 + 0.03 * math.sin(t * 5.0);
+      scale *= 1.0 + 0.025 * math.sin(t * 5.0);
     } else if (_selectedLoopAnim == 'Shake') {
-      dx += 4.0 * math.sin(t * 18.0);
-    } else if (_selectedLoopAnim == 'Float') {
-      dy += 6.0 * math.sin(t * 2.2);
-    } else if (_selectedLoopAnim == 'Heartbeat') {
-      final beat = math.pow(math.sin(t * 4.5).abs(), 6).toDouble();
-      scale *= 1.0 + 0.06 * beat;
+      dx += 3.5 * math.sin(t * 18.0);
     }
 
     final k = _effectIntensity;
@@ -1962,94 +1668,25 @@ class _HomeScreenState extends State<HomeScreen> {
           case 'jump_zoom':
           case 'pulse_ring':
           case 'beat_zoom':
-          case 'zoom_film':
-            scale *= 1.0 + (0.22 * k);
+            scale *= 1.0 + (0.20 * k);
             break;
           case 'slow_zoom':
-            scale *= 1.0 + (0.15 * k);
+            scale *= 1.0 + (0.14 * k);
             break;
           case 'zoom_out':
-            scale *= (1.0 - (0.14 * k)).clamp(0.72, 1.0);
+            scale *= (1.0 - (0.12 * k)).clamp(0.75, 1.0);
             break;
           case 'bounce':
           case 'beat_punch':
-          case 'leap':
-            scale *= 1.0 + (0.16 * k);
-            dy -= 9.0 * k;
+            scale *= 1.0 + (0.15 * k);
+            dy -= 8.0 * k;
             break;
-          case 'tremble':
-          case 'thrill':
-          case 'beat_shake':
-            scale *= 1.06;
-            dx += 8.0 * k;
-            dy -= 6.0 * k;
-            break;
-          case 'glitch_rgb':
-          case 'vhs_shift':
-          case 'analog_rgb':
-          case 'retro2_vhs':
-            scale *= 1.06;
-            dx += 11.0 * k;
-            break;
-          case 'flicker_pro':
-          case 'analog_flicker':
-          case 'shutter':
-            opacity *= 0.72;
-            break;
-          case 'vibrate_fast':
-          case 'flutter':
-          case 'node':
-            scale *= 1.06;
-            dx -= 8.0 * k;
-            dy += 6.0 * k;
-            break;
-          case 'shake_pro':
-          case 'earthquake':
-          case 'cam_shake':
-          case 'bass':
-            scale *= 1.09;
-            dx += 13.0 * k;
-            dy += 9.0 * k;
-            break;
-          case 'swing_shake':
-          case 'sway':
-          case 'left':
-          case 'style_motion_h':
-          case 'dist_scan_h':
-            scale *= 1.06;
-            dx += 12.0 * k;
+          case 'roll':
+            angle = 0.22 * k;
             break;
           case 'twist_wave':
           case 'skew_warp':
-          case 'wave_roll':
-          case 'warp':
-          case 'flip':
-          case 'elastic':
-          case 'tilt_x':
-          case 'dist_flip':
-          case 'dist_swirl':
-          case 'dist_wave':
-            scale *= 1.07;
-            skewX = 0.14 * k;
-            dx += 8.0 * k;
-            break;
-          case 'roll':
-            scale *= 1.07;
-            angle = 0.25 * k;
-            break;
-          case 'convex':
-          case 'dist_fisheye':
-          case 'focus':
-          case 'soul':
-          case 'beat_soul':
-            scale *= 1.18 + (0.12 * k);
-            break;
-          case 'motion_blur':
-          case 'style_motion_v':
-          case 'dist_scan_v':
-          case 'tilt_y':
-            scale *= 1.08;
-            dy += 9.0 * k;
+            skewX = 0.12 * k;
             break;
           default:
             break;
@@ -2059,95 +1696,34 @@ class _HomeScreenState extends State<HomeScreen> {
           case 'jump_zoom':
           case 'pulse_ring':
           case 'beat_zoom':
-          case 'zoom_film':
-            scale *= 1.0 + 0.25 * k * (0.5 + 0.5 * math.sin(t * 7.0));
+            scale *= 1.0 + 0.22 * k * (0.5 + 0.5 * math.sin(t * 7.0));
             break;
           case 'slow_zoom':
-            scale *= 1.0 + 0.18 * k * ((t * 0.5) % 1.0);
+            scale *= 1.0 + 0.16 * k * ((t * 0.5) % 1.0);
             break;
           case 'zoom_out':
-            scale *= (1.25 - 0.25 * k * ((t * 0.5) % 1.0)).clamp(0.75, 1.4);
+            scale *= (1.2 - 0.2 * k * ((t * 0.5) % 1.0)).clamp(0.78, 1.35);
             break;
           case 'bounce':
           case 'beat_punch':
-          case 'leap':
-            scale *= 1.0 + 0.20 * k * math.sin(t * 8.0).abs();
-            dy -= 12.0 * k * math.sin(t * 8.0).abs();
-            break;
-          case 'tremble':
-          case 'thrill':
-          case 'beat_shake':
-            scale *= 1.06;
-            dx += 8.0 * k * math.sin(t * 28.0);
-            dy += 6.0 * k * math.cos(t * 24.0);
-            break;
-          case 'glitch_rgb':
-          case 'vhs_shift':
-          case 'analog_rgb':
-          case 'retro2_vhs':
-            scale *= 1.06;
-            dx += 12.0 * k * math.sin(t * 24.0);
-            break;
-          case 'flicker_pro':
-          case 'analog_flicker':
-          case 'shutter':
-            opacity *= (0.55 + 0.45 * math.sin(t * 26.0).abs()).clamp(0.3, 1.0);
-            break;
-          case 'vibrate_fast':
-          case 'flutter':
-          case 'node':
-            scale *= 1.07;
-            dx += 9.0 * k * math.sin(t * 34.0);
-            dy += 6.0 * k * math.cos(t * 30.0);
+            scale *= 1.0 + 0.18 * k * math.sin(t * 8.0).abs();
+            dy -= 10.0 * k * math.sin(t * 8.0).abs();
             break;
           case 'shake_pro':
           case 'earthquake':
-          case 'cam_shake':
           case 'bass':
-            scale *= 1.09;
-            dx += 14.0 * k * math.sin(t * 16.0);
-            dy += 10.0 * k * math.cos(t * 14.0);
+            dx += 10.0 * k * math.sin(t * 16.0);
+            dy += 8.0 * k * math.cos(t * 14.0);
             break;
           case 'swing_shake':
-          case 'sway':
-          case 'left':
-          case 'style_motion_h':
-          case 'dist_scan_h':
-            scale *= 1.06;
-            dx += 13.0 * k * math.sin(t * 7.5);
+            dx += 10.0 * k * math.sin(t * 7.5);
             break;
           case 'twist_wave':
           case 'skew_warp':
-          case 'wave_roll':
-          case 'warp':
-          case 'flip':
-          case 'elastic':
-          case 'tilt_x':
-          case 'dist_flip':
-          case 'dist_swirl':
-          case 'dist_wave':
-            scale *= 1.07;
-            skewX = 0.14 * k * math.sin(t * 6.5);
-            dx += 9.0 * k * math.sin(t * 5.5);
-            dy += 6.0 * k * math.cos(t * 6.5);
+            skewX = 0.12 * k * math.sin(t * 6.5);
             break;
           case 'roll':
-            scale *= 1.07;
-            angle = t * 2.2 * k;
-            break;
-          case 'convex':
-          case 'dist_fisheye':
-          case 'focus':
-          case 'soul':
-          case 'beat_soul':
-            scale *= 1.16 + 0.12 * k * (0.5 + 0.5 * math.sin(t * 6.0));
-            break;
-          case 'motion_blur':
-          case 'style_motion_v':
-          case 'dist_scan_v':
-          case 'tilt_y':
-            scale *= 1.08;
-            dy += 9.0 * k * math.sin(t * 12.0);
+            angle = t * 2.0 * k;
             break;
           default:
             break;
@@ -2177,8 +1753,10 @@ class _HomeScreenState extends State<HomeScreen> {
     Widget filtered = child;
     final bool isPlaying = _controller?.value.isPlaying ?? false;
 
-    final voice = _voicePresets[_selectedVoiceIndex.clamp(0, _voicePresets.length - 1)];
-    final totalBright = (_brightnessOffset + voice.brightnessShift).clamp(-80.0, 80.0);
+    final voice =
+        _voicePresets[_selectedVoiceIndex.clamp(0, _voicePresets.length - 1)];
+    final totalBright =
+        (_brightnessOffset + voice.brightnessShift).clamp(-80.0, 80.0);
 
     if (totalBright.abs() > 0.1) {
       filtered = ColorFiltered(
@@ -2204,7 +1782,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final k = _effectIntensity;
       final id = _selectedEffectId;
 
-      if (id == 'bw' || id == 'retro_bw' || id == 'dist_print' || id == 'dist_comic') {
+      if (id == 'bw' || id == 'retro_bw') {
         filtered = ColorFiltered(
           colorFilter: const ColorFilter.matrix(<double>[
             0.2126, 0.7152, 0.0722, 0, 0,
@@ -2229,23 +1807,16 @@ class _HomeScreenState extends State<HomeScreen> {
       if (id == 'blur' ||
           id == 'ghost' ||
           id == 'glass' ||
-          id == 'mosaic' ||
           id == 'blur_bass' ||
           id == 'blur_circle' ||
-          id == 'blur_diamond' ||
-          id == 'blur_hexagon' ||
-          id == 'motion_blur' ||
-          id == 'raindrop') {
-        final sigma = (id == 'mosaic' || id == 'blur_diamond' || id == 'blur_hexagon')
-            ? (6.5 * k)
-            : (3.5 * k);
+          id == 'motion_blur') {
         filtered = ImageFiltered(
-          imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+          imageFilter: ui.ImageFilter.blur(sigmaX: 3.5 * k, sigmaY: 3.5 * k),
           child: filtered,
         );
       }
 
-      if (id == 'glitch_rgb' || id == 'vhs_shift' || id == 'analog_rgb' || id == 'retro2_vhs') {
+      if (id == 'glitch_rgb' || id == 'vhs_shift') {
         filtered = Stack(
           fit: StackFit.expand,
           children: [
@@ -2256,20 +1827,23 @@ class _HomeScreenState extends State<HomeScreen> {
             IgnorePointer(
               child: Transform.translate(
                 offset: Offset(6.0 * k, 0),
-                child: Container(color: Colors.cyanAccent.withValues(alpha: 0.14 * k)),
+                child: Container(
+                    color: Colors.cyanAccent.withValues(alpha: 0.14 * k)),
               ),
             ),
           ],
         );
-      } else if (id == 'scan_flash' || id == 'strobe' || id == 'flash' || id == 'beat_white' || id == 'retro2_flash' || id == 'cel_flash') {
+      } else if (id == 'scan_flash' || id == 'strobe') {
         final flashAlpha = isPlaying
-            ? (0.30 * k * (0.5 + 0.5 * math.sin(_cursorMs / 120.0))).clamp(0.05, 0.5)
-            : (0.22 * k).clamp(0.05, 0.45);
+            ? (0.26 * k * (0.5 + 0.5 * math.sin(_cursorMs / 120.0)))
+                .clamp(0.05, 0.45)
+            : (0.20 * k).clamp(0.05, 0.4);
         filtered = Stack(
           fit: StackFit.expand,
           children: [
             filtered,
-            IgnorePointer(child: Container(color: Colors.white.withValues(alpha: flashAlpha))),
+            IgnorePointer(
+                child: Container(color: Colors.white.withValues(alpha: flashAlpha))),
           ],
         );
       } else if (id == 'split_2') {
@@ -2312,8 +1886,8 @@ class _HomeScreenState extends State<HomeScreen> {
             Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(height: 24, color: Colors.black),
-                Container(height: 24, color: Colors.black),
+                Container(height: 22, color: Colors.black),
+                Container(height: 22, color: Colors.black),
               ],
             ),
           ],
@@ -2324,6 +1898,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return filtered;
   }
 
+  // Video picture hamesha saaf aur clear dikhe
   Widget _buildVideoMediaChild() {
     if (_isSwitchingController) {
       return const Center(
@@ -2338,8 +1913,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_controller == null || !_controller!.value.isInitialized) {
       return const Center(
         child: Text(
-          'Tap + Clip to add video',
-          style: TextStyle(color: Colors.white54, fontSize: 12),
+          'Tap + Clip to load video',
+          style: TextStyle(color: Colors.white70, fontSize: 12),
         ),
       );
     }
@@ -2402,22 +1977,19 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Transform.scale(
                 scale: scale.clamp(0.5, 2.4),
                 child: Container(
-                  padding: const EdgeInsets.all(4),
+                  padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: isSelected ? Colors.amber : Colors.white54,
                       width: isSelected ? 2 : 1,
                     ),
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.file(
-                      _importedCustomStickerFile!,
-                      width: 66,
-                      height: 66,
-                      fit: BoxFit.cover,
-                    ),
+                  child: Image.file(
+                    _importedCustomStickerFile!,
+                    width: 64,
+                    height: 64,
+                    fit: BoxFit.cover,
                   ),
                 ),
               ),
@@ -2443,10 +2015,10 @@ class _HomeScreenState extends State<HomeScreen> {
               scale: scale.clamp(0.5, 2.4),
               child: item.isTextBadge
                   ? Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: item.color,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         item.label,
@@ -2457,14 +2029,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     )
-                  : Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(item.icon, color: item.color, size: 28),
-                    ),
+                  : Icon(item.icon, color: item.color, size: 30),
             ),
           ),
         );
@@ -2521,91 +2086,19 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildThumbnailBannerOverlay() {
-    if (!_thumbnailModeActive || !_showThumbnailBanner) {
-      return const SizedBox.shrink();
-    }
-    final titleText = _thumbnailTitleController.text.trim().isEmpty
-        ? 'BIG REVEAL!'
-        : _thumbnailTitleController.text.trim();
-
-    return Positioned.fill(
-      child: IgnorePointer(
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Align(
-            alignment: _thumbnailTitleAlign,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.redAccent,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    _thumbnailBadge,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Container(
-                  padding: _thumbnailHighlightBox
-                      ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4)
-                      : EdgeInsets.zero,
-                  decoration: _thumbnailHighlightBox
-                      ? BoxDecoration(
-                          color: Colors.amber,
-                          borderRadius: BorderRadius.circular(6),
-                        )
-                      : null,
-                  child: Text(
-                    titleText,
-                    style: TextStyle(
-                      color: _thumbnailHighlightBox ? Colors.black : Colors.amber,
-                      fontSize: _thumbnailFontSize,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildPreviewCanvas() {
-    final activeRatio = _thumbnailModeActive
-        ? _thumbnailSizes.firstWhere(
-            (r) => r.shortTag == _selectedRatio.shortTag,
-            orElse: () => _thumbnailSizes.first,
-          )
-        : _selectedRatio;
-
     return Center(
       child: AspectRatio(
-        aspectRatio: activeRatio.ratio,
+        aspectRatio: _selectedRatio.ratio,
         child: RepaintBoundary(
           key: _canvasBoundaryKey,
           child: Container(
             decoration: BoxDecoration(
               color: Colors.black,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: _thumbnailModeActive ? Colors.amber : Colors.white24,
-                width: _thumbnailModeActive ? 2.0 : 1.2,
-              ),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(6),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -2613,42 +2106,73 @@ class _HomeScreenState extends State<HomeScreen> {
                   _buildVideoMediaChild(),
                   _buildPipLayer(),
                   _buildStickerLayer(),
-                  if (_showOverlayText && _textInputController.text.trim().isNotEmpty)
+                  if (_showOverlayText &&
+                      _textInputController.text.trim().isNotEmpty)
                     Positioned(
                       left: 90 + _textOffset.dx,
-                      top: 85 + _textOffset.dy,
+                      top: 90 + _textOffset.dy,
                       child: GestureDetector(
                         onPanUpdate: (d) => setState(() => _textOffset += d.delta),
                         child: Container(
                           padding: _textHasBackground
-                              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
+                              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 3)
                               : EdgeInsets.zero,
                           decoration: _textHasBackground
                               ? BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.58),
-                                  borderRadius: BorderRadius.circular(6),
+                                  color: Colors.amber,
+                                  borderRadius: BorderRadius.circular(5),
                                 )
                               : null,
                           child: Text(
                             _textInputController.text.trim(),
                             style: TextStyle(
-                              color: _selectedTextColor,
+                              color: _textHasBackground
+                                  ? Colors.black
+                                  : _selectedTextColor,
                               fontSize: _textFontSize,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
                       ),
                     ),
-                  _buildThumbnailBannerOverlay(),
-                  if (_showSafeZone)
-                    IgnorePointer(
+                  if (_showLowerCaption &&
+                      _captionController.text.trim().isNotEmpty)
+                    Positioned(
+                      left: 90 + _captionOffset.dx,
+                      top: 130 + _captionOffset.dy,
+                      child: GestureDetector(
+                        onPanUpdate: (d) =>
+                            setState(() => _captionOffset += d.delta),
+                        child: Text(
+                          _captionController.text.trim(),
+                          style: TextStyle(
+                            color: Colors.amber.withValues(alpha: 0.9),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_thumbnailModeActive && _showThumbnailBanner)
+                    Positioned(
+                      top: 8,
+                      left: 8,
                       child: Container(
-                        margin: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          border: Border.all(
-                            color: Colors.cyanAccent.withValues(alpha: 0.55),
-                            width: 1,
+                          color: Colors.amber,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: Text(
+                          _thumbnailTitleController.text.trim().isEmpty
+                              ? 'THUMBNAIL'
+                              : _thumbnailTitleController.text.trim(),
+                          style: const TextStyle(
+                            color: Colors.black,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),
@@ -2673,80 +2197,138 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.aspect_ratio, color: Colors.amber, size: 16),
-              const SizedBox(width: 6),
+              const Icon(Icons.check, color: Colors.white70, size: 18),
+              const Spacer(),
+              const Text(
+                'Canvas',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: () => setState(() => _showToolDrawer = false),
+                child: const Icon(Icons.check, color: Colors.amber, size: 20),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Icon(Icons.skip_previous, color: Colors.white70, size: 20),
+              const SizedBox(width: 8),
+              const Icon(Icons.skip_next, color: Colors.white70, size: 20),
               Expanded(
-                child: Text(
-                  'Canvas: ${_selectedRatio.label} • ${_fitMode ? "Fit" : "Fill"}',
-                  style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
+                child: Slider(
+                  value: _cropZoomScale.clamp(0.7, 2.0),
+                  min: 0.7,
+                  max: 2.0,
+                  activeColor: Colors.amber,
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) => setState(() => _cropZoomScale = v),
                 ),
               ),
               IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+                onPressed: () => setState(() {
+                  _cropZoomScale = 1.0;
+                  _fitMode = true;
+                }),
+                icon: const Icon(Icons.crop_free, color: Colors.white70, size: 20),
               ),
             ],
           ),
           const SizedBox(height: 6),
           SizedBox(
-            height: 36,
+            height: 54,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              itemCount: _allRatios.length,
+              itemCount: _allRatios.length + 1,
               itemBuilder: (ctx, i) {
-                final opt = _allRatios[i];
-                final sel = opt.shortTag == _selectedRatio.shortTag;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    avatar: Icon(opt.platformIcon, size: 14, color: sel ? Colors.black : opt.platformColor),
-                    label: Text(opt.shortTag, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                    selected: sel,
-                    selectedColor: Colors.amber,
-                    backgroundColor: const Color(0xFF1F232E),
-                    onSelected: (_) => setState(() {
-                      _selectedRatio = opt;
-                      _fitMode = opt.shortTag != '16:9';
-                    }),
+                if (i == 0) {
+                  return GestureDetector(
+                    onTap: () => setState(() => _fitMode = !_fitMode),
+                    child: Container(
+                      width: 56,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                        color: _fitMode
+                            ? Colors.amber.withValues(alpha: 0.22)
+                            : const Color(0xFF1F232E),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _fitMode ? Colors.amber : Colors.white12,
+                        ),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.fit_screen, color: Colors.amber, size: 18),
+                          SizedBox(height: 2),
+                          Text(
+                            'Fit',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                final opt = _allRatios[i - 1];
+                final sel =
+                    !_fitMode && (_selectedRatio.ratio - opt.ratio).abs() < 0.02;
+                return GestureDetector(
+                  onTap: () => setState(() {
+                    _fitMode = false;
+                    _selectedRatio = opt;
+                  }),
+                  child: Container(
+                    width: 56,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      color: sel
+                          ? Colors.amber.withValues(alpha: 0.22)
+                          : const Color(0xFF1F232E),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: sel ? Colors.amber : Colors.white12,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(opt.platformIcon, color: opt.platformColor, size: 18),
+                        const SizedBox(height: 2),
+                        Text(
+                          opt.shortTag,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
             ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              ChoiceChip(
-                label: const Text('Fit', style: TextStyle(fontSize: 11)),
-                selected: _fitMode,
-                selectedColor: Colors.amber,
-                onSelected: (_) => setState(() => _fitMode = true),
-              ),
-              const SizedBox(width: 6),
-              ChoiceChip(
-                label: const Text('Fill', style: TextStyle(fontSize: 11)),
-                selected: !_fitMode,
-                selectedColor: Colors.amber,
-                onSelected: (_) => setState(() => _fitMode = false),
-              ),
-              const SizedBox(width: 8),
-              FilterChip(
-                label: const Text('Safe Zone', style: TextStyle(fontSize: 11)),
-                selected: _showSafeZone,
-                selectedColor: Colors.cyanAccent,
-                onSelected: (v) => setState(() => _showSafeZone = v),
-              ),
-            ],
           ),
         ],
       );
     } else if (_activeTool == 'Audio') {
       final filteredSongs =
           _curatedSongs.where((s) => s.language == _songLangFilter).toList();
-      final filteredSfx =
-          _sfxItems.where((s) => s.category == _sfxCategoryFilter).toList();
 
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2762,7 +2344,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       : 'Audio Studio',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    color: Colors.cyanAccent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               if (_selectedAudioLabel != null) ...[
@@ -2778,7 +2364,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 TextButton(
                   onPressed: _removeAudio,
-                  child: const Text('Remove', style: TextStyle(color: Colors.redAccent, fontSize: 11)),
+                  child: const Text('Remove',
+                      style: TextStyle(color: Colors.redAccent, fontSize: 11)),
                 ),
               ],
               IconButton(
@@ -2801,12 +2388,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     onSelected: (_) => setState(() => _audioSubTab = tab),
                   ),
                 ),
+              const Spacer(),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero, minimumSize: const Size(50, 24)),
+                onPressed: _pickPhoneAudioFile,
+                icon: const Icon(Icons.folder_open,
+                    size: 14, color: Colors.amber),
+                label: const Text('File',
+                    style: TextStyle(fontSize: 11, color: Colors.amber)),
+              ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           if (_audioSubTab == 'Songs')
             SizedBox(
-              height: 46,
+              height: 44,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 itemCount: filteredSongs.length,
@@ -2816,20 +2413,38 @@ class _HomeScreenState extends State<HomeScreen> {
                   return GestureDetector(
                     onTap: () => _selectPresetTrack(song.title),
                     child: Container(
-                      width: 145,
+                      width: 142,
                       margin: const EdgeInsets.only(right: 6),
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: sel ? song.accent.withValues(alpha: 0.22) : const Color(0xFF0E1015),
+                        color: sel
+                            ? song.accent.withValues(alpha: 0.22)
+                            : const Color(0xFF0E1015),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: sel ? song.accent : Colors.white12),
+                        border: Border.all(
+                            color: sel ? song.accent : Colors.white12),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                          Text(song.mood, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 9.5)),
+                          Text(
+                            song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            song.mood,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white54, fontSize: 9.5),
+                          ),
                         ],
                       ),
                     ),
@@ -2839,17 +2454,18 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           else if (_audioSubTab == 'SFX')
             SizedBox(
-              height: 44,
+              height: 42,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
-                itemCount: filteredSfx.length,
+                itemCount: _sfxItems.length,
                 itemBuilder: (ctx, i) {
-                  final sfx = filteredSfx[i];
+                  final sfx = _sfxItems[i];
                   return Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ActionChip(
                       avatar: Icon(sfx.icon, size: 15, color: sfx.color),
-                      label: Text(sfx.name, style: const TextStyle(fontSize: 10.5)),
+                      label:
+                          Text(sfx.name, style: const TextStyle(fontSize: 10.5)),
                       onPressed: () => _selectPresetTrack(sfx.name),
                     ),
                   );
@@ -2857,55 +2473,164 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             )
           else
-            Row(
-              children: [
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _isRecordingMic ? Colors.redAccent : Colors.greenAccent,
-                    foregroundColor: Colors.black,
-                  ),
-                  onPressed: _countdownSec > 0
-                      ? null
-                      : (_isRecordingMic ? _stopMicRecording : _startMicRecordingWithCountdown),
-                  icon: Icon(_isRecordingMic ? Icons.stop : Icons.mic, size: 16),
-                  label: Text(
-                    _countdownSec > 0 ? 'Starting in $_countdownSec...' : (_isRecordingMic ? 'Stop' : 'Record'),
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: _pickPhoneAudioFile,
-                  icon: const Icon(Icons.folder_open, size: 15, color: Colors.cyanAccent),
-                  label: const Text('Phone Audio', style: TextStyle(fontSize: 11, color: Colors.cyanAccent)),
-                ),
-              ],
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor:
+                    _isRecordingMic ? Colors.redAccent : Colors.greenAccent,
+                foregroundColor: Colors.black,
+              ),
+              onPressed: _countdownSec > 0
+                  ? null
+                  : (_isRecordingMic
+                      ? _stopMicRecording
+                      : _startMicRecordingWithCountdown),
+              icon: Icon(_isRecordingMic ? Icons.stop : Icons.mic, size: 16),
+              label: Text(
+                _countdownSec > 0
+                    ? 'Starting in $_countdownSec...'
+                    : (_isRecordingMic ? 'Stop Mic' : 'Record Voice'),
+                style:
+                    const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+              ),
             ),
         ],
       );
-    } else if (_activeTool == 'Effect') {
-      final items = _effectsList.where((e) => e.category == _effectCategory).toList();
-      final activeEff = _effectsList.firstWhere(
-        (e) => e.id == _selectedEffectId,
-        orElse: () => _effectsList.first,
-      );
-
+    } else if (_activeTool == 'Sticker') {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome, color: Colors.purpleAccent, size: 16),
+              const Icon(Icons.emoji_emotions_outlined,
+                  color: Colors.amber, size: 16),
               const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Effects: ${activeEff.name}',
-                  style: const TextStyle(color: Colors.purpleAccent, fontSize: 12, fontWeight: FontWeight.bold),
+              const Expanded(
+                child: Text('Stickers & GIF',
+                    style: TextStyle(
+                        color: Colors.amber,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold)),
+              ),
+              TextButton(
+                onPressed: _pickCustomStickerFromGallery,
+                child: const Text('+ Gallery',
+                    style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          SizedBox(
+            height: 40,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _stickersList.length,
+              itemBuilder: (ctx, i) {
+                final st = _stickersList[i];
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    avatar: Icon(st.icon, size: 15, color: st.color),
+                    label:
+                        Text(st.label, style: const TextStyle(fontSize: 10.5)),
+                    onPressed: () => setState(() {
+                      _addedStickers.add(st.id);
+                      _stickerOffsets.putIfAbsent(st.id, () => Offset.zero);
+                      _stickerScales.putIfAbsent(st.id, () => 1.0);
+                      _selectedStickerId = st.id;
+                    }),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Text') {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.text_fields, color: Colors.greenAccent, size: 16),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text('Text & Caption',
+                    style: TextStyle(
+                        color: Colors.greenAccent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold)),
+              ),
+              Switch(
+                value: _showOverlayText,
+                activeThumbColor: Colors.greenAccent,
+                onChanged: (v) => setState(() => _showOverlayText = v),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          TextField(
+            controller: _textInputController,
+            style: const TextStyle(color: Colors.white, fontSize: 12),
+            decoration: const InputDecoration(
+                isDense: true, border: OutlineInputBorder()),
+            onChanged: (_) => setState(() => _showOverlayText = true),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (final col in _textColors)
+                GestureDetector(
+                  onTap: () => setState(() {
+                    _selectedTextColor = col;
+                    _showOverlayText = true;
+                  }),
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    margin: const EdgeInsets.only(right: 6),
+                    decoration: BoxDecoration(
+                      color: col,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white38),
+                    ),
+                  ),
                 ),
+            ],
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Effect') {
+      final items =
+          _effectsList.where((e) => e.category == _effectCategory).toList();
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome,
+                  color: Colors.purpleAccent, size: 16),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text('Effects',
+                    style: TextStyle(
+                        color: Colors.purpleAccent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold)),
               ),
               TextButton(
                 onPressed: () => setState(() => _selectedEffectId = 'none'),
-                child: const Text('Clear', style: TextStyle(color: Colors.amber, fontSize: 11)),
+                child: const Text('Clear',
+                    style: TextStyle(color: Colors.amber, fontSize: 11)),
               ),
               IconButton(
                 padding: EdgeInsets.zero,
@@ -2932,9 +2657,9 @@ class _HomeScreenState extends State<HomeScreen> {
               }).toList(),
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 4),
           SizedBox(
-            height: 50,
+            height: 46,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: items.length,
@@ -2944,22 +2669,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 return GestureDetector(
                   onTap: () => setState(() {
                     _selectedEffectId = eff.id;
-                    _effectIntensity = eff.defaultStrength == 0 ? 0.85 : eff.defaultStrength;
+                    _effectIntensity =
+                        eff.defaultStrength == 0 ? 0.85 : eff.defaultStrength;
                     _effectStartMs = _cursorMs;
                   }),
                   child: Container(
                     width: 82,
                     margin: const EdgeInsets.only(right: 6),
                     decoration: BoxDecoration(
-                      color: sel ? eff.color.withValues(alpha: 0.24) : const Color(0xFF0E1015),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: sel ? eff.color : Colors.white12),
+                      color: sel
+                          ? eff.color.withValues(alpha: 0.24)
+                          : const Color(0xFF0E1015),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                          color: sel ? eff.color : Colors.white12),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(eff.icon, color: eff.color, size: 17),
-                        Text(eff.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 10)),
+                        Icon(eff.icon, color: eff.color, size: 16),
+                        Text(
+                          eff.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 10),
+                        ),
                       ],
                     ),
                   ),
@@ -2975,12 +2710,16 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.filter_vintage, color: Colors.pinkAccent, size: 16),
+              const Icon(Icons.filter_vintage,
+                  color: Colors.pinkAccent, size: 16),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   'Filter: ${_filters[_selectedFilterIndex].name}',
-                  style: const TextStyle(color: Colors.pinkAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                      color: Colors.pinkAccent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold),
                 ),
               ),
               IconButton(
@@ -2999,7 +2738,8 @@ class _HomeScreenState extends State<HomeScreen> {
               itemBuilder: (ctx, i) => Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: ChoiceChip(
-                  label: Text(_filters[i].name, style: const TextStyle(fontSize: 11)),
+                  label:
+                      Text(_filters[i].name, style: const TextStyle(fontSize: 11)),
                   selected: _selectedFilterIndex == i,
                   selectedColor: Colors.pinkAccent,
                   onSelected: (_) => setState(() => _selectedFilterIndex = i),
@@ -3009,140 +2749,51 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       );
-    } else if (_activeTool == 'Sticker') {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    } else if (_activeTool == 'PIP') {
+      content = Row(
         children: [
-          Row(
-            children: [
-              const Icon(Icons.emoji_emotions_outlined, color: Colors.amber, size: 16),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text('Stickers & GIF', style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold)),
-              ),
-              TextButton(
-                onPressed: _pickCustomStickerFromGallery,
-                child: const Text('+ Gallery', style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
-              ),
-              if (_selectedStickerId != null)
-                TextButton(
-                  onPressed: () {
-                    final id = _selectedStickerId!;
-                    setState(() {
-                      _addedStickers.remove(id);
-                      _selectedStickerId = null;
-                    });
-                  },
-                  child: const Text('Del', style: TextStyle(color: Colors.redAccent, fontSize: 11)),
-                ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          SizedBox(
-            height: 42,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _stickersList.length,
-              itemBuilder: (ctx, i) {
-                final st = _stickersList[i];
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(
-                    avatar: Icon(st.icon, size: 15, color: st.color),
-                    label: Text(st.label, style: const TextStyle(fontSize: 10.5)),
-                    onPressed: () => setState(() {
-                      _addedStickers.add(st.id);
-                      _stickerOffsets.putIfAbsent(st.id, () => Offset.zero);
-                      _stickerScales.putIfAbsent(st.id, () => 1.0);
-                      _selectedStickerId = st.id;
-                    }),
-                  ),
-                );
-              },
-            ),
+          ActionChip(
+              label: const Text('Photo PIP', style: TextStyle(fontSize: 11)),
+              onPressed: _pickPipImage),
+          const SizedBox(width: 6),
+          ActionChip(
+              label: const Text('Video PIP', style: TextStyle(fontSize: 11)),
+              onPressed: _pickPipVideo),
+          if (_pipMediaFile != null) ...[
+            const SizedBox(width: 6),
+            TextButton(
+                onPressed: _clearPip,
+                child: const Text('Clear',
+                    style: TextStyle(color: Colors.redAccent, fontSize: 11))),
+          ],
+          const Spacer(),
+          IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onPressed: () => setState(() => _showToolDrawer = false),
+            icon: const Icon(Icons.close, color: Colors.white54, size: 16),
           ),
         ],
       );
-    } else if (_activeTool == 'Text') {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    } else if (_activeTool == 'Cut' ||
+        _activeTool == 'Trim' ||
+        _activeTool == 'Split' ||
+        _activeTool == 'Delete') {
+      content = Wrap(
+        spacing: 6,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.text_fields, color: Colors.greenAccent, size: 16),
-              const SizedBox(width: 6),
-              const Expanded(child: Text('Text & Caption', style: TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold))),
-              Switch(
-                value: _showOverlayText,
-                activeThumbColor: Colors.greenAccent,
-                onChanged: (v) => setState(() => _showOverlayText = v),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          TextField(
-            controller: _textInputController,
-            style: const TextStyle(color: Colors.white, fontSize: 12),
-            decoration: const InputDecoration(isDense: true, border: OutlineInputBorder()),
-            onChanged: (_) => setState(() => _showOverlayText = true),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              for (final col in _textColors)
-                GestureDetector(
-                  onTap: () => setState(() {
-                    _selectedTextColor = col;
-                    _showOverlayText = true;
-                  }),
-                  child: Container(
-                    width: 20,
-                    height: 20,
-                    margin: const EdgeInsets.only(right: 6),
-                    decoration: BoxDecoration(color: col, shape: BoxShape.circle, border: Border.all(color: Colors.white38)),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      );
-    } else if (_activeTool == 'Cut' || _activeTool == 'Trim' || _activeTool == 'Precut' || _activeTool == 'Split' || _activeTool == 'Delete') {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.content_cut, color: Colors.redAccent, size: 16),
-              const SizedBox(width: 6),
-              Expanded(child: Text('Clip Edit • ${_formatSec(_cursorMs)}', style: const TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold))),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          Wrap(
-            spacing: 6,
-            children: [
-              ActionChip(label: const Text('Split', style: TextStyle(fontSize: 11)), onPressed: _splitAtCursor),
-              ActionChip(label: const Text('Cut 1.5s', style: TextStyle(fontSize: 11)), onPressed: () => _cutMiddleSliceAtCursor(sliceMs: 1500.0)),
-              ActionChip(label: const Text('Trim In', style: TextStyle(fontSize: 11)), onPressed: _setTrimInAtCursor),
-              ActionChip(label: const Text('Trim Out', style: TextStyle(fontSize: 11)), onPressed: _setTrimOutAtCursor),
-              ActionChip(label: const Text('Delete', style: TextStyle(fontSize: 11)), onPressed: _deleteSelectedSegment),
-            ],
-          ),
+          ActionChip(
+              label: const Text('Split', style: TextStyle(fontSize: 11)),
+              onPressed: _splitAtCursor),
+          ActionChip(
+              label: const Text('Trim In', style: TextStyle(fontSize: 11)),
+              onPressed: _setTrimInAtCursor),
+          ActionChip(
+              label: const Text('Trim Out', style: TextStyle(fontSize: 11)),
+              onPressed: _setTrimOutAtCursor),
+          ActionChip(
+              label: const Text('Delete Clip', style: TextStyle(fontSize: 11)),
+              onPressed: _deleteSelectedSegment),
         ],
       );
     } else if (_activeTool == 'Volume' || _activeTool == 'Voice Effect') {
@@ -3155,44 +2806,31 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Volume: ${_volumePercent.round()}% ${_isCurrentClipMuted ? "• Muted" : ""}',
-                  style: const TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                  'Volume: ${_volumePercent.round()}% ${_isCurrentClipMuted ? "• Mute Clip" : ""}',
+                  style: const TextStyle(
+                      color: Colors.greenAccent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold),
                 ),
               ),
               TextButton(
-                onPressed: () async {
-                  if (_currentSegment != null) {
-                    setState(() => _currentSegment!.isMuted = !_currentSegment!.isMuted);
-                    await _applyAudioSettingsToPlayer();
-                  }
-                },
-                child: Text(_isCurrentClipMuted ? 'Unmute' : 'Mute', style: const TextStyle(color: Colors.amber, fontSize: 11)),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+                onPressed: _toggleMuteCurrentClip,
+                child: Text(
+                  _isCurrentClipMuted ? 'Unmute Clip' : 'Mute Clip',
+                  style: const TextStyle(color: Colors.amber, fontSize: 11),
+                ),
               ),
             ],
           ),
-          Row(
-            children: [
-              const Text('0%', style: TextStyle(color: Colors.white54, fontSize: 10)),
-              Expanded(
-                child: Slider(
-                  value: _volumePercent.clamp(0.0, 200.0),
-                  min: 0.0,
-                  max: 200.0,
-                  activeColor: Colors.greenAccent,
-                  onChanged: (v) async {
-                    setState(() => _volumePercent = v);
-                    await _applyAudioSettingsToPlayer();
-                  },
-                ),
-              ),
-              const Text('200%', style: TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.bold)),
-            ],
+          Slider(
+            value: _volumePercent.clamp(0.0, 200.0),
+            min: 0.0,
+            max: 200.0,
+            activeColor: Colors.greenAccent,
+            onChanged: (v) async {
+              setState(() => _volumePercent = v);
+              await _applyAudioSettingsToPlayer();
+            },
           ),
         ],
       );
@@ -3200,269 +2838,129 @@ class _HomeScreenState extends State<HomeScreen> {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.speed, color: Colors.orangeAccent, size: 16),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Speed: ${_playbackSpeed.toStringAsFixed(2)}x (0.25x – 4.0x)',
-                  style: const TextStyle(color: Colors.orangeAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
+          Text(
+            'Speed: ${_playbackSpeed.toStringAsFixed(2)}x',
+            style: const TextStyle(
+                color: Colors.orangeAccent,
+                fontSize: 12,
+                fontWeight: FontWeight.bold),
           ),
-          Row(
-            children: [
-              const Text('0.25x', style: TextStyle(color: Colors.white54, fontSize: 10)),
-              Expanded(
-                child: Slider(
-                  value: _playbackSpeed.clamp(0.25, 4.0),
-                  min: 0.25,
-                  max: 4.0,
-                  activeColor: Colors.orangeAccent,
-                  onChanged: (v) async {
-                    setState(() => _playbackSpeed = v);
-                    await _applyAudioSettingsToPlayer();
-                  },
-                ),
-              ),
-              const Text('4.0x', style: TextStyle(color: Colors.orangeAccent, fontSize: 10, fontWeight: FontWeight.bold)),
-            ],
+          Slider(
+            value: _playbackSpeed.clamp(0.25, 4.0),
+            min: 0.25,
+            max: 4.0,
+            activeColor: Colors.orangeAccent,
+            onChanged: (v) async {
+              setState(() => _playbackSpeed = v);
+              await _applyAudioSettingsToPlayer();
+            },
           ),
         ],
       );
     } else if (_activeTool == 'Background') {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.wallpaper, color: Colors.amber, size: 16),
-              const SizedBox(width: 6),
-              const Expanded(child: Text('Background', style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold))),
-              TextButton(
-                onPressed: _pickCustomBackgroundFromGallery,
-                child: const Text('+ Photo BG', style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
+      content = SizedBox(
+        height: 40,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: _backgrounds.length,
+          itemBuilder: (ctx, i) => GestureDetector(
+            onTap: () => setState(() {
+              _useCustomBgImage = false;
+              _selectedBgIndex = i;
+            }),
+            child: Container(
+              width: 52,
+              margin: const EdgeInsets.only(right: 6),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: _backgrounds[i].colors),
+                borderRadius: BorderRadius.circular(8),
               ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          SizedBox(
-            height: 36,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _backgrounds.length,
-              itemBuilder: (ctx, i) => GestureDetector(
-                onTap: () => setState(() {
-                  _useCustomBgImage = false;
-                  _selectedBgIndex = i;
-                }),
-                child: Container(
-                  width: 54,
-                  margin: const EdgeInsets.only(right: 6),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: _backgrounds[i].colors),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: !_useCustomBgImage && _selectedBgIndex == i ? Colors.amber : Colors.white24),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(_backgrounds[i].name, style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold)),
-                ),
+              alignment: Alignment.center,
+              child: Text(
+                _backgrounds[i].name,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold),
               ),
             ),
           ),
-        ],
-      );
-    } else if (_activeTool == 'PIP') {
-      content = Row(
-        children: [
-          ActionChip(label: const Text('Photo PIP', style: TextStyle(fontSize: 11)), onPressed: _pickPipImage),
-          const SizedBox(width: 6),
-          ActionChip(label: const Text('Video PIP', style: TextStyle(fontSize: 11)), onPressed: _pickPipVideo),
-          if (_pipMediaFile != null) ...[
-            const SizedBox(width: 6),
-            TextButton(onPressed: _clearPip, child: const Text('Clear', style: TextStyle(color: Colors.redAccent, fontSize: 11))),
-          ],
-          const Spacer(),
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            onPressed: () => setState(() => _showToolDrawer = false),
-            icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-          ),
-        ],
+        ),
       );
     } else if (_activeTool == 'Animation') {
       final items = _animPresets.where((a) => a.category == _animTab).toList();
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              for (final t in ['In', 'Out', 'Combo', 'Loop'])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(t, style: const TextStyle(fontSize: 10.5)),
-                    selected: _animTab == t,
-                    selectedColor: Colors.pinkAccent,
-                    onSelected: (_) => setState(() => _animTab = t),
-                  ),
-                ),
-              const Spacer(),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          SizedBox(
-            height: 36,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: items.length,
-              itemBuilder: (ctx, i) => Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  label: Text(items[i].name, style: const TextStyle(fontSize: 10.5)),
-                  selected: false,
-                  onSelected: (_) => setState(() {
-                    if (_animTab == 'In') _selectedInAnim = items[i].id;
-                    if (_animTab == 'Out') _selectedOutAnim = items[i].id;
-                    if (_animTab == 'Combo') _selectedComboAnim = items[i].id;
-                    if (_animTab == 'Loop') _selectedLoopAnim = items[i].id;
-                  }),
-                ),
-              ),
+      content = SizedBox(
+        height: 36,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: items.length,
+          itemBuilder: (ctx, i) => Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ChoiceChip(
+              label: Text(items[i].name, style: const TextStyle(fontSize: 10.5)),
+              selected: false,
+              onSelected: (_) => setState(() {
+                if (_animTab == 'In') _selectedInAnim = items[i].id;
+                if (_animTab == 'Out') _selectedOutAnim = items[i].id;
+                if (_animTab == 'Combo') _selectedComboAnim = items[i].id;
+                if (_animTab == 'Loop') _selectedLoopAnim = items[i].id;
+              }),
             ),
           ),
-        ],
+        ),
       );
     } else if (_activeTool == 'Crop' || _activeTool == 'Rotate') {
       content = Wrap(
         spacing: 6,
         children: [
-          ActionChip(label: const Text('Rotate 90°', style: TextStyle(fontSize: 11)), onPressed: _rotate90Right),
-          ActionChip(label: const Text('Flip H', style: TextStyle(fontSize: 11)), onPressed: _toggleFlipHorizontal),
-          ActionChip(label: const Text('Flip V', style: TextStyle(fontSize: 11)), onPressed: _toggleFlipVertical),
           ActionChip(
-            label: const Text('Reset', style: TextStyle(fontSize: 11)),
-            onPressed: () => setState(() {
-              _cropZoomScale = 1.0;
-              _quarterTurns = 0;
-              _flipHorizontal = false;
-              _flipVertical = false;
-            }),
-          ),
+              label: const Text('Rotate 90°', style: TextStyle(fontSize: 11)),
+              onPressed: _rotate90Right),
+          ActionChip(
+              label: const Text('Flip H', style: TextStyle(fontSize: 11)),
+              onPressed: _toggleFlipHorizontal),
+          ActionChip(
+              label: const Text('Flip V', style: TextStyle(fontSize: 11)),
+              onPressed: _toggleFlipVertical),
         ],
       );
-    } else if (_activeTool == 'Duplicate' || _activeTool == 'Freeze' || _activeTool == 'Capture') {
+    } else if (_activeTool == 'Duplicate' ||
+        _activeTool == 'Freeze' ||
+        _activeTool == 'Capture') {
       content = Row(
         children: [
-          ActionChip(label: const Text('Duplicate', style: TextStyle(fontSize: 11)), onPressed: _duplicateCurrentClip),
+          ActionChip(
+              label: const Text('Duplicate', style: TextStyle(fontSize: 11)),
+              onPressed: _duplicateCurrentClip),
           const SizedBox(width: 6),
-          ActionChip(label: const Text('Freeze 2s', style: TextStyle(fontSize: 11)), onPressed: _createFreezeAtCursor),
+          ActionChip(
+              label: const Text('Freeze 2s', style: TextStyle(fontSize: 11)),
+              onPressed: _createFreezeAtCursor),
           const SizedBox(width: 6),
-          ActionChip(label: const Text('Capture', style: TextStyle(fontSize: 11)), onPressed: () => _captureCanvasFrame(saveToGallery: true)),
-          const Spacer(),
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            onPressed: () => setState(() => _showToolDrawer = false),
-            icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-          ),
+          ActionChip(
+              label: const Text('Capture', style: TextStyle(fontSize: 11)),
+              onPressed: () => _captureCanvasFrame(saveToGallery: true)),
         ],
       );
     } else if (_activeTool == 'Thumbnail') {
-      content = Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _thumbnailTitleController,
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
-                  decoration: const InputDecoration(isDense: true, hintText: 'Thumbnail title...', border: OutlineInputBorder()),
-                  onChanged: (_) => setState(() {
-                    _thumbnailModeActive = true;
-                    _showThumbnailBanner = true;
-                  }),
-                ),
-              ),
-              const SizedBox(width: 6),
-              TextButton(onPressed: _saveThumbnailImage, child: const Text('Save', style: TextStyle(color: Colors.amber))),
-            ],
-          ),
-        ],
-      );
-    } else if (_activeTool == 'Magic Director') {
-      final plan = _buildMagicDirectorPlan();
-      content = SizedBox(
-        height: 40,
-        child: ListView.builder(
-          scrollDirection: Axis.horizontal,
-          itemCount: plan.length,
-          itemBuilder: (ctx, i) => Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ActionChip(
-              avatar: Icon(plan[i].icon, size: 15, color: plan[i].color),
-              label: Text(plan[i].title, style: const TextStyle(fontSize: 10.5)),
-              onPressed: () => _applyDirectorRecommendation(plan[i]),
-            ),
-          ),
-        ),
-      );
-    } else if (_activeTool == 'Mistake Doctor') {
-      final issues = _buildMistakeDoctorList();
-      content = SizedBox(
-        height: 40,
-        child: ListView.builder(
-          scrollDirection: Axis.horizontal,
-          itemCount: issues.length,
-          itemBuilder: (ctx, i) => Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ActionChip(
-              label: Text(issues[i].fixLabel, style: const TextStyle(fontSize: 10.5)),
-              onPressed: () => _fixMistakeWithOneTap(issues[i]),
-            ),
-          ),
-        ),
-      );
-    } else if (_activeTool == 'Story Maker') {
       content = Row(
         children: [
-          const Expanded(child: Text('Story Maker Order', style: TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold))),
-          ActionChip(label: const Text('Arrange', style: TextStyle(fontSize: 11)), onPressed: _arrangeStoryClipsInOrder),
-        ],
-      );
-    } else if (_activeTool == 'Emotion Sound') {
-      content = SizedBox(
-        height: 40,
-        child: ListView.builder(
-          scrollDirection: Axis.horizontal,
-          itemCount: _emotionSoundOptions.length,
-          itemBuilder: (ctx, i) => Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ActionChip(
-              label: Text(_emotionSoundOptions[i].emotionLabel, style: const TextStyle(fontSize: 10.5)),
-              onPressed: () => _applyEmotionSoundOption(_emotionSoundOptions[i]),
+          Expanded(
+            child: TextField(
+              controller: _thumbnailTitleController,
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+              decoration: const InputDecoration(
+                  isDense: true, border: OutlineInputBorder()),
+              onChanged: (_) => setState(() {
+                _thumbnailModeActive = true;
+                _showThumbnailBanner = true;
+              }),
             ),
           ),
-        ),
+          TextButton(
+              onPressed: _saveThumbnailImage,
+              child: const Text('Save', style: TextStyle(color: Colors.amber))),
+        ],
       );
     } else {
       content = const SizedBox.shrink();
@@ -3479,96 +2977,159 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildTimelineStrip() {
+  // Video ki tarah + clip button, Mute Clip button, aur right side mein clip thumbnails + playhead
+  Widget _buildTimelineRow() {
     final totalMs = _totalTimelineMs;
-    final clampedCursor = _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
+    final clampedCursor =
+        _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
 
     return Container(
+      color: const Color(0xFF111319),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: const BoxDecoration(
-        color: Color(0xFF101218),
-        border: Border(top: BorderSide(color: Colors.white10)),
-      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              Text(
-                '${_formatClock(clampedCursor)} / ${_formatClock(totalMs)} • ${_playbackSpeed.toStringAsFixed(2)}x',
-                style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w600),
-              ),
-              const Spacer(),
               InkWell(
                 onTap: _addVideoClip,
+                borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: Colors.amber, borderRadius: BorderRadius.circular(12)),
-                  child: const Row(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF3B30),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.add, color: Colors.white, size: 22),
+                ),
+              ),
+              const SizedBox(width: 10),
+              InkWell(
+                onTap: _toggleMuteCurrentClip,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.add, size: 14, color: Colors.black),
-                      SizedBox(width: 2),
-                      Text('Clip', style: TextStyle(color: Colors.black, fontSize: 10.5, fontWeight: FontWeight.bold)),
+                      Icon(
+                        _isCurrentClipMuted
+                            ? Icons.volume_off
+                            : Icons.volume_up,
+                        color: _isCurrentClipMuted
+                            ? Colors.amber
+                            : Colors.white70,
+                        size: 20,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Mute Clip',
+                        style: TextStyle(
+                          color: _isCurrentClipMuted
+                              ? Colors.amber
+                              : Colors.white70,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _segments.isEmpty
+                    ? const Text(
+                        'Tap + to add video clip',
+                        style: TextStyle(color: Colors.white54, fontSize: 11),
+                      )
+                    : SizedBox(
+                        height: 44,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _segments.length,
+                          itemBuilder: (ctx, i) {
+                            final seg = _segments[i];
+                            final sel = i == _selectedSegmentIndex;
+                            return GestureDetector(
+                              onTap: () => _selectSegmentAtIndex(i),
+                              child: Container(
+                                width: (seg.durationMs / 1000.0 * 14.0)
+                                    .clamp(62.0, 150.0),
+                                margin: const EdgeInsets.only(right: 4),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: sel
+                                      ? Colors.amber.withValues(alpha: 0.2)
+                                      : const Color(0xFF1E222D),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: sel ? Colors.amber : Colors.white24,
+                                    width: sel ? 1.6 : 1.0,
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      seg.isFreeze
+                                          ? 'Freeze ${i + 1}'
+                                          : 'Clip ${i + 1}${seg.isMuted ? " • Mute" : ""}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    Text(
+                                      _formatSec(seg.durationMs),
+                                      style: const TextStyle(
+                                          color: Colors.white70, fontSize: 9.5),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+              ),
             ],
           ),
-          const SizedBox(height: 6),
           if (_segments.isNotEmpty) ...[
-            SizedBox(
-              height: 36,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: _segments.length,
-                itemBuilder: (ctx, i) {
-                  final seg = _segments[i];
-                  final sel = i == _selectedSegmentIndex;
-                  return GestureDetector(
-                    onTap: () => _selectSegmentAtIndex(i),
-                    child: Container(
-                      width: (seg.durationMs / 1000.0 * 24.0).clamp(64.0, 180.0),
-                      margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: sel ? Colors.amber.withValues(alpha: 0.22) : const Color(0xFF1C202B),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: sel ? Colors.amber : Colors.white12, width: sel ? 1.8 : 1.0),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            seg.isFreeze
-                                ? 'Freeze ${i + 1}'
-                                : 'Clip ${i + 1}${seg.isMuted ? " (Mute)" : ""}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold),
-                          ),
-                          Text(_formatSec(seg.durationMs), style: const TextStyle(color: Colors.white54, fontSize: 9.5)),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            Slider(
-              value: clampedCursor,
-              min: 0.0,
-              max: totalMs > 0 ? totalMs : 1.0,
-              activeColor: Colors.amber,
-              inactiveColor: Colors.white24,
-              onChangeStart: (_) => _isDraggingTimeline = true,
-              onChanged: (v) => _previewCursorDuringDrag(v),
-              onChangeEnd: (v) async {
-                _isDraggingTimeline = false;
-                await _commitSeekToCursor(v, selectSegment: true);
-              },
+            Row(
+              children: [
+                Text(
+                  _formatClock(clampedCursor),
+                  style: const TextStyle(color: Colors.white70, fontSize: 10),
+                ),
+                Expanded(
+                  child: Slider(
+                    value: clampedCursor,
+                    min: 0.0,
+                    max: totalMs > 0 ? totalMs : 1.0,
+                    activeColor: Colors.amber,
+                    inactiveColor: Colors.white24,
+                    onChangeStart: (_) => _isDraggingTimeline = true,
+                    onChanged: (v) => _previewCursorDuringDrag(v),
+                    onChangeEnd: (v) async {
+                      _isDraggingTimeline = false;
+                      await _commitSeekToCursor(v, selectSegment: true);
+                    },
+                  ),
+                ),
+                Text(
+                  _formatClock(totalMs),
+                  style: const TextStyle(color: Colors.white70, fontSize: 10),
+                ),
+              ],
             ),
           ],
         ],
@@ -3578,7 +3139,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildBottomToolsBar() {
     return Container(
-      height: 62,
+      height: 60,
       decoration: const BoxDecoration(
         color: Color(0xFF0E1015),
         border: Border(top: BorderSide(color: Colors.white12)),
@@ -3590,7 +3151,7 @@ class _HomeScreenState extends State<HomeScreen> {
         itemBuilder: (ctx, i) {
           final tool = _bottomTools[i];
           final active = _showToolDrawer && _activeTool == tool.id;
-          final color = tool.accentColor ?? Colors.white70;
+          final color = tool.accentColor ?? Colors.white;
           return GestureDetector(
             onTap: () => setState(() {
               if (_activeTool == tool.id && _showToolDrawer) {
@@ -3601,25 +3162,28 @@ class _HomeScreenState extends State<HomeScreen> {
               }
             }),
             child: Container(
-              width: 64,
+              width: 62,
               margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
               decoration: BoxDecoration(
-                color: active ? color.withValues(alpha: 0.18) : Colors.transparent,
+                color: active
+                    ? color.withValues(alpha: 0.18)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(8),
                 border: active ? Border.all(color: color, width: 1.2) : null,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(tool.icon, size: 20, color: active ? color : Colors.white70),
-                  const SizedBox(height: 3),
+                  Icon(tool.icon,
+                      size: 20, color: active ? color : Colors.white),
+                  const SizedBox(height: 2),
                   Text(
                     tool.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 10,
-                      color: active ? Colors.white : Colors.white60,
+                      color: active ? Colors.amber : Colors.white70,
                       fontWeight: active ? FontWeight.bold : FontWeight.normal,
                     ),
                   ),
@@ -3634,10 +3198,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildVideoEditorView() {
     final isPlaying = _controller?.value.isPlaying ?? false;
-    final activeEff = _effectsList.firstWhere(
-      (e) => e.id == _selectedEffectId,
-      orElse: () => _effectsList.first,
-    );
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0B0E),
@@ -3645,19 +3205,33 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: const Color(0xFF12141A),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.home, color: Colors.white),
+          icon: const Icon(Icons.home_outlined, color: Colors.white),
           onPressed: () => setState(() => _mode = _StudioMode.hub),
         ),
-        title: const Text(
-          'ZapCut • No Watermark',
-          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+        title: const Row(
+          children: [
+            Icon(Icons.flash_on, color: Colors.amber, size: 18),
+            SizedBox(width: 4),
+            Text(
+              'ZapCut',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
         ),
         actions: [
           DropdownButton<String>(
             value: _selectedExportRes,
             dropdownColor: const Color(0xFF1C202B),
             underline: const SizedBox.shrink(),
-            style: const TextStyle(color: Colors.amber, fontSize: 11.5, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              color: Colors.cyanAccent,
+              fontSize: 11.5,
+              fontWeight: FontWeight.bold,
+            ),
             items: const [
               DropdownMenuItem(value: '720p', child: Text('720p')),
               DropdownMenuItem(value: '1080p', child: Text('1080p')),
@@ -3666,18 +3240,31 @@ class _HomeScreenState extends State<HomeScreen> {
               if (v != null) setState(() => _selectedExportRes = v);
             },
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           TextButton(
             onPressed: _isSaving ? null : _exportVideo,
             child: _isSaving
                 ? const SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.amber),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.amber),
                   )
-                : const Text(
-                    'Export',
-                    style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 13),
+                : Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.amber,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'Export',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
           ),
         ],
@@ -3690,69 +3277,105 @@ class _HomeScreenState extends State<HomeScreen> {
               color: Colors.amber.withValues(alpha: 0.16),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               child: Text(
-                '$_exportStatusText • Est: ${_estimateExportSizeMb()}',
+                _exportStatusText,
                 style: const TextStyle(color: Colors.amber, fontSize: 11),
               ),
             ),
           Expanded(
-            child: Stack(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: _buildPreviewCanvas(),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            color: const Color(0xFF0E1015),
+            child: Row(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  child: _buildPreviewCanvas(),
-                ),
-                Positioned(
-                  top: 12,
-                  left: 16,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '${_selectedRatio.shortTag} • Vol ${_volumePercent.round()}% • Effects: ${activeEff.name}',
-                      style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
-                    ),
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: _undoStack.isEmpty ? null : _undoEdit,
+                  icon: Icon(
+                    Icons.undo,
+                    color: _undoStack.isEmpty ? Colors.white24 : Colors.white70,
+                    size: 20,
                   ),
                 ),
-                Positioned(
-                  bottom: 12,
-                  right: 16,
-                  child: FloatingActionButton.small(
-                    backgroundColor: Colors.amber,
-                    onPressed: () async {
-                      if (_segments.isEmpty) {
-                        await _addVideoClip();
-                        return;
-                      }
-                      final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
-                      await _ensureControllerForSegment(
-                        idx,
-                        seekLocalMs: _controller?.value.position.inMilliseconds.toDouble(),
-                      );
-                      if (_controller == null || !_controller!.value.isInitialized) return;
+                const SizedBox(width: 16),
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: _redoStack.isEmpty ? null : _redoEdit,
+                  icon: Icon(
+                    Icons.redo,
+                    color: _redoStack.isEmpty ? Colors.white24 : Colors.white70,
+                    size: 20,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () async {
+                    if (_segments.isEmpty) {
+                      await _addVideoClip();
+                      return;
+                    }
+                    final idx =
+                        _selectedSegmentIndex.clamp(0, _segments.length - 1);
+                    await _ensureControllerForSegment(
+                      idx,
+                      seekLocalMs:
+                          _controller?.value.position.inMilliseconds.toDouble(),
+                    );
+                    if (_controller == null || !_controller!.value.isInitialized) {
+                      return;
+                    }
 
-                      if (_controller!.value.isPlaying) {
-                        await _controller!.pause();
-                        await _audioPlayer.pause();
-                      } else {
-                        await _applyAudioSettingsToPlayer();
-                        await _controller!.play();
-                        if (_attachedAudioFile != null && _attachedAudioFile!.existsSync()) {
-                          await _audioPlayer.resume();
-                        }
+                    if (_controller!.value.isPlaying) {
+                      await _controller!.pause();
+                      await _audioPlayer.pause();
+                    } else {
+                      await _applyAudioSettingsToPlayer();
+                      await _controller!.play();
+                      if (_attachedAudioFile != null &&
+                          _attachedAudioFile!.existsSync()) {
+                        await _audioPlayer.resume();
                       }
-                      setState(() {});
-                    },
-                    child: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: Colors.black),
+                    }
+                    setState(() {});
+                  },
+                  icon: Icon(
+                    isPlaying ? Icons.pause : Icons.play_arrow,
+                    color: Colors.amber,
+                    size: 26,
                   ),
+                ),
+                const Spacer(),
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => setState(() => _fitMode = !_fitMode),
+                  icon: const Icon(Icons.open_in_full,
+                      color: Colors.white70, size: 18),
+                ),
+                const SizedBox(width: 12),
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => setState(() {
+                    _activeTool = 'Canvas';
+                    _showToolDrawer = true;
+                  }),
+                  icon: const Icon(Icons.crop_free,
+                      color: Colors.cyanAccent, size: 19),
                 ),
               ],
             ),
           ),
           _buildToolDrawer(),
-          _buildTimelineStrip(),
+          _buildTimelineRow(),
           _buildBottomToolsBar(),
         ],
       ),
@@ -3760,13 +3383,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildPhotoEditorView() {
-    final ratioOpt = _allRatios[_photoRatioIndex.clamp(0, _allRatios.length - 1)];
-    final filterPreset = _filters[_photoFilterIndex.clamp(0, _filters.length - 1)];
-    final blendPreset = _blendModesList[_photoBlendIndex.clamp(0, _blendModesList.length - 1)];
+    final ratioOpt =
+        _allRatios[_photoRatioIndex.clamp(0, _allRatios.length - 1)];
+    final filterPreset =
+        _filters[_photoFilterIndex.clamp(0, _filters.length - 1)];
+    final blendPreset =
+        _blendModesList[_photoBlendIndex.clamp(0, _blendModesList.length - 1)];
 
     Widget img = _photoFile != null && _photoFile!.existsSync()
         ? Image.file(_photoFile!, fit: BoxFit.contain)
-        : const Center(child: Text('No photo selected', style: TextStyle(color: Colors.white54)));
+        : const Center(
+            child: Text('No photo selected',
+                style: TextStyle(color: Colors.white54)));
 
     if (_photoBrightness.abs() > 0.1) {
       img = ColorFiltered(
@@ -3781,7 +3409,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (filterPreset.matrix != null) {
-      img = ColorFiltered(colorFilter: ColorFilter.matrix(filterPreset.matrix!), child: img);
+      img = ColorFiltered(
+          colorFilter: ColorFilter.matrix(filterPreset.matrix!), child: img);
     }
 
     img = Transform(
@@ -3798,11 +3427,13 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => setState(() => _mode = _StudioMode.hub),
         ),
-        title: const Text('Photo Editor', style: TextStyle(color: Colors.white, fontSize: 16)),
+        title: const Text('ZapCut Photo',
+            style: TextStyle(color: Colors.white, fontSize: 16)),
         actions: [
           TextButton(
             onPressed: _isSavingPhoto ? null : _saveEditedPhoto,
-            child: const Text('Save', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+            child: const Text('Save',
+                style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -3828,10 +3459,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             left: 80 + _photoTextOffset.dx,
                             top: 80 + _photoTextOffset.dy,
                             child: GestureDetector(
-                              onPanUpdate: (d) => setState(() => _photoTextOffset += d.delta),
+                              onPanUpdate: (d) =>
+                                  setState(() => _photoTextOffset += d.delta),
                               child: Text(
                                 _textInputController.text,
-                                style: TextStyle(color: _photoTextColor, fontSize: 20, fontWeight: FontWeight.bold),
+                                style: TextStyle(
+                                  color: _photoTextColor,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
@@ -3857,8 +3493,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.rotate_90_degrees_cw, color: Colors.white70),
-                  onPressed: () => setState(() => _photoQuarterTurns = (_photoQuarterTurns + 1) % 4),
+                  icon: const Icon(Icons.rotate_90_degrees_cw,
+                      color: Colors.white70),
+                  onPressed: () => setState(
+                      () => _photoQuarterTurns = (_photoQuarterTurns + 1) % 4),
                 ),
                 IconButton(
                   icon: const Icon(Icons.flip, color: Colors.white70),
@@ -3873,9 +3511,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildCollageView() {
-    final ratioOpt = _allRatios[_collageRatioIndex.clamp(0, _allRatios.length - 1)];
-    final bgPreset = _backgrounds[_collageBgIndex.clamp(0, _backgrounds.length - 1)];
-    final blendPreset = _blendModesList[_collageBlendIndex.clamp(0, _blendModesList.length - 1)];
+    final ratioOpt =
+        _allRatios[_collageRatioIndex.clamp(0, _allRatios.length - 1)];
+    final bgPreset =
+        _backgrounds[_collageBgIndex.clamp(0, _backgrounds.length - 1)];
+    final blendPreset = _blendModesList[
+        _collageBlendIndex.clamp(0, _blendModesList.length - 1)];
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0B0E),
@@ -3885,11 +3526,13 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => setState(() => _mode = _StudioMode.hub),
         ),
-        title: Text('Collage (${_collageFiles.length})', style: const TextStyle(color: Colors.white, fontSize: 16)),
+        title: Text('ZapCut Collage (${_collageFiles.length})',
+            style: const TextStyle(color: Colors.white, fontSize: 16)),
         actions: [
           TextButton(
             onPressed: _isSavingCollage ? null : _saveCollageImage,
-            child: const Text('Save', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+            child: const Text('Save',
+                style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -3903,28 +3546,41 @@ class _HomeScreenState extends State<HomeScreen> {
                   key: _collageBoundaryKey,
                   child: Container(
                     padding: EdgeInsets.all(_collageGap),
-                    decoration: BoxDecoration(gradient: LinearGradient(colors: bgPreset.colors)),
+                    decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: bgPreset.colors)),
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
                         GridView.builder(
                           physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: _collageFiles.length <= 1 ? 1 : 2,
                             crossAxisSpacing: _collageGap,
                             mainAxisSpacing: _collageGap,
                           ),
                           itemCount: _collageFiles.length,
                           itemBuilder: (ctx, i) => GestureDetector(
-                            onTap: () => setState(() => _selectedCollageSlot = i),
+                            onTap: () =>
+                                setState(() => _selectedCollageSlot = i),
                             child: Container(
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(_collageRadius),
-                                border: Border.all(color: i == _selectedCollageSlot ? Colors.amber : Colors.white24),
+                                borderRadius:
+                                    BorderRadius.circular(_collageRadius),
+                                border: Border.all(
+                                    color: i == _selectedCollageSlot
+                                        ? Colors.amber
+                                        : Colors.white24),
                               ),
                               child: ClipRRect(
-                                borderRadius: BorderRadius.circular(_collageRadius),
-                                child: Image.file(_collageFiles[i], fit: _collageSmartFit ? BoxFit.cover : BoxFit.contain),
+                                borderRadius:
+                                    BorderRadius.circular(_collageRadius),
+                                child: Image.file(
+                                  _collageFiles[i],
+                                  fit: _collageSmartFit
+                                      ? BoxFit.cover
+                                      : BoxFit.contain,
+                                ),
                               ),
                             ),
                           ),
@@ -3975,7 +3631,14 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Icon(Icons.flash_on, color: Colors.amber),
             SizedBox(width: 6),
-            Text('ZapCut Ultra', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
+            Text(
+              'ZapCut',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 20,
+              ),
+            ),
           ],
         ),
       ),
@@ -3984,11 +3647,19 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('No Ads • No Watermark • Fast Studio', style: TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+            const Text(
+              'No Ads • No Watermark • Instant Export',
+              style: TextStyle(
+                color: Colors.cyanAccent,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             const SizedBox(height: 14),
             _HubCard(
               title: 'Video Edit',
-              subtitle: 'Mute/0-200% Vol, 0.25x-4x Speed, All Canvas, Effects & Fast Export',
+              subtitle:
+                  'Mute Clip + Smooth Video, All Canvas Sizes, Text, Effect, Filter & Export',
               icon: Icons.video_call,
               color: Colors.amber,
               onTap: _addVideoClip,
@@ -4019,11 +3690,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 onPressed: () async {
                   setState(() => _mode = _StudioMode.video);
-                  final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
-                  await _ensureControllerForSegment(idx, seekLocalMs: _segments[idx].startMs);
+                  final idx =
+                      _selectedSegmentIndex.clamp(0, _segments.length - 1);
+                  await _ensureControllerForSegment(idx,
+                      seekLocalMs: _segments[idx].startMs);
                 },
                 icon: const Icon(Icons.play_arrow),
-                label: Text('Resume Video (${_segments.length} clips)', style: const TextStyle(fontWeight: FontWeight.bold)),
+                label: Text(
+                  'Resume Video (${_segments.length} clips)',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ],
@@ -4090,9 +3766,19 @@ class _HubCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 3),
-                  Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
                 ],
               ),
             ),
