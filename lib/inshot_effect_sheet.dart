@@ -64,6 +64,31 @@ const List<double> _kInvertMatrix = <double>[
    0,  0,  0, 1, 0,
 ];
 
+const List<String> kZapCutEffectCategories = [
+  'Basic',
+  'Glitch',
+  'Vibrate',
+  'Shake',
+  'Twist',
+  'Fade',
+  'Film',
+  'Blur',
+  'Beats',
+  'Analog',
+  'Split',
+  'Retro',
+  'Retro2',
+  'Lens',
+  'Bling',
+  'Glass',
+  'Netting',
+  'Weather',
+  'Stylize',
+  'Celebrate',
+  'Style',
+  'Distort',
+];
+
 /// Saare 22 Effect categories aur saare effects (100% FREE)
 const List<ZapCutEffectItem> kAllInShotEffects = [
   // 1. Basic
@@ -268,6 +293,58 @@ const List<ZapCutEffectItem> kAllInShotEffects = [
   ZapCutEffectItem(id: 'ds_wave', name: 'WAVE', category: 'Distort', badgeColor: Color(0xFF1565C0), colorMatrix: _kNeonMatrix, visualTag: 'WAVE'),
 ];
 
+Widget _buildEffectCardPicture(
+  ZapCutEffectItem item,
+  ImageProvider? previewImageProvider,
+) {
+  Widget visual;
+  if (previewImageProvider != null) {
+    visual = Image(
+      image: previewImageProvider,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+    );
+  } else {
+    visual = Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1565C0), Color(0xFF00838F), Color(0xFFD81B60)],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          item.visualTag,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+
+  if (item.scalePreview != 1.0 || item.rotationPreview != 0.0) {
+    visual = Transform.scale(
+      scale: item.scalePreview,
+      child: Transform.rotate(angle: item.rotationPreview, child: visual),
+    );
+  }
+
+  if (item.colorMatrix != null) {
+    visual = ColorFiltered(
+      colorFilter: ColorFilter.matrix(item.colorMatrix!),
+      child: visual,
+    );
+  }
+
+  return ClipRect(child: visual);
+}
+
+/// Bottom sheet version of Effect picker
 class InShotFilterSheet extends StatefulWidget {
   final ZapCutEffectItem? initialEffect;
   final double initialStrength;
@@ -284,36 +361,33 @@ class InShotFilterSheet extends StatefulWidget {
     required this.onConfirm,
   });
 
+  static Future<void> show({
+    required BuildContext context,
+    ZapCutEffectItem? initialEffect,
+    double initialStrength = 0.8,
+    ImageProvider? previewImageProvider,
+    required void Function(ZapCutEffectItem? effect, double strength) onSelectEffect,
+    required void Function(ZapCutEffectItem? effect, double strength) onConfirm,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF141518),
+      isScrollControlled: true,
+      builder: (_) => InShotFilterSheet(
+        initialEffect: initialEffect,
+        initialStrength: initialStrength,
+        previewImageProvider: previewImageProvider,
+        onSelectEffect: onSelectEffect,
+        onConfirm: onConfirm,
+      ),
+    );
+  }
+
   @override
   State<InShotFilterSheet> createState() => _InShotFilterSheetState();
 }
 
 class _InShotFilterSheetState extends State<InShotFilterSheet> {
-  final List<String> _categories = const [
-    'Basic',
-    'Glitch',
-    'Vibrate',
-    'Shake',
-    'Twist',
-    'Fade',
-    'Film',
-    'Blur',
-    'Beats',
-    'Analog',
-    'Split',
-    'Retro',
-    'Retro2',
-    'Lens',
-    'Bling',
-    'Glass',
-    'Netting',
-    'Weather',
-    'Stylize',
-    'Celebrate',
-    'Style',
-    'Distort',
-  ];
-
   late String _selectedCategory;
   ZapCutEffectItem? _selectedEffect;
   late double _strength;
@@ -324,153 +398,13 @@ class _InShotFilterSheetState extends State<InShotFilterSheet> {
     _selectedEffect = widget.initialEffect;
     _strength = widget.initialStrength;
     _selectedCategory = (_selectedEffect != null &&
-            _categories.contains(_selectedEffect!.category))
+            kZapCutEffectCategories.contains(_selectedEffect!.category))
         ? _selectedEffect!.category
         : 'Basic';
   }
 
   List<ZapCutEffectItem> get _categoryItems =>
       kAllInShotEffects.where((e) => e.category == _selectedCategory).toList();
-
-  Widget _buildPicturePreview(ZapCutEffectItem item) {
-    Widget visual;
-    if (widget.previewImageProvider != null) {
-      visual = Image(
-        image: widget.previewImageProvider!,
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-      );
-    } else {
-      visual = Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF1565C0),
-              Color(0xFF00838F),
-              Color(0xFFD81B60),
-            ],
-          ),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.portrait, color: Colors.white, size: 28),
-              Text(
-                item.visualTag,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (item.scalePreview != 1.0 || item.rotationPreview != 0.0) {
-      visual = Transform.scale(
-        scale: item.scalePreview,
-        child: Transform.rotate(angle: item.rotationPreview, child: visual),
-      );
-    }
-
-    if (item.colorMatrix != null) {
-      visual = ColorFiltered(
-        colorFilter: ColorFilter.matrix(item.colorMatrix!),
-        child: visual,
-      );
-    }
-
-    return ClipRect(child: visual);
-  }
-
-  Widget _buildOriginalCard() {
-    final isOriginal = _selectedEffect == null;
-    return GestureDetector(
-      onTap: () {
-        setState(() => _selectedEffect = null);
-        widget.onSelectEffect(null, _strength);
-      },
-      child: Container(
-        width: 68,
-        margin: const EdgeInsets.only(right: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF23252B),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isOriginal ? Colors.white : Colors.white12,
-            width: isOriginal ? 2 : 1,
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.not_interested, color: Colors.white, size: 28),
-            SizedBox(height: 6),
-            Text(
-              'ORIGINAL',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEffectCard(ZapCutEffectItem item) {
-    final isSelected = _selectedEffect?.id == item.id;
-    return GestureDetector(
-      onTap: () {
-        setState(() => _selectedEffect = item);
-        widget.onSelectEffect(item, _strength);
-      },
-      child: Container(
-        width: 72,
-        margin: const EdgeInsets.only(right: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected ? const Color(0xFF00E5FF) : Colors.white12,
-            width: isSelected ? 2 : 1,
-          ),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(7),
-          child: Column(
-            children: [
-              Expanded(child: _buildPicturePreview(item)),
-              Container(
-                width: double.infinity,
-                color: item.badgeColor,
-                padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
-                child: Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -482,7 +416,6 @@ class _InShotFilterSheetState extends State<InShotFilterSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Top bar: Effect title + Categories + FREE badge + Done checkmark
           SizedBox(
             height: 42,
             child: Row(
@@ -502,9 +435,9 @@ class _InShotFilterSheetState extends State<InShotFilterSheet> {
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    itemCount: _categories.length,
+                    itemCount: kZapCutEffectCategories.length,
                     itemBuilder: (context, index) {
-                      final cat = _categories[index];
+                      final cat = kZapCutEffectCategories[index];
                       final active = cat == _selectedCategory;
                       return GestureDetector(
                         onTap: () => setState(() => _selectedCategory = cat),
@@ -551,10 +484,7 @@ class _InShotFilterSheetState extends State<InShotFilterSheet> {
               ],
             ),
           ),
-
           const SizedBox(height: 6),
-
-          // Picture Preview Cards (ORIGINAL + saare effects)
           SizedBox(
             height: 92,
             child: ListView.builder(
@@ -562,13 +492,97 @@ class _InShotFilterSheetState extends State<InShotFilterSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               itemCount: items.length + 1,
               itemBuilder: (context, index) {
-                if (index == 0) return _buildOriginalCard();
-                return _buildEffectCard(items[index - 1]);
+                if (index == 0) {
+                  final isOriginal = _selectedEffect == null;
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() => _selectedEffect = null);
+                      widget.onSelectEffect(null, _strength);
+                    },
+                    child: Container(
+                      width: 68,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF23252B),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isOriginal ? Colors.white : Colors.white12,
+                          width: isOriginal ? 2 : 1,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: const [
+                          Icon(Icons.not_interested,
+                              color: Colors.white, size: 28),
+                          SizedBox(height: 6),
+                          Text(
+                            'ORIGINAL',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+                final item = items[index - 1];
+                final isSelected = _selectedEffect?.id == item.id;
+                return GestureDetector(
+                  onTap: () {
+                    setState(() => _selectedEffect = item);
+                    widget.onSelectEffect(item, _strength);
+                  },
+                  child: Container(
+                    width: 72,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isSelected
+                            ? const Color(0xFF00E5FF)
+                            : Colors.white12,
+                        width: isSelected ? 2 : 1,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(7),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: _buildEffectCardPicture(
+                              item,
+                              widget.previewImageProvider,
+                            ),
+                          ),
+                          Container(
+                            width: double.infinity,
+                            color: item.badgeColor,
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 3, horizontal: 2),
+                            child: Text(
+                              item.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
               },
             ),
           ),
-
-          // Effect Strength / Value Slider
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
             child: Row(
@@ -600,6 +614,296 @@ class _InShotFilterSheetState extends State<InShotFilterSheet> {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Inline panel version for editor screen
+class ZapCutInlineEffectPanel extends StatefulWidget {
+  final ZapCutEffectItem? selectedEffect;
+  final double strength;
+  final ImageProvider? previewImageProvider;
+  final void Function(ZapCutEffectItem? effect, double strength) onChanged;
+  final VoidCallback onClose;
+
+  const ZapCutInlineEffectPanel({
+    super.key,
+    required this.selectedEffect,
+    required this.strength,
+    this.previewImageProvider,
+    required this.onChanged,
+    required this.onClose,
+  });
+
+  @override
+  State<ZapCutInlineEffectPanel> createState() => _ZapCutInlineEffectPanelState();
+}
+
+class _ZapCutInlineEffectPanelState extends State<ZapCutInlineEffectPanel> {
+  String _selectedCategory = 'Basic';
+  bool _isExpanded = true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selectedEffect != null &&
+        kZapCutEffectCategories.contains(widget.selectedEffect!.category)) {
+      _selectedCategory = widget.selectedEffect!.category;
+    }
+  }
+
+  List<ZapCutEffectItem> get _items =>
+      kAllInShotEffects.where((e) => e.category == _selectedCategory).toList();
+
+  @override
+  Widget build(BuildContext context) {
+    final activeName = widget.selectedEffect?.name ?? 'Original';
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1D1E24),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome,
+                  color: Color(0xFFEA80FC), size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Effects: $activeName',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFFEA80FC),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF00E676).withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: const Text(
+                  '100% FREE',
+                  style: TextStyle(
+                    color: Color(0xFF00E676),
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => widget.onChanged(null, widget.strength),
+                child: const Text(
+                  'Clear',
+                  style: TextStyle(color: Colors.white70, fontSize: 12.5),
+                ),
+              ),
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: widget.onClose,
+                child: const Icon(Icons.close, color: Colors.white70, size: 18),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 34,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: kZapCutEffectCategories.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final cat = kZapCutEffectCategories[index];
+                      final isSelected = cat == _selectedCategory;
+                      return GestureDetector(
+                        onTap: () => setState(() {
+                          _selectedCategory = cat;
+                          _isExpanded = true;
+                        }),
+                        child: Container(
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? const Color(0xFFE1BEE7)
+                                : const Color(0xFF2A2C35),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            cat,
+                            style: TextStyle(
+                              color: isSelected ? Colors.black87 : Colors.white,
+                              fontSize: 12,
+                              fontWeight:
+                                  isSelected ? FontWeight.bold : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: () => setState(() => _isExpanded = !_isExpanded),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2A2C35),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    _isExpanded
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    color: Colors.white70,
+                    size: 18,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_isExpanded) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 86,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _items.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    final isOrig = widget.selectedEffect == null;
+                    return GestureDetector(
+                      onTap: () => widget.onChanged(null, widget.strength),
+                      child: Container(
+                        width: 64,
+                        margin: const EdgeInsets.only(right: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2A2C35),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: isOrig ? Colors.white : Colors.white12,
+                            width: isOrig ? 2 : 1,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: const [
+                            Icon(Icons.block, color: Colors.white, size: 22),
+                            SizedBox(height: 4),
+                            Text(
+                              'Original',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  final item = _items[index - 1];
+                  final isSelected = widget.selectedEffect?.id == item.id;
+                  return GestureDetector(
+                    onTap: () => widget.onChanged(item, widget.strength),
+                    child: Container(
+                      width: 68,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isSelected
+                              ? const Color(0xFF00E5FF)
+                              : Colors.white12,
+                          width: isSelected ? 2 : 1,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(7),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: _buildEffectCardPicture(
+                                item,
+                                widget.previewImageProvider,
+                              ),
+                            ),
+                            Container(
+                              width: double.infinity,
+                              color: item.badgeColor,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 2,
+                                horizontal: 2,
+                              ),
+                              child: Text(
+                                item.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Text(
+                'Strength',
+                style: TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              Expanded(
+                child: Slider(
+                  value: widget.strength,
+                  min: 0.0,
+                  max: 1.0,
+                  activeColor: const Color(0xFFCE93D8),
+                  inactiveColor: Colors.white24,
+                  onChanged: (v) => widget.onChanged(widget.selectedEffect, v),
+                ),
+              ),
+              Text(
+                '${(widget.strength * 100).round()}%',
+                style: const TextStyle(
+                  color: Color(0xFFCE93D8),
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
           ),
         ],
       ),
