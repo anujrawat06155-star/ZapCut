@@ -1994,12 +1994,14 @@ class _HomeScreenState extends State<HomeScreen> {
       _collageFiles = files;
       _selectedCollageSlot = 0;
       _collageBlendIndex = 0;
-      _freestyleOffsets.assignAll(
-        List.generate(
-          files.length,
-          (i) => Offset((i - 1) * 18.0, (i % 2 == 0 ? -1 : 1) * 14.0),
-        ),
-      );
+      _freestyleOffsets
+        ..clear()
+        ..addAll(
+          List.generate(
+            files.length,
+            (i) => Offset((i - 1) * 18.0, (i % 2 == 0 ? -1 : 1) * 14.0),
+          ),
+        );
     });
   }
 
