@@ -236,7 +236,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     _EffectPreset(id: 'dist_flip', name: 'Flip', category: 'Distort', icon: Icons.flip_camera_android, color: Colors.cyanAccent),
     _EffectPreset(id: 'dist_mirror', name: 'Mirror', category: 'Distort', icon: Icons.compare, color: Colors.pinkAccent),
     _EffectPreset(id: 'dist_scan_v', name: 'Scan V', category: 'Distort', icon: Icons.vertical_align_center, color: Colors.greenAccent),
-    _EffectPreset(id: 'dist_scan_h', name: 'Scan H', category: 'Distort', icon: Icons.horizontal_align_center, color: Colors.orangeAccent),
+    _EffectPreset(id: 'dist_scan_h', name: 'Scan H', category: 'Distort', icon: Icons.align_horizontal_center, color: Colors.orangeAccent),
     _EffectPreset(id: 'dist_fisheye', name: 'Fisheye', category: 'Distort', icon: Icons.camera_enhance, color: Colors.purpleAccent),
     _EffectPreset(id: 'dist_swirl', name: 'Swirl', category: 'Distort', icon: Icons.cyclone, color: Colors.lightBlueAccent),
     _EffectPreset(id: 'dist_wave', name: 'Wave', category: 'Distort', icon: Icons.waves, color: Colors.amber),
