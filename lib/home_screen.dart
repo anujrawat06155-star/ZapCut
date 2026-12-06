@@ -123,24 +123,6 @@ class _StickerItem {
   });
 }
 
-class _StickerPackSpec {
-  final String id;
-  final String title;
-  final int count;
-  final IconData icon;
-  final Color accent;
-  final List<String> sampleTags;
-
-  const _StickerPackSpec({
-    required this.id,
-    required this.title,
-    required this.count,
-    required this.icon,
-    required this.accent,
-    required this.sampleTags,
-  });
-}
-
 class _ToolButtonSpec {
   final String id;
   final String label;
@@ -300,10 +282,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey _collageBoundaryKey = GlobalKey();
 
   final TextEditingController _textInputController =
-      TextEditingController(text: 'ZapCut Pro');
+      TextEditingController(text: 'ZapCut Fast');
   final TextEditingController _thumbnailTitleController =
       TextEditingController(text: 'BIG REVEAL!');
-  final TextEditingController _stickerSearchController = TextEditingController();
 
   _StudioMode _mode = _StudioMode.hub;
 
@@ -314,7 +295,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Uint8List? _lastCapturedBytes;
   bool _isCapturing = false;
-  String _lastCaptureInfo = '';
 
   VideoPlayerController? _pipVideoController;
   File? _pipMediaFile;
@@ -329,16 +309,12 @@ class _HomeScreenState extends State<HomeScreen> {
   double _effectDurationSec = 2.0;
   double _effectStartMs = 0.0;
 
-  String _stickerMainTab = 'GIF';
   String _stickerCategory = 'Trending';
-  String _stickerSearchQuery = '';
   String? _selectedStickerId;
   final Set<String> _addedStickers = {};
   final Map<String, Offset> _stickerOffsets = {};
   final Map<String, double> _stickerScales = {};
-  final Set<String> _downloadedPackIds = {'social_media'};
   File? _importedCustomStickerFile;
-  bool _cutoutFocusMode = false;
 
   String _animTab = 'In';
   String _selectedInAnim = 'Fade In';
@@ -347,7 +323,6 @@ class _HomeScreenState extends State<HomeScreen> {
   String _selectedLoopAnim = 'Pulse';
 
   double _cropZoomScale = 1.0;
-  String _cropPresetTag = 'Auto';
   int _quarterTurns = 0;
   bool _flipHorizontal = false;
   bool _flipVertical = false;
@@ -355,7 +330,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<_ClipSegment> _segments = [];
   int _selectedSegmentIndex = 0;
   double _cursorMs = 0.0;
-  bool _expandPreview = false;
 
   bool _thumbnailModeActive = false;
   bool _showThumbnailBanner = true;
@@ -378,7 +352,7 @@ class _HomeScreenState extends State<HomeScreen> {
   File? _attachedAudioFile;
   String? _selectedAudioLabel;
   bool _isAudioPlaying = false;
-  double _bgMusicVolumePercent = 75.0;
+  double _bgMusicVolumePercent = 100.0;
   bool _isRecordingMic = false;
   int _countdownSec = 0;
   Timer? _countdownTimer;
@@ -397,7 +371,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isSavingPhoto = false;
 
   List<File> _collageFiles = [];
-  String _collageLayoutType = 'Grid';
   int _collageBlendIndex = 0;
   int _selectedCollageSlot = 0;
   bool _collageSmartFit = true;
@@ -405,7 +378,6 @@ class _HomeScreenState extends State<HomeScreen> {
   double _collageRadius = 10.0;
   int _collageBgIndex = 0;
   int _collageRatioIndex = 0;
-  final List<Offset> _freestyleOffsets = [];
   bool _isSavingCollage = false;
 
   static const List<({String name, Color tint, IconData icon})>
@@ -722,49 +694,21 @@ class _HomeScreenState extends State<HomeScreen> {
     Colors.black,
   ];
 
-  static const List<_StickerPackSpec> _stickerPacksList = [
-    _StickerPackSpec(id: 'celebrate', title: 'CELEBRATE', count: 20, icon: Icons.celebration, accent: Colors.amber, sampleTags: ['Party', 'Confetti', 'Cheers']),
-    _StickerPackSpec(id: 'neon_effect', title: 'NEON EFFECT', count: 32, icon: Icons.flash_on, accent: Colors.purpleAccent, sampleTags: ['Glow', 'Bolt', 'Frame']),
-    _StickerPackSpec(id: 'line_trail', title: 'LINE ANIMATION - TRAIL', count: 20, icon: Icons.gesture, accent: Colors.cyanAccent, sampleTags: ['Arrow', 'Spark', 'Trail']),
-    _StickerPackSpec(id: 'social_media', title: 'SOCIAL MEDIA', count: 16, icon: Icons.thumb_up, accent: Colors.redAccent, sampleTags: ['Like', 'Share', 'Sub']),
-    _StickerPackSpec(id: 'cute_garden', title: 'CUTE GARDEN', count: 24, icon: Icons.local_florist, accent: Colors.greenAccent, sampleTags: ['Flower', 'Leaf', 'Nature']),
-    _StickerPackSpec(id: 'line_anim', title: 'LINE ANIMATION', count: 32, icon: Icons.draw, accent: Colors.orangeAccent, sampleTags: ['Sketch', 'Doodle', 'Pop']),
-    _StickerPackSpec(id: 'love_you', title: 'LOVE YOU', count: 20, icon: Icons.favorite, accent: Colors.pinkAccent, sampleTags: ['Heart', 'Kiss', 'Couple']),
-    _StickerPackSpec(id: 'neon_time', title: 'NEON TIME', count: 16, icon: Icons.schedule, accent: Colors.lightBlueAccent, sampleTags: ['Clock', 'Timer', 'Now']),
-    _StickerPackSpec(id: 'fitness', title: 'FITNESS', count: 19, icon: Icons.fitness_center, accent: Colors.limeAccent, sampleTags: ['Gym', 'Run', 'Focus']),
-  ];
-
   static const List<_StickerItem> _stickersList = [
     _StickerItem(id: 'gif_sub', label: 'SUBSCRIBE GIF', category: 'Subscribe', icon: Icons.subscriptions, color: Colors.redAccent, isGif: true),
     _StickerItem(id: 'gif_like', label: 'LIKE & SHARE', category: 'Share', icon: Icons.share, color: Colors.cyanAccent, isGif: true),
     _StickerItem(id: 'gif_love', label: 'LOVE BURST', category: 'Love', icon: Icons.favorite, color: Colors.pinkAccent, isGif: true),
     _StickerItem(id: 'gif_bday', label: 'BIRTHDAY GIF', category: 'Birthday', icon: Icons.cake, color: Colors.amber, isGif: true),
     _StickerItem(id: 'gif_thanks', label: 'THANK YOU', category: 'Thank You', icon: Icons.volunteer_activism, color: Colors.greenAccent, isGif: true),
-    _StickerItem(id: 'gif_xmas', label: 'CHRISTMAS GIF', category: 'Christmas', icon: Icons.ac_unit, color: Colors.lightBlueAccent, isGif: true),
     _StickerItem(id: 'gif_ny', label: 'NEW YEAR GIF', category: 'New Year', icon: Icons.auto_awesome, color: Colors.orangeAccent, isGif: true),
-    _StickerItem(id: 'gif_hello', label: 'HELLO WAVE', category: 'Hello', icon: Icons.waving_hand, color: Colors.amberAccent, isGif: true),
-    _StickerItem(id: 'gif_meme', label: 'MEME REACTION', category: 'Meme', icon: Icons.sentiment_very_satisfied, color: Colors.purpleAccent, isGif: true),
-
     _StickerItem(id: 'txt_sub', label: 'SUBSCRIBE', category: 'Trending', icon: Icons.play_arrow, color: Colors.redAccent, isTextBadge: true),
     _StickerItem(id: 'txt_new', label: 'NEW POST', category: 'Share', icon: Icons.new_releases, color: Colors.cyanAccent, isTextBadge: true),
     _StickerItem(id: 'txt_sale', label: '50% OFF', category: 'Trending', icon: Icons.local_offer, color: Colors.pinkAccent, isTextBadge: true),
-    _StickerItem(id: 'txt_news', label: 'BREAKING', category: 'Trending', icon: Icons.campaign, color: Colors.amber, isTextBadge: true),
-    _StickerItem(id: 'txt_love', label: 'LOVE YOU', category: 'Love', icon: Icons.favorite, color: Colors.pinkAccent, isTextBadge: true),
-    _StickerItem(id: 'txt_ny26', label: 'HAPPY NEW YEAR', category: 'New Year', icon: Icons.celebration, color: Colors.greenAccent, isTextBadge: true),
-
     _StickerItem(id: 'fire', label: 'Fire', category: 'Trending', icon: Icons.local_fire_department, color: Colors.deepOrange),
-    _StickerItem(id: 'angry', label: 'Angry', category: 'Reaction', icon: Icons.sentiment_very_dissatisfied, color: Colors.redAccent),
-    _StickerItem(id: 'clap', label: 'Clap', category: 'Reaction', icon: Icons.front_hand, color: Color(0xFFFFCCBC)),
-    _StickerItem(id: 'eyes', label: 'Eyes', category: 'Reaction', icon: Icons.visibility, color: Colors.lightBlueAccent),
     _StickerItem(id: 'love', label: 'Love', category: 'Love', icon: Icons.favorite, color: Colors.pinkAccent),
     _StickerItem(id: 'crown', label: 'Crown', category: 'Trending', icon: Icons.workspace_premium, color: Colors.amber),
-    _StickerItem(id: 'share', label: 'Share', category: 'Share', icon: Icons.share, color: Colors.greenAccent),
     _StickerItem(id: 'rec', label: 'REC', category: 'Trending', icon: Icons.fiber_manual_record, color: Colors.redAccent),
-    _StickerItem(id: 'news', label: 'NEWS', category: 'Trending', icon: Icons.campaign, color: Colors.amber),
     _StickerItem(id: 'pro', label: 'PRO', category: 'Trending', icon: Icons.verified, color: Colors.cyanAccent),
-    _StickerItem(id: 'xmas_tree', label: 'Xmas Tree', category: 'Christmas', icon: Icons.park, color: Colors.greenAccent),
-    _StickerItem(id: 'gift_box', label: 'Gift', category: 'Birthday', icon: Icons.card_giftcard, color: Colors.pinkAccent),
-    _StickerItem(id: 'spark', label: 'Spark', category: 'New Year', icon: Icons.auto_awesome, color: Colors.cyanAccent),
   ];
 
   static const List<_ToolButtonSpec> _bottomTools = [
@@ -797,14 +741,13 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Emotion Sound', label: 'Emotion FX', icon: Icons.mood, accentColor: Colors.pinkAccent),
   ];
 
-  // Video mein jaisa 9:16 + Fit + Safe Zone sahi dikh raha tha
   _RatioOption _selectedRatio = _allRatios.first;
   bool _fitMode = true;
   bool _showSafeZone = true;
   bool _isSaving = false;
   String _exportStatusText = '';
 
-  double _volumePercent = 100.0;
+  double _volumePercent = 200.0;
   double _playbackSpeed = 1.0;
 
   int _selectedBgIndex = 0;
@@ -812,7 +755,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _useCustomBgImage = false;
 
   int _selectedVoiceIndex = 0;
-  double _voiceClarity = 50.0;
 
   bool _showOverlayText = false;
   Color _selectedTextColor = Colors.white;
@@ -822,7 +764,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _selectedFilterIndex = 0;
   double _brightnessOffset = 0.0;
-  bool _pulseEffectEnabled = false;
 
   String _activeTool = 'Canvas';
   bool _showToolDrawer = false;
@@ -853,24 +794,26 @@ class _HomeScreenState extends State<HomeScreen> {
     return sum;
   }
 
-  // Mute clip ya 0% volume hone par sirf audio 0.0 hoga, video play/pause aur playback bilkul chalega
+  // Mute clip ya 0% volume hone par sirf audio 0.0 gain par mute rahe, video playback chalti rahe
   double _effectiveVolumeGain() {
     if (_isCurrentClipMuted || _volumePercent <= 0.0) return 0.0;
-    return (_volumePercent / 100.0).clamp(0.0, 1.0);
+    return (_volumePercent / 100.0).clamp(0.0, 2.0);
   }
 
-  double _effectiveSpeedWithVoice() {
-    final voice = _voicePresets[_selectedVoiceIndex.clamp(0, _voicePresets.length - 1)];
-    if (_selectedVoiceIndex == 0) return _playbackSpeed;
-    return (_playbackSpeed * voice.pitchScale).clamp(0.25, 3.0).toDouble();
+  double _effectivePlayerGain() {
+    return _effectiveVolumeGain().clamp(0.0, 1.0);
+  }
+
+  double _effectiveSpeed() {
+    return _playbackSpeed.clamp(0.25, 4.0).toDouble();
   }
 
   Future<void> _applyAudioSettingsToPlayer() async {
-    final gain = _effectiveVolumeGain();
+    final gain = _effectivePlayerGain();
     await _controller?.setVolume(gain);
     await _pipVideoController?.setVolume(gain * 0.6);
     await _audioPlayer.setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
-    await _controller?.setPlaybackSpeed(_effectiveSpeedWithVoice());
+    await _controller?.setPlaybackSpeed(_effectiveSpeed());
   }
 
   String _formatClock(double ms) {
@@ -939,7 +882,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await ctrl.initialize();
       ctrl.setLooping(false);
       await ctrl.setVolume(segGain);
-      await ctrl.setPlaybackSpeed(_effectiveSpeedWithVoice());
+      await ctrl.setPlaybackSpeed(_effectiveSpeed());
       ctrl.addListener(_onPlayerTick);
 
       if (!mounted) {
@@ -951,6 +894,7 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _isSwitchingController = false);
     } else {
       await _controller?.setVolume(segGain);
+      await _controller?.setPlaybackSpeed(_effectiveSpeed());
     }
 
     final rawTarget = seg.isFreeze && seg.freezeAtMs != null
@@ -972,7 +916,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final segStartGlobal = _timelineOffsetOfSegmentStart(idx);
 
     if (seg.isFreeze && seg.freezeAtMs != null && _controller!.value.isPlaying) {
-      final nextCursor = (_cursorMs + 80.0).clamp(segStartGlobal, segStartGlobal + seg.durationMs);
+      final nextCursor = (_cursorMs + 90.0 * _effectiveSpeed())
+          .clamp(segStartGlobal, segStartGlobal + seg.durationMs);
       if (nextCursor >= segStartGlobal + seg.durationMs) {
         if (idx + 1 < _segments.length) {
           final nextIdx = idx + 1;
@@ -1028,7 +973,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<Uint8List?> _captureBoundaryPng(GlobalKey key, {double pixelRatio = 2.5}) async {
+  Future<Uint8List?> _captureBoundaryPng(GlobalKey key, {double pixelRatio = 2.0}) async {
     await WidgetsBinding.instance.endOfFrame;
     final boundary = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return null;
@@ -1042,13 +987,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isCapturing) return;
     setState(() => _isCapturing = true);
     try {
-      final pngBytes = await _captureBoundaryPng(_canvasBoundaryKey, pixelRatio: 2.5);
+      final pngBytes = await _captureBoundaryPng(_canvasBoundaryKey, pixelRatio: 2.0);
       if (pngBytes == null || !mounted) return;
 
       setState(() {
         _lastCapturedBytes = pngBytes;
-        _lastCaptureInfo =
-            '${_selectedRatio.shortTag} (${_selectedRatio.exportWidth}x${_selectedRatio.exportHeight})';
       });
 
       if (saveToGallery) {
@@ -1058,9 +1001,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Photo (${_selectedRatio.shortTag}) gallery mein save ho gayi!'),
-          ),
+          SnackBar(content: Text('Photo (${_selectedRatio.shortTag}) gallery mein save ho gayi!')),
         );
       }
     } catch (e) {
@@ -1093,7 +1034,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final ctrl = VideoPlayerController.file(File(picked.path));
     await ctrl.initialize();
     ctrl.setLooping(true);
-    await ctrl.setVolume(_effectiveVolumeGain() * 0.6);
+    await ctrl.setVolume(_effectivePlayerGain() * 0.6);
     await ctrl.play();
     if (!mounted) {
       await ctrl.dispose();
@@ -1120,12 +1061,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _duplicateCurrentClip() async {
-    if (_segments.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pehle + se video clip add karein.')),
-      );
-      return;
-    }
+    if (_segments.isEmpty) return;
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
     final copySeg = _segments[idx].clone();
     setState(() {
@@ -1134,25 +1070,14 @@ class _HomeScreenState extends State<HomeScreen> {
       _cursorMs = _timelineOffsetOfSegmentStart(idx + 1);
     });
     await _ensureControllerForSegment(idx + 1, seekLocalMs: copySeg.startMs);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Clip ${idx + 1} ka clean duplicate ban gaya!')),
-    );
   }
 
   void _rotate90Right() => setState(() => _quarterTurns = (_quarterTurns + 1) % 4);
-  void _rotate90Left() => setState(() => _quarterTurns = (_quarterTurns + 3) % 4);
-  void _rotate180() => setState(() => _quarterTurns = (_quarterTurns + 2) % 4);
   void _toggleFlipHorizontal() => setState(() => _flipHorizontal = !_flipHorizontal);
   void _toggleFlipVertical() => setState(() => _flipVertical = !_flipVertical);
 
   Future<void> _createFreezeAtCursor() async {
-    if (_segments.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Freeze ke liye pehle video add karein.')),
-      );
-      return;
-    }
+    if (_segments.isEmpty) return;
     final loc = _locateAtTimeline(_cursorMs);
     final idx = loc.index;
     final seg = _segments[idx];
@@ -1178,16 +1103,11 @@ class _HomeScreenState extends State<HomeScreen> {
       _cursorMs = _timelineOffsetOfSegmentStart(idx + 1);
     });
     await _ensureControllerForSegment(idx + 1, seekLocalMs: freezeFrameMs);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Freeze frame (2.0s) add ho gaya!')),
-    );
   }
 
   Future<void> _pickThumbnailPhotoFromGallery() async {
     final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
-    if (picked == null) return;
-    if (!mounted) return;
+    if (picked == null || !mounted) return;
     setState(() {
       _customBgImage = File(picked.path);
       _useCustomBgImage = true;
@@ -1210,10 +1130,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final total = _totalTimelineMs;
     if (total <= 0) return const [];
     return [
-      _DirectorPlanItem(actionType: 'cut', title: 'कट लगाएं (Hook Cut)', detail: 'शुरुआती तेज़ हिस्से पर कट लगाएं', targetGlobalMs: (total * 0.22).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.cut, color: Colors.amber),
-      _DirectorPlanItem(actionType: 'zoom', title: 'ज़ूम करें (Focus Zoom)', detail: 'मुख्य सीन को 1.25x ज़ूम करें', targetGlobalMs: (total * 0.45).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.zoom_in, color: Colors.cyanAccent),
-      _DirectorPlanItem(actionType: 'music', title: 'म्यूजिक लगाएं (Beat Sync)', detail: 'वीडियो मूड के अनुसार बैकग्राउंड बीट जोड़ें', targetGlobalMs: (total * 0.65).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.music_note, color: Colors.greenAccent),
-      _DirectorPlanItem(actionType: 'slowmo', title: 'स्लो मोशन रखें (0.5x Slow-Mo)', detail: 'खास पल को धीमी गति में चलाएं', targetGlobalMs: (total * 0.80).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.slow_motion_video, color: Colors.purpleAccent),
+      _DirectorPlanItem(actionType: 'cut', title: 'Hook Cut', detail: 'शुरुआती तेज़ हिस्से पर कट लगाएं', targetGlobalMs: (total * 0.22).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.cut, color: Colors.amber),
+      _DirectorPlanItem(actionType: 'zoom', title: 'Focus Zoom', detail: 'मुख्य सीन को 1.25x ज़ूम करें', targetGlobalMs: (total * 0.45).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.zoom_in, color: Colors.cyanAccent),
+      _DirectorPlanItem(actionType: 'music', title: 'Beat Sync', detail: 'म्यूजिक बीट जोड़ें', targetGlobalMs: (total * 0.65).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.music_note, color: Colors.greenAccent),
+      _DirectorPlanItem(actionType: 'slowmo', title: '0.5x Slow-Mo', detail: 'खास पल को धीमी गति में चलाएं', targetGlobalMs: (total * 0.80).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.slow_motion_video, color: Colors.purpleAccent),
     ];
   }
 
@@ -1237,9 +1157,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final total = _totalTimelineMs;
     if (total <= 0) return const [];
     return [
-      _MistakeIssue(id: 'shake_1', category: 'कैमरा हिला', title: 'संभावित कैमरा झटका (${_formatSec(total * 0.30)})', fixLabel: 'Zoom Stabilize', targetGlobalMs: (total * 0.30).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.vibration, color: Colors.orangeAccent),
-      _MistakeIssue(id: 'audio_1', category: 'आवाज़ खराब', title: 'आवाज़ स्तर असंतुलित (${_formatSec(total * 0.55)})', fixLabel: 'Fix Voice', targetGlobalMs: (total * 0.55).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.mic_off, color: Colors.cyanAccent),
-      _MistakeIssue(id: 'unwanted_1', category: 'अनचाहा हिस्सा', title: 'अंत का अतिरिक्त भाग (${_formatSec(total * 0.88)})', fixLabel: 'Cut End', targetGlobalMs: (total * 0.88).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.content_cut, color: Colors.redAccent),
+      _MistakeIssue(id: 'shake_1', category: 'Shake', title: 'कैमरा झटका (${_formatSec(total * 0.30)})', fixLabel: 'Zoom Stabilize', targetGlobalMs: (total * 0.30).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.vibration, color: Colors.orangeAccent),
+      _MistakeIssue(id: 'audio_1', category: 'Audio', title: 'आवाज़ स्तर (${_formatSec(total * 0.55)})', fixLabel: 'Boost 200%', targetGlobalMs: (total * 0.55).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.volume_up, color: Colors.cyanAccent),
+      _MistakeIssue(id: 'unwanted_1', category: 'Trim', title: 'अंत का भाग (${_formatSec(total * 0.88)})', fixLabel: 'Trim End', targetGlobalMs: (total * 0.88).clamp(250.0, (total - 250).clamp(250.0, total)), icon: Icons.content_cut, color: Colors.redAccent),
     ];
   }
 
@@ -1253,8 +1173,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else if (issue.id == 'audio_1') {
       setState(() {
         if (_currentSegment != null) _currentSegment!.isMuted = false;
-        _volumePercent = 120.0;
-        _selectedVoiceIndex = 1;
+        _volumePercent = 200.0;
         _fixedIssueIds.add(issue.id);
       });
       await _applyAudioSettingsToPlayer();
@@ -1267,47 +1186,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _arrangeStoryClipsInOrder() async {
-    if (_segments.length < 2) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('कहानी क्रम के लिए कम से कम 2–20 क्लिप्स जोड़ें।')),
-      );
-      return;
-    }
-
+    if (_segments.length < 2) return;
     final sorted = List<_ClipSegment>.from(_segments)
       ..sort((a, b) => a.durationMs.compareTo(b.durationMs));
-
-    final arranged = <_ClipSegment>[];
-    if (sorted.length == 2) {
-      arranged.add(sorted[0]);
-      arranged.add(sorted[1]);
-    } else {
-      final intro = sorted.first;
-      final outro = sorted[1];
-      final middle = sorted.sublist(2);
-      arranged.add(intro);
-      arranged.addAll(middle);
-      arranged.add(outro);
-    }
-
-    for (int i = 0; i < arranged.length; i++) {
-      if (i == 0) {
-        arranged[i].storyRole = 'शुरुआत (Intro)';
-      } else if (i == arranged.length - 1) {
-        arranged[i].storyRole = 'अंत (Outro)';
-      } else {
-        arranged[i].storyRole = 'बीच (Middle)';
-      }
-    }
-
     setState(() {
       _segments
         ..clear()
-        ..addAll(arranged);
+        ..addAll(sorted);
       _selectedSegmentIndex = 0;
       _cursorMs = 0.0;
     });
-
     await _ensureControllerForSegment(0, seekLocalMs: _segments.first.startMs);
   }
 
@@ -1318,7 +1206,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (opt.id == 'slowmo') {
         _playbackSpeed = 0.5;
       } else if (opt.id == 'victory') {
-        _volumePercent = 130.0;
+        _volumePercent = 200.0;
         if (_currentSegment != null) _currentSegment!.isMuted = false;
       } else if (opt.id == 'sad') {
         _volumePercent = 80.0;
@@ -1377,8 +1265,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _pickCustomBackgroundFromGallery() async {
     final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
-    if (picked == null) return;
-    if (!mounted) return;
+    if (picked == null || !mounted) return;
     setState(() {
       _customBgImage = File(picked.path);
       _useCustomBgImage = true;
@@ -1455,34 +1342,15 @@ class _HomeScreenState extends State<HomeScreen> {
           _selectedAudioLabel = 'Extracted Audio (${picked.name})';
           _isAudioPlaying = true;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Video se audio extract hokar add ho gaya!')),
-        );
-      } else {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Is video se audio extract nahi ho saka.')),
-        );
       }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Audio extract error: $e')),
-      );
-    }
+    } catch (_) {}
   }
 
   Future<void> _startMicRecordingWithCountdown() async {
     if (_isRecordingMic || _countdownSec > 0) return;
 
     final hasPerm = await _audioRecorder.hasPermission();
-    if (!hasPerm) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Mic permission dein voice record karne ke liye.')),
-      );
-      return;
-    }
+    if (!hasPerm) return;
 
     setState(() => _countdownSec = 3);
     _countdownTimer?.cancel();
@@ -1515,12 +1383,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _isRecordingMic = true;
         _selectedAudioLabel = 'Recording Mic...';
       });
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Mic record start nahi hua: $e')),
-      );
-    }
+    } catch (_) {}
   }
 
   Future<void> _stopMicRecording() async {
@@ -1538,17 +1401,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
         setState(() {
           _attachedAudioFile = file;
-          _selectedAudioLabel = 'Mic Voiceover (Recorded)';
+          _selectedAudioLabel = 'Mic Voiceover';
           _isAudioPlaying = true;
         });
       }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isRecordingMic = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Recording save error: $e')),
-      );
-    }
+    } catch (_) {}
   }
 
   void _previewCursorDuringDrag(double globalMs) {
@@ -1588,24 +1445,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _splitAtCursor() async {
-    if (_segments.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pehle + se video add karein.')),
-      );
-      return;
-    }
-
+    if (_segments.isEmpty) return;
     final loc = _locateAtTimeline(_cursorMs);
     final idx = loc.index;
     final seg = _segments[idx];
     final cutLocalMs = loc.localMs;
 
-    if ((cutLocalMs - seg.startMs) < 250 || (seg.endMs - cutLocalMs) < 250) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cursor ko clip ke andar rakhein jahan cut/split karna hai.')),
-      );
-      return;
-    }
+    if ((cutLocalMs - seg.startMs) < 250 || (seg.endMs - cutLocalMs) < 250) return;
 
     final firstPart = _ClipSegment(
       id: '${seg.id}_a_${DateTime.now().microsecondsSinceEpoch}',
@@ -1674,10 +1520,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _cursorMs = _timelineOffsetOfSegmentStart(idx + 1);
     });
     await _ensureControllerForSegment(idx + 1, seekLocalMs: rightPart.startMs);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${(sliceMs / 1000).toStringAsFixed(1)}s unwanted part cut ho gaya!')),
-    );
   }
 
   Future<void> _deleteSelectedSegment() async {
@@ -1836,7 +1678,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if ((_playbackSpeed - 1.0).abs() > 0.02) {
-      final ptsFactor = (1.0 / _playbackSpeed).clamp(0.33, 4.0);
+      final ptsFactor = (1.0 / _playbackSpeed).clamp(0.25, 4.0);
       parts.add('setpts=${ptsFactor.toStringAsFixed(4)}*PTS');
     }
 
@@ -1846,7 +1688,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _exportVideo() async {
     if (_segments.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Export ke liye pehle + se video clip add karein.')),
+        const SnackBar(content: Text('Export ke liye pehle + Clip se video add karein.')),
       );
       return;
     }
@@ -1857,41 +1699,68 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() {
       _isSaving = true;
-      _exportStatusText = 'Exporting ${_selectedRatio.shortTag} (${_selectedExportRes}, ${_selectedExportFps}fps)...';
+      _exportStatusText = 'Fast Export (${_selectedRatio.shortTag}, ${_selectedExportRes}, ${_playbackSpeed.toStringAsFixed(2)}x)...';
     });
 
     try {
       final tempDir = await getTemporaryDirectory();
-      final outPath =
-          '${tempDir.path}/ZapCut_${_selectedRatio.shortTag.replaceAll(':', 'x')}_${DateTime.now().millisecondsSinceEpoch}.mp4';
-
       final vf = _buildFfFilterChain();
-      final firstSeg = _segments.first;
-      final ssSec = (firstSeg.startMs / 1000.0).toStringAsFixed(2);
-      final durSec = (firstSeg.durationMs / 1000.0).toStringAsFixed(2);
-      final gain = _effectiveVolumeGain();
-      final muteArg = gain <= 0.001 ? ' -an' : ' -af volume=${gain.toStringAsFixed(2)}';
-      final fpsArg = ' -r $_selectedExportFps';
+      final renderedParts = <String>[];
 
-      final cmd =
-          '-y -ss $ssSec -t $durSec -i ${_escapeFfArg(firstSeg.file.path)} -vf ${_escapeFfArg(vf)}$fpsArg$muteArg -c:v libx264 -preset fast -crf 22 ${_escapeFfArg(outPath)}';
+      for (int i = 0; i < _segments.length; i++) {
+        final seg = _segments[i];
+        final partPath =
+            '${tempDir.path}/ZapCut_part_${i}_${DateTime.now().millisecondsSinceEpoch}.mp4';
+        final ssSec = (seg.startMs / 1000.0).toStringAsFixed(2);
+        final durSec = (seg.durationMs / 1000.0).toStringAsFixed(2);
+        final segMuted = seg.isMuted || _volumePercent <= 0.0;
+        final gain = (_volumePercent / 100.0).clamp(0.0, 2.0);
+        final audioArg = segMuted ? ' -an' : ' -af volume=${gain.toStringAsFixed(2)}';
+        final fpsArg = ' -r $_selectedExportFps';
 
-      final session = await FFmpegKit.execute(cmd);
-      final rc = await session.getReturnCode();
+        final cmd =
+            '-y -ss $ssSec -t $durSec -i ${_escapeFfArg(seg.file.path)} -vf ${_escapeFfArg(vf)}$fpsArg$audioArg -c:v libx264 -preset ultrafast -crf 24 ${_escapeFfArg(partPath)}';
 
-      if (ReturnCode.isSuccess(rc) && File(outPath).existsSync()) {
-        await Gal.putVideo(outPath);
+        final session = await FFmpegKit.execute(cmd);
+        final rc = await session.getReturnCode();
+        if (ReturnCode.isSuccess(rc) && File(partPath).existsSync()) {
+          renderedParts.add(partPath);
+        }
+      }
+
+      String? finalOutput;
+      if (renderedParts.length == 1) {
+        finalOutput = renderedParts.first;
+      } else if (renderedParts.length > 1) {
+        final listFile = File('${tempDir.path}/ZapCut_concat_${DateTime.now().millisecondsSinceEpoch}.txt');
+        final lines = renderedParts.map((p) => "file '${p.replaceAll("'", "'\\''")}'").join('\n');
+        await listFile.writeAsString(lines);
+        final mergedPath =
+            '${tempDir.path}/ZapCut_Fast_${_selectedRatio.shortTag.replaceAll(':', 'x')}_${DateTime.now().millisecondsSinceEpoch}.mp4';
+        final mergeCmd =
+            '-y -f concat -safe 0 -i ${_escapeFfArg(listFile.path)} -c copy ${_escapeFfArg(mergedPath)}';
+        final mergeSession = await FFmpegKit.execute(mergeCmd);
+        final mergeRc = await mergeSession.getReturnCode();
+        if (ReturnCode.isSuccess(mergeRc) && File(mergedPath).existsSync()) {
+          finalOutput = mergedPath;
+        } else {
+          finalOutput = renderedParts.first;
+        }
+      }
+
+      if (finalOutput != null && File(finalOutput).existsSync()) {
+        await Gal.putVideo(finalOutput);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Video (${_selectedRatio.shortTag}, ${_selectedExportRes}) gallery mein save ho gayi!'),
+            content: Text('Video (${_selectedRatio.shortTag}, ${_selectedExportRes}) bina watermark ke gallery mein save ho gayi!'),
           ),
         );
       } else {
-        await Gal.putVideo(firstSeg.file.path);
+        await Gal.putVideo(_segments.first.file.path);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Original video gallery mein save ho gayi.')),
+          const SnackBar(content: Text('Video gallery mein save ho gayi.')),
         );
       }
     } catch (e) {
@@ -1930,7 +1799,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_photoFile == null || _isSavingPhoto) return;
     setState(() => _isSavingPhoto = true);
     try {
-      final pngBytes = await _captureBoundaryPng(_photoBoundaryKey, pixelRatio: 2.5);
+      final pngBytes = await _captureBoundaryPng(_photoBoundaryKey, pixelRatio: 2.0);
       if (pngBytes == null || !mounted) return;
       await Gal.putImageBytes(
         pngBytes,
@@ -1959,14 +1828,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _collageFiles = files;
       _selectedCollageSlot = 0;
       _collageBlendIndex = 0;
-      _freestyleOffsets
-        ..clear()
-        ..addAll(
-          List.generate(
-            files.length,
-            (i) => Offset((i - 1) * 18.0, (i % 2 == 0 ? -1 : 1) * 14.0),
-          ),
-        );
     });
   }
 
@@ -1974,7 +1835,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_collageFiles.isEmpty || _isSavingCollage) return;
     setState(() => _isSavingCollage = true);
     try {
-      final pngBytes = await _captureBoundaryPng(_collageBoundaryKey, pixelRatio: 2.5);
+      final pngBytes = await _captureBoundaryPng(_collageBoundaryKey, pixelRatio: 2.0);
       if (pngBytes == null || !mounted) return;
       await Gal.putImageBytes(
         pngBytes,
@@ -2004,7 +1865,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _audioRecorder.dispose();
     _textInputController.dispose();
     _thumbnailTitleController.dispose();
-    _stickerSearchController.dispose();
     super.dispose();
   }
 
@@ -2412,62 +2272,6 @@ class _HomeScreenState extends State<HomeScreen> {
             IgnorePointer(child: Container(color: Colors.white.withValues(alpha: flashAlpha))),
           ],
         );
-      } else if (id == 'black') {
-        filtered = Stack(
-          fit: StackFit.expand,
-          children: [
-            filtered,
-            IgnorePointer(child: Container(color: Colors.black.withValues(alpha: (0.45 * k).clamp(0.0, 0.85)))),
-          ],
-        );
-      } else if (id == 'bright' || id == 'retro2_light' || id == 'lens_light' || id == 'weather_sunlight') {
-        filtered = Stack(
-          fit: StackFit.expand,
-          children: [
-            filtered,
-            IgnorePointer(child: Container(color: Colors.amberAccent.withValues(alpha: 0.20 * k))),
-          ],
-        );
-      } else if (id == 'date' || id == 'short_film' || id == 'super_8' || id == 'classic' || id == 'retro_noise' || id == 'retro2_grain') {
-        filtered = Stack(
-          fit: StackFit.expand,
-          children: [
-            filtered,
-            IgnorePointer(child: Container(color: const Color(0xFFD99B52).withValues(alpha: 0.16 * k))),
-          ],
-        );
-      } else if (id == 'cel_neon' || id == 'cel_colorama' || id == 'bling_twinkle') {
-        filtered = Stack(
-          fit: StackFit.expand,
-          children: [
-            filtered,
-            IgnorePointer(child: Container(color: Colors.purpleAccent.withValues(alpha: 0.18 * k))),
-          ],
-        );
-      } else if (id == 'bling_pink' || id == 'bling_love' || id == 'bling_glow' || id == 'cel_ribbon') {
-        filtered = Stack(
-          fit: StackFit.expand,
-          children: [
-            filtered,
-            IgnorePointer(child: Container(color: Colors.pinkAccent.withValues(alpha: 0.18 * k))),
-          ],
-        );
-      } else if (id == 'cel_fire' || id == 'retro2_rec' || id == 'lens_leakage') {
-        filtered = Stack(
-          fit: StackFit.expand,
-          children: [
-            filtered,
-            IgnorePointer(child: Container(color: Colors.deepOrangeAccent.withValues(alpha: 0.18 * k))),
-          ],
-        );
-      } else if (id == 'weather_snow' || id == 'weather_ripple' || id == 'cel_bubble' || id == 'glass_crack') {
-        filtered = Stack(
-          fit: StackFit.expand,
-          children: [
-            filtered,
-            IgnorePointer(child: Container(color: Colors.lightBlueAccent.withValues(alpha: 0.15 * k))),
-          ],
-        );
       } else if (id == 'split_2') {
         filtered = Column(
           children: [
@@ -2499,23 +2303,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ],
-        );
-      } else if (id == 'split_nine' || id == 'split_kaleido') {
-        filtered = Column(
-          children: List.generate(3, (r) {
-            return Expanded(
-              child: Row(
-                children: List.generate(3, (c) {
-                  return Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(right: c < 2 ? 2 : 0, bottom: r < 2 ? 2 : 0),
-                      child: ClipRect(child: filtered),
-                    ),
-                  );
-                }),
-              ),
-            );
-          }),
         );
       } else if (id == 'cinema_bar') {
         filtered = Stack(
@@ -2551,7 +2338,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_controller == null || !_controller!.value.isInitialized) {
       return const Center(
         child: Text(
-          'Tap + to add video clip',
+          'Tap + Clip to add video',
           style: TextStyle(color: Colors.white54, fontSize: 12),
         ),
       );
@@ -2660,10 +2447,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       decoration: BoxDecoration(
                         color: item.color,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isSelected ? Colors.white : Colors.black26,
-                          width: isSelected ? 2 : 1,
-                        ),
                       ),
                       child: Text(
                         item.label,
@@ -2679,34 +2462,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.45),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isSelected ? Colors.amber : Colors.white24,
-                          width: isSelected ? 1.8 : 1,
-                        ),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(item.icon, color: item.color, size: 28),
-                          if (item.isGif)
-                            Container(
-                              margin: const EdgeInsets.only(top: 2),
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: Colors.amber,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text(
-                                'GIF',
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                      child: Icon(item.icon, color: item.color, size: 28),
                     ),
             ),
           ),
@@ -2921,8 +2678,6 @@ class _HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Text(
                   'Canvas: ${_selectedRatio.label} • ${_fitMode ? "Fit" : "Fill"}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -3004,7 +2759,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text(
                   _selectedAudioLabel != null
                       ? 'Audio: $_selectedAudioLabel'
-                      : 'Audio Studio (Songs / SFX / Voiceover)',
+                      : 'Audio Studio',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold),
@@ -3021,9 +2776,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     size: 20,
                   ),
                 ),
-                const SizedBox(width: 6),
                 TextButton(
-                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(44, 24)),
                   onPressed: _removeAudio,
                   child: const Text('Remove', style: TextStyle(color: Colors.redAccent, fontSize: 11)),
                 ),
@@ -3042,43 +2795,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
-                    label: Text(tab, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    label: Text(tab, style: const TextStyle(fontSize: 11)),
                     selected: _audioSubTab == tab,
                     selectedColor: Colors.cyanAccent,
-                    backgroundColor: const Color(0xFF1F232E),
                     onSelected: (_) => setState(() => _audioSubTab = tab),
                   ),
                 ),
             ],
           ),
           const SizedBox(height: 6),
-          if (_audioSubTab == 'Songs') ...[
-            Row(
-              children: [
-                ChoiceChip(
-                  label: const Text('Hindi', style: TextStyle(fontSize: 10.5)),
-                  selected: _songLangFilter == 'Hindi',
-                  selectedColor: Colors.amber,
-                  onSelected: (_) => setState(() => _songLangFilter = 'Hindi'),
-                ),
-                const SizedBox(width: 6),
-                ChoiceChip(
-                  label: const Text('English', style: TextStyle(fontSize: 10.5)),
-                  selected: _songLangFilter == 'English',
-                  selectedColor: Colors.amber,
-                  onSelected: (_) => setState(() => _songLangFilter = 'English'),
-                ),
-                const Spacer(),
-                TextButton.icon(
-                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(60, 24)),
-                  onPressed: _pickPhoneAudioFile,
-                  icon: const Icon(Icons.folder_open, size: 14, color: Colors.cyanAccent),
-                  label: const Text('Phone Audio', style: TextStyle(fontSize: 10.5, color: Colors.cyanAccent)),
-                ),
-              ],
-            ),
+          if (_audioSubTab == 'Songs')
             SizedBox(
-              height: 54,
+              height: 46,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 itemCount: filteredSongs.length,
@@ -3088,9 +2816,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   return GestureDetector(
                     onTap: () => _selectPresetTrack(song.title),
                     child: Container(
-                      width: 148,
+                      width: 145,
                       margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: sel ? song.accent.withValues(alpha: 0.22) : const Color(0xFF0E1015),
                         borderRadius: BorderRadius.circular(8),
@@ -3100,134 +2828,59 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
-                            song.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            '${song.mood} • ${song.durationText}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white54, fontSize: 9.5),
-                          ),
+                          Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                          Text(song.mood, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 9.5)),
                         ],
                       ),
                     ),
                   );
                 },
               ),
-            ),
-          ] else if (_audioSubTab == 'SFX') ...[
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final cat in ['Popular', 'Transition', 'Dramatic', 'Game'])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(cat, style: const TextStyle(fontSize: 10.5)),
-                        selected: _sfxCategoryFilter == cat,
-                        selectedColor: Colors.purpleAccent,
-                        onSelected: (_) => setState(() => _sfxCategoryFilter = cat),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            )
+          else if (_audioSubTab == 'SFX')
             SizedBox(
-              height: 52,
+              height: 44,
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
                 itemCount: filteredSfx.length,
                 itemBuilder: (ctx, i) {
                   final sfx = filteredSfx[i];
-                  final sel = _selectedAudioLabel == sfx.name;
-                  return GestureDetector(
-                    onTap: () => _selectPresetTrack(sfx.name),
-                    child: Container(
-                      width: 112,
-                      margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: sel ? sfx.color.withValues(alpha: 0.22) : const Color(0xFF0E1015),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: sel ? sfx.color : Colors.white12),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(sfx.icon, color: sfx.color, size: 16),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              sfx.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Colors.white, fontSize: 10.5),
-                            ),
-                          ),
-                        ],
-                      ),
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ActionChip(
+                      avatar: Icon(sfx.icon, size: 15, color: sfx.color),
+                      label: Text(sfx.name, style: const TextStyle(fontSize: 10.5)),
+                      onPressed: () => _selectPresetTrack(sfx.name),
                     ),
                   );
                 },
               ),
-            ),
-          ] else ...[
+            )
+          else
             Row(
               children: [
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _isRecordingMic ? Colors.redAccent : Colors.greenAccent,
                     foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
                   onPressed: _countdownSec > 0
                       ? null
                       : (_isRecordingMic ? _stopMicRecording : _startMicRecordingWithCountdown),
                   icon: Icon(_isRecordingMic ? Icons.stop : Icons.mic, size: 16),
                   label: Text(
-                    _countdownSec > 0
-                        ? 'Starting in $_countdownSec...'
-                        : (_isRecordingMic ? 'Stop Mic' : 'Record Voice'),
+                    _countdownSec > 0 ? 'Starting in $_countdownSec...' : (_isRecordingMic ? 'Stop' : 'Record'),
                     style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.amber,
-                    side: const BorderSide(color: Colors.amber),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  ),
-                  onPressed: _extractAudioFromPickedVideo,
-                  icon: const Icon(Icons.video_file, size: 15),
-                  label: const Text('Extract Video Audio', style: TextStyle(fontSize: 11)),
+                  onPressed: _pickPhoneAudioFile,
+                  icon: const Icon(Icons.folder_open, size: 15, color: Colors.cyanAccent),
+                  label: const Text('Phone Audio', style: TextStyle(fontSize: 11, color: Colors.cyanAccent)),
                 ),
               ],
             ),
-          ],
-          Row(
-            children: [
-              const Text('Music Vol', style: TextStyle(color: Colors.white70, fontSize: 10.5)),
-              Expanded(
-                child: Slider(
-                  value: _bgMusicVolumePercent.clamp(0.0, 150.0),
-                  min: 0.0,
-                  max: 150.0,
-                  activeColor: Colors.cyanAccent,
-                  inactiveColor: Colors.white24,
-                  onChanged: (v) async {
-                    setState(() => _bgMusicVolumePercent = v);
-                    await _audioPlayer.setVolume((v / 100.0).clamp(0.0, 1.0));
-                  },
-                ),
-              ),
-              Text('${_bgMusicVolumePercent.round()}%', style: const TextStyle(color: Colors.cyanAccent, fontSize: 10.5)),
-            ],
-          ),
         ],
       );
     } else if (_activeTool == 'Effect') {
@@ -3236,13 +2889,6 @@ class _HomeScreenState extends State<HomeScreen> {
         (e) => e.id == _selectedEffectId,
         orElse: () => _effectsList.first,
       );
-
-      final durationOptions = [
-        (1.0, '1.0s'),
-        (2.0, '2.0s'),
-        (3.0, '3.0s'),
-        (99.0, 'Full'),
-      ];
 
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3253,14 +2899,11 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Effects: ${activeEff.name} (${_effectDurationSec >= 90 ? 'Full' : '${_effectDurationSec.toStringAsFixed(1)}s'})',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  'Effects: ${activeEff.name}',
                   style: const TextStyle(color: Colors.purpleAccent, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
               TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 22)),
                 onPressed: () => setState(() => _selectedEffectId = 'none'),
                 child: const Text('Clear', style: TextStyle(color: Colors.amber, fontSize: 11)),
               ),
@@ -3280,17 +2923,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
-                    label: Text(
-                      c,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: sel ? Colors.black : Colors.white70,
-                      ),
-                    ),
+                    label: Text(c, style: const TextStyle(fontSize: 10)),
                     selected: sel,
                     selectedColor: Colors.amber,
-                    backgroundColor: const Color(0xFF1F232E),
                     onSelected: (_) => setState(() => _effectCategory = c),
                   ),
                 );
@@ -3299,7 +2934,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 5),
           SizedBox(
-            height: 54,
+            height: 50,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: items.length,
@@ -3313,82 +2948,24 @@ class _HomeScreenState extends State<HomeScreen> {
                     _effectStartMs = _cursorMs;
                   }),
                   child: Container(
-                    width: 84,
+                    width: 82,
                     margin: const EdgeInsets.only(right: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                     decoration: BoxDecoration(
                       color: sel ? eff.color.withValues(alpha: 0.24) : const Color(0xFF0E1015),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: sel ? eff.color : Colors.white12, width: sel ? 1.8 : 1.0),
+                      border: Border.all(color: sel ? eff.color : Colors.white12),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(eff.icon, color: eff.color, size: 17),
-                        const SizedBox(height: 2),
-                        Text(
-                          eff.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 10),
-                        ),
+                        Text(eff.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 10)),
                       ],
                     ),
                   ),
                 );
               },
             ),
-          ),
-          const SizedBox(height: 4),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                const Text('Length: ', style: TextStyle(color: Colors.white70, fontSize: 10.5)),
-                ...durationOptions.map((d) {
-                  final sel = (_effectDurationSec - d.$1).abs() < 0.1;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 5),
-                    child: ChoiceChip(
-                      label: Text(
-                        d.$2,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: sel ? Colors.black : Colors.white70,
-                        ),
-                      ),
-                      selected: sel,
-                      selectedColor: Colors.purpleAccent,
-                      backgroundColor: const Color(0xFF1F232E),
-                      onSelected: (_) => setState(() {
-                        _effectDurationSec = d.$1;
-                        _effectStartMs = _cursorMs;
-                      }),
-                    ),
-                  );
-                }),
-              ],
-            ),
-          ),
-          Row(
-            children: [
-              const Text('Strength', style: TextStyle(color: Colors.white70, fontSize: 10.5)),
-              Expanded(
-                child: Slider(
-                  value: _effectIntensity.clamp(0.1, 1.5).toDouble(),
-                  min: 0.1,
-                  max: 1.5,
-                  activeColor: Colors.purpleAccent,
-                  inactiveColor: Colors.white24,
-                  onChanged: (v) => setState(() => _effectIntensity = v),
-                ),
-              ),
-              Text(
-                '${(_effectIntensity * 100).round()}%',
-                style: const TextStyle(color: Colors.purpleAccent, fontSize: 10.5),
-              ),
-            ],
           ),
         ],
       );
@@ -3419,47 +2996,20 @@ class _HomeScreenState extends State<HomeScreen> {
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               itemCount: _filters.length,
-              itemBuilder: (ctx, i) {
-                final f = _filters[i];
-                final sel = _selectedFilterIndex == i;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(f.name, style: const TextStyle(fontSize: 11)),
-                    selected: sel,
-                    selectedColor: Colors.pinkAccent,
-                    backgroundColor: const Color(0xFF1F232E),
-                    onSelected: (_) => setState(() => _selectedFilterIndex = i),
-                  ),
-                );
-              },
-            ),
-          ),
-          Row(
-            children: [
-              const Text('Brightness', style: TextStyle(color: Colors.white70, fontSize: 10.5)),
-              Expanded(
-                child: Slider(
-                  value: _brightnessOffset.clamp(-50.0, 50.0),
-                  min: -50.0,
-                  max: 50.0,
-                  activeColor: Colors.pinkAccent,
-                  onChanged: (v) => setState(() => _brightnessOffset = v),
+              itemBuilder: (ctx, i) => Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  label: Text(_filters[i].name, style: const TextStyle(fontSize: 11)),
+                  selected: _selectedFilterIndex == i,
+                  selectedColor: Colors.pinkAccent,
+                  onSelected: (_) => setState(() => _selectedFilterIndex = i),
                 ),
               ),
-              Text('${_brightnessOffset.round()}', style: const TextStyle(color: Colors.pinkAccent, fontSize: 10.5)),
-            ],
+            ),
           ),
         ],
       );
     } else if (_activeTool == 'Sticker') {
-      final matching = _stickersList.where((s) {
-        final matchCat = _stickerCategory == 'Trending' || s.category == _stickerCategory;
-        final q = _stickerSearchQuery.trim().toLowerCase();
-        final matchQ = q.isEmpty || s.label.toLowerCase().contains(q) || s.category.toLowerCase().contains(q);
-        return matchCat && matchQ;
-      }).toList();
-
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3468,19 +3018,14 @@ class _HomeScreenState extends State<HomeScreen> {
               const Icon(Icons.emoji_emotions_outlined, color: Colors.amber, size: 16),
               const SizedBox(width: 6),
               const Expanded(
-                child: Text(
-                  'Sticker & GIF Studio',
-                  style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
+                child: Text('Stickers & GIF', style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold)),
               ),
               TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(48, 22)),
                 onPressed: _pickCustomStickerFromGallery,
                 child: const Text('+ Gallery', style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
               ),
               if (_selectedStickerId != null)
                 TextButton(
-                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(44, 22)),
                   onPressed: () {
                     final id = _selectedStickerId!;
                     setState(() {
@@ -3499,35 +3044,23 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           SizedBox(
-            height: 44,
+            height: 42,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              itemCount: matching.length,
+              itemCount: _stickersList.length,
               itemBuilder: (ctx, i) {
-                final st = matching[i];
-                return GestureDetector(
-                  onTap: () => setState(() {
-                    _addedStickers.add(st.id);
-                    _stickerOffsets.putIfAbsent(st.id, () => Offset.zero);
-                    _stickerScales.putIfAbsent(st.id, () => 1.0);
-                    _selectedStickerId = st.id;
-                  }),
-                  child: Container(
-                    margin: const EdgeInsets.only(right: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0E1015),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(st.icon, color: st.color, size: 16),
-                        const SizedBox(width: 4),
-                        Text(st.label, style: const TextStyle(color: Colors.white, fontSize: 10.5)),
-                      ],
-                    ),
+                final st = _stickersList[i];
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    avatar: Icon(st.icon, size: 15, color: st.color),
+                    label: Text(st.label, style: const TextStyle(fontSize: 10.5)),
+                    onPressed: () => setState(() {
+                      _addedStickers.add(st.id);
+                      _stickerOffsets.putIfAbsent(st.id, () => Offset.zero);
+                      _stickerScales.putIfAbsent(st.id, () => 1.0);
+                      _selectedStickerId = st.id;
+                    }),
                   ),
                 );
               },
@@ -3543,12 +3076,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               const Icon(Icons.text_fields, color: Colors.greenAccent, size: 16),
               const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'Text Overlay',
-                  style: TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
+              const Expanded(child: Text('Text & Caption', style: TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold))),
               Switch(
                 value: _showOverlayText,
                 activeThumbColor: Colors.greenAccent,
@@ -3565,12 +3093,7 @@ class _HomeScreenState extends State<HomeScreen> {
           TextField(
             controller: _textInputController,
             style: const TextStyle(color: Colors.white, fontSize: 12),
-            decoration: const InputDecoration(
-              isDense: true,
-              hintText: 'Enter text...',
-              hintStyle: TextStyle(color: Colors.white38),
-              border: OutlineInputBorder(),
-            ),
+            decoration: const InputDecoration(isDense: true, border: OutlineInputBorder()),
             onChanged: (_) => setState(() => _showOverlayText = true),
           ),
           const SizedBox(height: 6),
@@ -3586,22 +3109,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 20,
                     height: 20,
                     margin: const EdgeInsets.only(right: 6),
-                    decoration: BoxDecoration(
-                      color: col,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: _selectedTextColor == col ? Colors.amber : Colors.white38,
-                        width: _selectedTextColor == col ? 2 : 1,
-                      ),
-                    ),
+                    decoration: BoxDecoration(color: col, shape: BoxShape.circle, border: Border.all(color: Colors.white38)),
                   ),
                 ),
-              const Spacer(),
-              FilterChip(
-                label: const Text('Box', style: TextStyle(fontSize: 10.5)),
-                selected: _textHasBackground,
-                onSelected: (v) => setState(() => _textHasBackground = v),
-              ),
             ],
           ),
         ],
@@ -3614,12 +3124,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               const Icon(Icons.content_cut, color: Colors.redAccent, size: 16),
               const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Edit Clip • Cursor ${_formatSec(_cursorMs)}',
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
+              Expanded(child: Text('Clip Edit • ${_formatSec(_cursorMs)}', style: const TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold))),
               IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
@@ -3628,36 +3133,14 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
           Wrap(
             spacing: 6,
-            runSpacing: 6,
             children: [
-              ActionChip(
-                avatar: const Icon(Icons.vertical_split, size: 15, color: Colors.lightBlueAccent),
-                label: const Text('Split', style: TextStyle(fontSize: 11)),
-                onPressed: _splitAtCursor,
-              ),
-              ActionChip(
-                avatar: const Icon(Icons.content_cut, size: 15, color: Colors.amber),
-                label: const Text('Cut 1.5s', style: TextStyle(fontSize: 11)),
-                onPressed: () => _cutMiddleSliceAtCursor(sliceMs: 1500.0),
-              ),
-              ActionChip(
-                avatar: const Icon(Icons.first_page, size: 15, color: Colors.greenAccent),
-                label: const Text('Trim In', style: TextStyle(fontSize: 11)),
-                onPressed: _setTrimInAtCursor,
-              ),
-              ActionChip(
-                avatar: const Icon(Icons.last_page, size: 15, color: Colors.orangeAccent),
-                label: const Text('Trim Out', style: TextStyle(fontSize: 11)),
-                onPressed: _setTrimOutAtCursor,
-              ),
-              ActionChip(
-                avatar: const Icon(Icons.delete_outline, size: 15, color: Colors.redAccent),
-                label: const Text('Delete Clip', style: TextStyle(fontSize: 11)),
-                onPressed: _deleteSelectedSegment,
-              ),
+              ActionChip(label: const Text('Split', style: TextStyle(fontSize: 11)), onPressed: _splitAtCursor),
+              ActionChip(label: const Text('Cut 1.5s', style: TextStyle(fontSize: 11)), onPressed: () => _cutMiddleSliceAtCursor(sliceMs: 1500.0)),
+              ActionChip(label: const Text('Trim In', style: TextStyle(fontSize: 11)), onPressed: _setTrimInAtCursor),
+              ActionChip(label: const Text('Trim Out', style: TextStyle(fontSize: 11)), onPressed: _setTrimOutAtCursor),
+              ActionChip(label: const Text('Delete', style: TextStyle(fontSize: 11)), onPressed: _deleteSelectedSegment),
             ],
           ),
         ],
@@ -3672,31 +3155,8 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Volume: ${_volumePercent.round()}% • Voice: ${_voicePresets[_selectedVoiceIndex].name}',
+                  'Volume: ${_volumePercent.round()}% ${_isCurrentClipMuted ? "• Muted" : ""}',
                   style: const TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              const Text('Vol', style: TextStyle(color: Colors.white70, fontSize: 11)),
-              Expanded(
-                child: Slider(
-                  value: _volumePercent.clamp(0.0, 150.0),
-                  min: 0.0,
-                  max: 150.0,
-                  activeColor: Colors.greenAccent,
-                  onChanged: (v) async {
-                    setState(() => _volumePercent = v);
-                    await _applyAudioSettingsToPlayer();
-                  },
                 ),
               ),
               TextButton(
@@ -3706,55 +3166,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     await _applyAudioSettingsToPlayer();
                   }
                 },
-                child: Text(
-                  _isCurrentClipMuted ? 'Unmute' : 'Mute',
-                  style: const TextStyle(color: Colors.amber, fontSize: 11),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(
-            height: 36,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _voicePresets.length,
-              itemBuilder: (ctx, i) {
-                final vp = _voicePresets[i];
-                final sel = _selectedVoiceIndex == i;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(vp.name, style: const TextStyle(fontSize: 10.5)),
-                    selected: sel,
-                    selectedColor: vp.color,
-                    onSelected: (_) async {
-                      setState(() => _selectedVoiceIndex = i);
-                      await _applyAudioSettingsToPlayer();
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      );
-    } else if (_activeTool == 'Background') {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.wallpaper, color: Colors.amber, size: 16),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'Background',
-                  style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-              TextButton(
-                onPressed: _pickCustomBackgroundFromGallery,
-                child: const Text('+ Photo BG', style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
+                child: Text(_isCurrentClipMuted ? 'Unmute' : 'Mute', style: const TextStyle(color: Colors.amber, fontSize: 11)),
               ),
               IconButton(
                 padding: EdgeInsets.zero,
@@ -3764,39 +3176,23 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          SizedBox(
-            height: 38,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _backgrounds.length,
-              itemBuilder: (ctx, i) {
-                final bg = _backgrounds[i];
-                final sel = !_useCustomBgImage && _selectedBgIndex == i;
-                return GestureDetector(
-                  onTap: () => setState(() {
-                    _useCustomBgImage = false;
-                    _selectedBgIndex = i;
-                  }),
-                  child: Container(
-                    width: 54,
-                    margin: const EdgeInsets.only(right: 6),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: bg.colors),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: sel ? Colors.amber : Colors.white24,
-                        width: sel ? 2 : 1,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      bg.name,
-                      style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                );
-              },
-            ),
+          Row(
+            children: [
+              const Text('0%', style: TextStyle(color: Colors.white54, fontSize: 10)),
+              Expanded(
+                child: Slider(
+                  value: _volumePercent.clamp(0.0, 200.0),
+                  min: 0.0,
+                  max: 200.0,
+                  activeColor: Colors.greenAccent,
+                  onChanged: (v) async {
+                    setState(() => _volumePercent = v);
+                    await _applyAudioSettingsToPlayer();
+                  },
+                ),
+              ),
+              const Text('200%', style: TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.bold)),
+            ],
           ),
         ],
       );
@@ -3810,7 +3206,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Speed: ${_playbackSpeed.toStringAsFixed(2)}x',
+                  'Speed: ${_playbackSpeed.toStringAsFixed(2)}x (0.25x – 4.0x)',
                   style: const TextStyle(color: Colors.orangeAccent, fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ),
@@ -3824,42 +3220,37 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           Row(
             children: [
-              for (final sp in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0])
-                Padding(
-                  padding: const EdgeInsets.only(right: 5),
-                  child: ChoiceChip(
-                    label: Text('${sp}x', style: const TextStyle(fontSize: 10.5)),
-                    selected: (_playbackSpeed - sp).abs() < 0.05,
-                    selectedColor: Colors.orangeAccent,
-                    onSelected: (_) async {
-                      setState(() => _playbackSpeed = sp);
-                      await _applyAudioSettingsToPlayer();
-                    },
-                  ),
+              const Text('0.25x', style: TextStyle(color: Colors.white54, fontSize: 10)),
+              Expanded(
+                child: Slider(
+                  value: _playbackSpeed.clamp(0.25, 4.0),
+                  min: 0.25,
+                  max: 4.0,
+                  activeColor: Colors.orangeAccent,
+                  onChanged: (v) async {
+                    setState(() => _playbackSpeed = v);
+                    await _applyAudioSettingsToPlayer();
+                  },
                 ),
+              ),
+              const Text('4.0x', style: TextStyle(color: Colors.orangeAccent, fontSize: 10, fontWeight: FontWeight.bold)),
             ],
           ),
         ],
       );
-    } else if (_activeTool == 'PIP') {
+    } else if (_activeTool == 'Background') {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.picture_in_picture_alt, color: Colors.cyanAccent, size: 16),
+              const Icon(Icons.wallpaper, color: Colors.amber, size: 16),
               const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'PIP Overlay',
-                  style: TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
+              const Expanded(child: Text('Background', style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold))),
+              TextButton(
+                onPressed: _pickCustomBackgroundFromGallery,
+                child: const Text('+ Photo BG', style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
               ),
-              if (_pipMediaFile != null)
-                TextButton(
-                  onPressed: _clearPip,
-                  child: const Text('Clear', style: TextStyle(color: Colors.redAccent, fontSize: 11)),
-                ),
               IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
@@ -3868,20 +3259,48 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          Row(
-            children: [
-              ActionChip(
-                avatar: const Icon(Icons.image, size: 15, color: Colors.cyanAccent),
-                label: const Text('Add Photo PIP', style: TextStyle(fontSize: 11)),
-                onPressed: _pickPipImage,
+          SizedBox(
+            height: 36,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _backgrounds.length,
+              itemBuilder: (ctx, i) => GestureDetector(
+                onTap: () => setState(() {
+                  _useCustomBgImage = false;
+                  _selectedBgIndex = i;
+                }),
+                child: Container(
+                  width: 54,
+                  margin: const EdgeInsets.only(right: 6),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: _backgrounds[i].colors),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: !_useCustomBgImage && _selectedBgIndex == i ? Colors.amber : Colors.white24),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(_backgrounds[i].name, style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold)),
+                ),
               ),
-              const SizedBox(width: 8),
-              ActionChip(
-                avatar: const Icon(Icons.videocam, size: 15, color: Colors.amber),
-                label: const Text('Add Video PIP', style: TextStyle(fontSize: 11)),
-                onPressed: _pickPipVideo,
-              ),
-            ],
+            ),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'PIP') {
+      content = Row(
+        children: [
+          ActionChip(label: const Text('Photo PIP', style: TextStyle(fontSize: 11)), onPressed: _pickPipImage),
+          const SizedBox(width: 6),
+          ActionChip(label: const Text('Video PIP', style: TextStyle(fontSize: 11)), onPressed: _pickPipVideo),
+          if (_pipMediaFile != null) ...[
+            const SizedBox(width: 6),
+            TextButton(onPressed: _clearPip, child: const Text('Clear', style: TextStyle(color: Colors.redAccent, fontSize: 11))),
+          ],
+          const Spacer(),
+          IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onPressed: () => setState(() => _showToolDrawer = false),
+            icon: const Icon(Icons.close, color: Colors.white54, size: 16),
           ),
         ],
       );
@@ -3890,24 +3309,6 @@ class _HomeScreenState extends State<HomeScreen> {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.animation, color: Colors.pinkAccent, size: 16),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'Animation',
-                  style: TextStyle(color: Colors.pinkAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
           Row(
             children: [
               for (final t in ['In', 'Out', 'Combo', 'Loop'])
@@ -3920,53 +3321,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onSelected: (_) => setState(() => _animTab = t),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 36,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: items.length,
-              itemBuilder: (ctx, i) {
-                final ap = items[i];
-                final sel = (_animTab == 'In' && _selectedInAnim == ap.id) ||
-                    (_animTab == 'Out' && _selectedOutAnim == ap.id) ||
-                    (_animTab == 'Combo' && _selectedComboAnim == ap.id) ||
-                    (_animTab == 'Loop' && _selectedLoopAnim == ap.id);
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(ap.name, style: const TextStyle(fontSize: 10.5)),
-                    selected: sel,
-                    selectedColor: Colors.pinkAccent,
-                    onSelected: (_) => setState(() {
-                      if (_animTab == 'In') _selectedInAnim = ap.id;
-                      if (_animTab == 'Out') _selectedOutAnim = ap.id;
-                      if (_animTab == 'Combo') _selectedComboAnim = ap.id;
-                      if (_animTab == 'Loop') _selectedLoopAnim = ap.id;
-                    }),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      );
-    } else if (_activeTool == 'Crop' || _activeTool == 'Rotate') {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.crop, color: Colors.cyanAccent, size: 16),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'Crop & Rotate',
-                  style: TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
+              const Spacer(),
               IconButton(
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
@@ -3975,59 +3330,54 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          Wrap(
-            spacing: 6,
-            children: [
-              ActionChip(label: const Text('Rotate 90°', style: TextStyle(fontSize: 11)), onPressed: _rotate90Right),
-              ActionChip(label: const Text('Flip H', style: TextStyle(fontSize: 11)), onPressed: _toggleFlipHorizontal),
-              ActionChip(label: const Text('Flip V', style: TextStyle(fontSize: 11)), onPressed: _toggleFlipVertical),
-              ActionChip(
-                label: const Text('Reset', style: TextStyle(fontSize: 11)),
-                onPressed: () => setState(() {
-                  _cropZoomScale = 1.0;
-                  _quarterTurns = 0;
-                  _flipHorizontal = false;
-                  _flipVertical = false;
-                }),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              const Text('Zoom', style: TextStyle(color: Colors.white70, fontSize: 11)),
-              Expanded(
-                child: Slider(
-                  value: _cropZoomScale.clamp(0.7, 2.0),
-                  min: 0.7,
-                  max: 2.0,
-                  activeColor: Colors.cyanAccent,
-                  onChanged: (v) => setState(() => _cropZoomScale = v),
+          SizedBox(
+            height: 36,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              itemBuilder: (ctx, i) => Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  label: Text(items[i].name, style: const TextStyle(fontSize: 10.5)),
+                  selected: false,
+                  onSelected: (_) => setState(() {
+                    if (_animTab == 'In') _selectedInAnim = items[i].id;
+                    if (_animTab == 'Out') _selectedOutAnim = items[i].id;
+                    if (_animTab == 'Combo') _selectedComboAnim = items[i].id;
+                    if (_animTab == 'Loop') _selectedLoopAnim = items[i].id;
+                  }),
                 ),
               ),
-            ],
+            ),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Crop' || _activeTool == 'Rotate') {
+      content = Wrap(
+        spacing: 6,
+        children: [
+          ActionChip(label: const Text('Rotate 90°', style: TextStyle(fontSize: 11)), onPressed: _rotate90Right),
+          ActionChip(label: const Text('Flip H', style: TextStyle(fontSize: 11)), onPressed: _toggleFlipHorizontal),
+          ActionChip(label: const Text('Flip V', style: TextStyle(fontSize: 11)), onPressed: _toggleFlipVertical),
+          ActionChip(
+            label: const Text('Reset', style: TextStyle(fontSize: 11)),
+            onPressed: () => setState(() {
+              _cropZoomScale = 1.0;
+              _quarterTurns = 0;
+              _flipHorizontal = false;
+              _flipVertical = false;
+            }),
           ),
         ],
       );
     } else if (_activeTool == 'Duplicate' || _activeTool == 'Freeze' || _activeTool == 'Capture') {
       content = Row(
         children: [
-          ActionChip(
-            avatar: const Icon(Icons.copy_all, size: 15, color: Colors.lightBlueAccent),
-            label: const Text('Duplicate', style: TextStyle(fontSize: 11)),
-            onPressed: _duplicateCurrentClip,
-          ),
+          ActionChip(label: const Text('Duplicate', style: TextStyle(fontSize: 11)), onPressed: _duplicateCurrentClip),
           const SizedBox(width: 6),
-          ActionChip(
-            avatar: const Icon(Icons.ac_unit, size: 15, color: Colors.purpleAccent),
-            label: const Text('Freeze 2s', style: TextStyle(fontSize: 11)),
-            onPressed: _createFreezeAtCursor,
-          ),
+          ActionChip(label: const Text('Freeze 2s', style: TextStyle(fontSize: 11)), onPressed: _createFreezeAtCursor),
           const SizedBox(width: 6),
-          ActionChip(
-            avatar: const Icon(Icons.camera, size: 15, color: Colors.tealAccent),
-            label: const Text('Capture', style: TextStyle(fontSize: 11)),
-            onPressed: () => _captureCanvasFrame(saveToGallery: true),
-          ),
+          ActionChip(label: const Text('Capture', style: TextStyle(fontSize: 11)), onPressed: () => _captureCanvasFrame(saveToGallery: true)),
           const Spacer(),
           IconButton(
             padding: EdgeInsets.zero,
@@ -4039,200 +3389,80 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     } else if (_activeTool == 'Thumbnail') {
       content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.add_photo_alternate, color: Colors.orangeAccent, size: 16),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'Thumbnail Maker',
-                  style: TextStyle(color: Colors.orangeAccent, fontSize: 12, fontWeight: FontWeight.bold),
+              Expanded(
+                child: TextField(
+                  controller: _thumbnailTitleController,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: const InputDecoration(isDense: true, hintText: 'Thumbnail title...', border: OutlineInputBorder()),
+                  onChanged: (_) => setState(() {
+                    _thumbnailModeActive = true;
+                    _showThumbnailBanner = true;
+                  }),
                 ),
               ),
-              TextButton(
-                onPressed: _pickThumbnailPhotoFromGallery,
-                child: const Text('Photo', style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
-              ),
-              TextButton(
-                onPressed: _saveThumbnailImage,
-                child: const Text('Save', style: TextStyle(color: Colors.amber, fontSize: 11)),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
+              const SizedBox(width: 6),
+              TextButton(onPressed: _saveThumbnailImage, child: const Text('Save', style: TextStyle(color: Colors.amber))),
             ],
-          ),
-          TextField(
-            controller: _thumbnailTitleController,
-            style: const TextStyle(color: Colors.white, fontSize: 12),
-            decoration: const InputDecoration(
-              isDense: true,
-              hintText: 'Thumbnail title...',
-              border: OutlineInputBorder(),
-            ),
-            onChanged: (_) => setState(() {
-              _thumbnailModeActive = true;
-              _showThumbnailBanner = true;
-            }),
           ),
         ],
       );
     } else if (_activeTool == 'Magic Director') {
       final plan = _buildMagicDirectorPlan();
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.auto_fix_high, color: Colors.amber, size: 16),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'Magic Director',
-                  style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          SizedBox(
-            height: 44,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: plan.length,
-              itemBuilder: (ctx, i) {
-                final item = plan[i];
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(
-                    avatar: Icon(item.icon, size: 15, color: item.color),
-                    label: Text(item.title, style: const TextStyle(fontSize: 10.5)),
-                    onPressed: () => _applyDirectorRecommendation(item),
-                  ),
-                );
-              },
+      content = SizedBox(
+        height: 40,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: plan.length,
+          itemBuilder: (ctx, i) => Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ActionChip(
+              avatar: Icon(plan[i].icon, size: 15, color: plan[i].color),
+              label: Text(plan[i].title, style: const TextStyle(fontSize: 10.5)),
+              onPressed: () => _applyDirectorRecommendation(plan[i]),
             ),
           ),
-        ],
+        ),
       );
     } else if (_activeTool == 'Mistake Doctor') {
       final issues = _buildMistakeDoctorList();
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.healing, color: Colors.cyanAccent, size: 16),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'Mistake Doctor',
-                  style: TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          SizedBox(
-            height: 44,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: issues.length,
-              itemBuilder: (ctx, i) {
-                final iss = issues[i];
-                final fixed = _fixedIssueIds.contains(iss.id);
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(
-                    avatar: Icon(fixed ? Icons.check_circle : iss.icon, size: 15, color: fixed ? Colors.greenAccent : iss.color),
-                    label: Text(fixed ? '${iss.fixLabel} ✓' : iss.fixLabel, style: const TextStyle(fontSize: 10.5)),
-                    onPressed: () => _fixMistakeWithOneTap(iss),
-                  ),
-                );
-              },
+      content = SizedBox(
+        height: 40,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: issues.length,
+          itemBuilder: (ctx, i) => Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ActionChip(
+              label: Text(issues[i].fixLabel, style: const TextStyle(fontSize: 10.5)),
+              onPressed: () => _fixMistakeWithOneTap(issues[i]),
             ),
           ),
-        ],
+        ),
       );
     } else if (_activeTool == 'Story Maker') {
       content = Row(
         children: [
-          const Icon(Icons.auto_stories, color: Colors.greenAccent, size: 16),
-          const SizedBox(width: 6),
-          const Expanded(
-            child: Text(
-              'Story Maker • Auto Story Order',
-              style: TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-          ),
-          ActionChip(
-            label: const Text('Arrange Clips', style: TextStyle(fontSize: 11)),
-            onPressed: _arrangeStoryClipsInOrder,
-          ),
-          IconButton(
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-            onPressed: () => setState(() => _showToolDrawer = false),
-            icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-          ),
+          const Expanded(child: Text('Story Maker Order', style: TextStyle(color: Colors.greenAccent, fontSize: 12, fontWeight: FontWeight.bold))),
+          ActionChip(label: const Text('Arrange', style: TextStyle(fontSize: 11)), onPressed: _arrangeStoryClipsInOrder),
         ],
       );
     } else if (_activeTool == 'Emotion Sound') {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.mood, color: Colors.pinkAccent, size: 16),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'Emotion Sound FX',
-                  style: TextStyle(color: Colors.pinkAccent, fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          SizedBox(
-            height: 42,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _emotionSoundOptions.length,
-              itemBuilder: (ctx, i) {
-                final opt = _emotionSoundOptions[i];
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(
-                    avatar: Icon(opt.icon, size: 15, color: opt.color),
-                    label: Text(opt.emotionLabel, style: const TextStyle(fontSize: 10.5)),
-                    onPressed: () => _applyEmotionSoundOption(opt),
-                  ),
-                );
-              },
+      content = SizedBox(
+        height: 40,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: _emotionSoundOptions.length,
+          itemBuilder: (ctx, i) => Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ActionChip(
+              label: Text(_emotionSoundOptions[i].emotionLabel, style: const TextStyle(fontSize: 10.5)),
+              onPressed: () => _applyEmotionSoundOption(_emotionSoundOptions[i]),
             ),
           ),
-        ],
+        ),
       );
     } else {
       content = const SizedBox.shrink();
@@ -4265,28 +3495,15 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               Text(
-                '${_formatClock(clampedCursor)} / ${_formatClock(totalMs)}',
+                '${_formatClock(clampedCursor)} / ${_formatClock(totalMs)} • ${_playbackSpeed.toStringAsFixed(2)}x',
                 style: const TextStyle(color: Colors.white70, fontSize: 10.5, fontWeight: FontWeight.w600),
               ),
               const Spacer(),
-              if (_selectedAudioLabel != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Text(
-                    '♪ $_selectedAudioLabel',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.cyanAccent, fontSize: 10.5),
-                  ),
-                ),
               InkWell(
                 onTap: _addVideoClip,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.amber,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  decoration: BoxDecoration(color: Colors.amber, borderRadius: BorderRadius.circular(12)),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -4318,10 +3535,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       decoration: BoxDecoration(
                         color: sel ? Colors.amber.withValues(alpha: 0.22) : const Color(0xFF1C202B),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: sel ? Colors.amber : Colors.white12,
-                          width: sel ? 1.8 : 1.0,
-                        ),
+                        border: Border.all(color: sel ? Colors.amber : Colors.white12, width: sel ? 1.8 : 1.0),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4335,10 +3549,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold),
                           ),
-                          Text(
-                            _formatSec(seg.durationMs),
-                            style: const TextStyle(color: Colors.white54, fontSize: 9.5),
-                          ),
+                          Text(_formatSec(seg.durationMs), style: const TextStyle(color: Colors.white54, fontSize: 9.5)),
                         ],
                       ),
                     ),
@@ -4438,8 +3649,8 @@ class _HomeScreenState extends State<HomeScreen> {
           onPressed: () => setState(() => _mode = _StudioMode.hub),
         ),
         title: const Text(
-          'ZapCut Studio',
-          style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+          'ZapCut • No Watermark',
+          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
         ),
         actions: [
           DropdownButton<String>(
@@ -4500,31 +3711,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      '${_selectedRatio.shortTag} • Effects: ${activeEff.name}',
+                      '${_selectedRatio.shortTag} • Vol ${_volumePercent.round()}% • Effects: ${activeEff.name}',
                       style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
-                if (_lastCapturedBytes != null)
-                  Positioned(
-                    top: 12,
-                    right: 16,
-                    child: GestureDetector(
-                      onTap: () => setState(() => _lastCapturedBytes = null),
-                      child: Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.amber, width: 1.5),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: Image.memory(_lastCapturedBytes!, fit: BoxFit.cover),
-                        ),
-                      ),
-                    ),
-                  ),
                 Positioned(
                   bottom: 12,
                   right: 16,
@@ -4554,10 +3745,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       }
                       setState(() {});
                     },
-                    child: Icon(
-                      isPlaying ? Icons.pause : Icons.play_arrow,
-                      color: Colors.black,
-                    ),
+                    child: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: Colors.black),
                   ),
                 ),
               ],
@@ -4593,10 +3781,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (filterPreset.matrix != null) {
-      img = ColorFiltered(
-        colorFilter: ColorFilter.matrix(filterPreset.matrix!),
-        child: img,
-      );
+      img = ColorFiltered(colorFilter: ColorFilter.matrix(filterPreset.matrix!), child: img);
     }
 
     img = Transform(
@@ -4617,9 +3802,7 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           TextButton(
             onPressed: _isSavingPhoto ? null : _saveEditedPhoto,
-            child: _isSavingPhoto
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.amber))
-                : const Text('Save', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+            child: const Text('Save', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -4648,11 +3831,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               onPanUpdate: (d) => setState(() => _photoTextOffset += d.delta),
                               child: Text(
                                 _textInputController.text,
-                                style: TextStyle(
-                                  color: _photoTextColor,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: TextStyle(color: _photoTextColor, fontSize: 20, fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),
@@ -4666,45 +3845,24 @@ class _HomeScreenState extends State<HomeScreen> {
           Container(
             padding: const EdgeInsets.all(10),
             color: const Color(0xFF14161D),
-            child: Column(
+            child: Row(
               children: [
-                SizedBox(
-                  height: 36,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _filters.length,
-                    itemBuilder: (ctx, i) => Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(_filters[i].name, style: const TextStyle(fontSize: 11)),
-                        selected: _photoFilterIndex == i,
-                        selectedColor: Colors.amber,
-                        onSelected: (_) => setState(() => _photoFilterIndex = i),
-                      ),
-                    ),
+                Expanded(
+                  child: Slider(
+                    value: _photoBrightness.clamp(-50.0, 50.0),
+                    min: -50.0,
+                    max: 50.0,
+                    activeColor: Colors.amber,
+                    onChanged: (v) => setState(() => _photoBrightness = v),
                   ),
                 ),
-                Row(
-                  children: [
-                    const Text('Bright', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                    Expanded(
-                      child: Slider(
-                        value: _photoBrightness.clamp(-50.0, 50.0),
-                        min: -50.0,
-                        max: 50.0,
-                        activeColor: Colors.amber,
-                        onChanged: (v) => setState(() => _photoBrightness = v),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.rotate_90_degrees_cw, color: Colors.white70),
-                      onPressed: () => setState(() => _photoQuarterTurns = (_photoQuarterTurns + 1) % 4),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.flip, color: Colors.white70),
-                      onPressed: () => setState(() => _photoFlipH = !_photoFlipH),
-                    ),
-                  ],
+                IconButton(
+                  icon: const Icon(Icons.rotate_90_degrees_cw, color: Colors.white70),
+                  onPressed: () => setState(() => _photoQuarterTurns = (_photoQuarterTurns + 1) % 4),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.flip, color: Colors.white70),
+                  onPressed: () => setState(() => _photoFlipH = !_photoFlipH),
                 ),
               ],
             ),
@@ -4731,9 +3889,7 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           TextButton(
             onPressed: _isSavingCollage ? null : _saveCollageImage,
-            child: _isSavingCollage
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.amber))
-                : const Text('Save', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+            child: const Text('Save', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -4747,9 +3903,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   key: _collageBoundaryKey,
                   child: Container(
                     padding: EdgeInsets.all(_collageGap),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: bgPreset.colors),
-                    ),
+                    decoration: BoxDecoration(gradient: LinearGradient(colors: bgPreset.colors)),
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -4761,28 +3915,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             mainAxisSpacing: _collageGap,
                           ),
                           itemCount: _collageFiles.length,
-                          itemBuilder: (ctx, i) {
-                            final sel = i == _selectedCollageSlot;
-                            return GestureDetector(
-                              onTap: () => setState(() => _selectedCollageSlot = i),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(_collageRadius),
-                                  border: Border.all(
-                                    color: sel ? Colors.amber : Colors.white24,
-                                    width: sel ? 2 : 1,
-                                  ),
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(_collageRadius),
-                                  child: Image.file(
-                                    _collageFiles[i],
-                                    fit: _collageSmartFit ? BoxFit.cover : BoxFit.contain,
-                                  ),
-                                ),
+                          itemBuilder: (ctx, i) => GestureDetector(
+                            onTap: () => setState(() => _selectedCollageSlot = i),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(_collageRadius),
+                                border: Border.all(color: i == _selectedCollageSlot ? Colors.amber : Colors.white24),
                               ),
-                            );
-                          },
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(_collageRadius),
+                                child: Image.file(_collageFiles[i], fit: _collageSmartFit ? BoxFit.cover : BoxFit.contain),
+                              ),
+                            ),
+                          ),
                         ),
                         if (blendPreset.tint != Colors.transparent)
                           IgnorePointer(child: Container(color: blendPreset.tint)),
@@ -4803,8 +3948,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   selected: _collageSmartFit,
                   onSelected: (v) => setState(() => _collageSmartFit = v),
                 ),
-                const SizedBox(width: 8),
-                const Text('Gap', style: TextStyle(color: Colors.white70, fontSize: 11)),
                 Expanded(
                   child: Slider(
                     value: _collageGap.clamp(0.0, 20.0),
@@ -4830,12 +3973,9 @@ class _HomeScreenState extends State<HomeScreen> {
         elevation: 0,
         title: const Row(
           children: [
-            Icon(Icons.movie_filter, color: Colors.amber),
-            SizedBox(width: 8),
-            Text(
-              'ZapCut',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20),
-            ),
+            Icon(Icons.flash_on, color: Colors.amber),
+            SizedBox(width: 6),
+            Text('ZapCut Ultra', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
           ],
         ),
       ),
@@ -4844,14 +3984,11 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Kya banana chahte hain?',
-              style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-            ),
+            const Text('No Ads • No Watermark • Fast Studio', style: TextStyle(color: Colors.cyanAccent, fontSize: 12, fontWeight: FontWeight.bold)),
             const SizedBox(height: 14),
             _HubCard(
               title: 'Video Edit',
-              subtitle: 'Cut, Trim, Split, InShot Effects, Audio, Stickers & Export',
+              subtitle: 'Mute/0-200% Vol, 0.25x-4x Speed, All Canvas, Effects & Fast Export',
               icon: Icons.video_call,
               color: Colors.amber,
               onTap: _addVideoClip,
@@ -4876,7 +4013,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const Spacer(),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.purpleAccent,
+                  backgroundColor: Colors.amber,
                   foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
@@ -4886,10 +4023,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   await _ensureControllerForSegment(idx, seekLocalMs: _segments[idx].startMs);
                 },
                 icon: const Icon(Icons.play_arrow),
-                label: Text(
-                  'Resume Current Video (${_segments.length} clips)',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
+                label: Text('Resume Video (${_segments.length} clips)', style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           ],
@@ -4956,15 +4090,9 @@ class _HubCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
+                  Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
+                  Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 12)),
                 ],
               ),
             ),
