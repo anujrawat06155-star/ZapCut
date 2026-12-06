@@ -323,14 +323,12 @@ class _HomeScreenState extends State<HomeScreen> {
   double _pipScale = 0.34;
   bool _pipShowBorder = true;
 
-  // InShot-style Effect states
   String _effectCategory = 'Basic';
   String _selectedEffectId = 'none';
   double _effectIntensity = 0.85;
-  double _effectDurationSec = 2.0; // 1.0s, 2.0s, 3.0s, 99.0 (Full)
+  double _effectDurationSec = 2.0;
   double _effectStartMs = 0.0;
 
-  // Sticker Studio state
   String _stickerMainTab = 'GIF';
   String _stickerCategory = 'Trending';
   String _stickerSearchQuery = '';
@@ -395,7 +393,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Color _photoTextColor = Colors.white;
   Offset _photoTextOffset = Offset.zero;
   double _photoFrameBorder = 0.0;
-  int _photoRatioIndex = 3;
+  int _photoRatioIndex = 0;
   bool _isSavingPhoto = false;
 
   List<File> _collageFiles = [];
@@ -406,7 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
   double _collageGap = 6.0;
   double _collageRadius = 10.0;
   int _collageBgIndex = 0;
-  int _collageRatioIndex = 2;
+  int _collageRatioIndex = 0;
   final List<Offset> _freestyleOffsets = [];
   bool _isSavingCollage = false;
 
@@ -446,7 +444,6 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_EffectPreset> _effectsList = [
-    // Basic
     _EffectPreset(id: 'none', name: 'Original', category: 'Basic', icon: Icons.block, color: Colors.white54, defaultStrength: 0.0),
     _EffectPreset(id: 'jump_zoom', name: 'Jump Zoom', category: 'Basic', icon: Icons.zoom_in, color: Colors.amber),
     _EffectPreset(id: 'slow_zoom', name: 'Slow Zoom', category: 'Basic', icon: Icons.motion_photos_on, color: Colors.cyanAccent),
@@ -456,7 +453,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _EffectPreset(id: 'thrill', name: 'Thrill', category: 'Basic', icon: Icons.whatshot, color: Colors.deepOrangeAccent),
     _EffectPreset(id: 'roll', name: 'Roll', category: 'Basic', icon: Icons.rotate_right, color: Colors.lightBlueAccent),
 
-    // Glitch
     _EffectPreset(id: 'glitch_rgb', name: 'RGB Glitch', category: 'Glitch', icon: Icons.bolt, color: Colors.redAccent),
     _EffectPreset(id: 'scan_flash', name: 'Flash Pulse', category: 'Glitch', icon: Icons.flash_on, color: Colors.yellowAccent),
     _EffectPreset(id: 'vhs_shift', name: 'VHS Shift', category: 'Glitch', icon: Icons.tv, color: Colors.cyanAccent),
@@ -466,7 +462,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _EffectPreset(id: 'ghost', name: 'Ghost', category: 'Glitch', icon: Icons.blur_on, color: Colors.purpleAccent),
     _EffectPreset(id: 'jpeg', name: 'JPEG', category: 'Glitch', icon: Icons.broken_image, color: Colors.orangeAccent),
 
-    // Vibrate
     _EffectPreset(id: 'vibrate_fast', name: 'Vibrate', category: 'Vibrate', icon: Icons.sensors, color: Colors.greenAccent),
     _EffectPreset(id: 'beat_punch', name: 'Beat Punch', category: 'Vibrate', icon: Icons.graphic_eq, color: Colors.amber),
     _EffectPreset(id: 'pulse_ring', name: 'Pulse Zoom', category: 'Vibrate', icon: Icons.radio_button_checked, color: Colors.pinkAccent),
@@ -477,7 +472,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _EffectPreset(id: 'leap', name: 'Leap', category: 'Vibrate', icon: Icons.arrow_upward, color: Colors.lightGreenAccent),
     _EffectPreset(id: 'node', name: 'Node', category: 'Vibrate', icon: Icons.hub, color: Colors.purpleAccent),
 
-    // Shake
     _EffectPreset(id: 'shake_pro', name: 'Shake Pro', category: 'Shake', icon: Icons.waves, color: Colors.purpleAccent),
     _EffectPreset(id: 'earthquake', name: 'Earthquake', category: 'Shake', icon: Icons.crisis_alert, color: Colors.deepOrangeAccent),
     _EffectPreset(id: 'swing_shake', name: 'Swing Shake', category: 'Shake', icon: Icons.swap_horiz, color: Colors.cyanAccent),
@@ -486,7 +480,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _EffectPreset(id: 'bass', name: 'Bass', category: 'Shake', icon: Icons.speaker, color: Colors.redAccent),
     _EffectPreset(id: 'cam_shake', name: 'Cam Shake', category: 'Shake', icon: Icons.videocam, color: Colors.pinkAccent),
 
-    // Twist
     _EffectPreset(id: 'twist_wave', name: 'Twist Wave', category: 'Twist', icon: Icons.sync, color: Colors.lightBlueAccent),
     _EffectPreset(id: 'skew_warp', name: 'Warp Skew', category: 'Twist', icon: Icons.transform, color: Colors.amber),
     _EffectPreset(id: 'wave_roll', name: 'Wave Roll', category: 'Twist', icon: Icons.waves, color: Colors.pinkAccent),
@@ -499,31 +492,26 @@ class _HomeScreenState extends State<HomeScreen> {
     _EffectPreset(id: 'tilt_x', name: 'Tilt X', category: 'Twist', icon: Icons.stay_current_landscape, color: Colors.orangeAccent),
     _EffectPreset(id: 'tilt_y', name: 'Tilt Y', category: 'Twist', icon: Icons.stay_current_portrait, color: Colors.amber),
 
-    // Fade
     _EffectPreset(id: 'black', name: 'Black', category: 'Fade', icon: Icons.brightness_2, color: Colors.white70),
     _EffectPreset(id: 'blur', name: 'Blur', category: 'Fade', icon: Icons.blur_circular, color: Colors.cyanAccent),
     _EffectPreset(id: 'glass', name: 'Glass', category: 'Fade', icon: Icons.window, color: Colors.lightBlueAccent),
     _EffectPreset(id: 'mosaic', name: 'Mosaic', category: 'Fade', icon: Icons.grid_4x4, color: Colors.amber),
 
-    // Film
     _EffectPreset(id: 'bw', name: 'B&W', category: 'Film', icon: Icons.monochrome_photos, color: Colors.white70),
     _EffectPreset(id: 'focus', name: 'Focus', category: 'Film', icon: Icons.center_focus_strong, color: Colors.cyanAccent),
     _EffectPreset(id: 'zoom_film', name: 'Zoom', category: 'Film', icon: Icons.zoom_in_map, color: Colors.amber),
     _EffectPreset(id: 'shutter', name: 'Shutter', category: 'Film', icon: Icons.camera, color: Colors.pinkAccent),
 
-    // Blur
     _EffectPreset(id: 'blur_bass', name: 'Bass', category: 'Blur', icon: Icons.blur_linear, color: Colors.redAccent),
     _EffectPreset(id: 'blur_circle', name: 'Circle', category: 'Blur', icon: Icons.lens_blur, color: Colors.cyanAccent),
     _EffectPreset(id: 'blur_diamond', name: 'Diamond', category: 'Blur', icon: Icons.diamond, color: Colors.amber),
     _EffectPreset(id: 'blur_hexagon', name: 'Hexagon', category: 'Blur', icon: Icons.hexagon, color: Colors.purpleAccent),
 
-    // Beats
     _EffectPreset(id: 'beat_zoom', name: 'Zoom', category: 'Beats', icon: Icons.graphic_eq, color: Colors.amber),
     _EffectPreset(id: 'beat_soul', name: 'Soul', category: 'Beats', icon: Icons.music_note, color: Colors.pinkAccent),
     _EffectPreset(id: 'beat_shake', name: 'Shake', category: 'Beats', icon: Icons.vibration, color: Colors.redAccent),
     _EffectPreset(id: 'beat_white', name: 'White', category: 'Beats', icon: Icons.wb_incandescent, color: Colors.white),
 
-    // Analog
     _EffectPreset(id: 'bright', name: 'Bright', category: 'Analog', icon: Icons.wb_sunny, color: Colors.yellowAccent),
     _EffectPreset(id: 'analog_rgb', name: 'RGB', category: 'Analog', icon: Icons.gradient, color: Colors.pinkAccent),
     _EffectPreset(id: 'analog_noise', name: 'Noise', category: 'Analog', icon: Icons.texture, color: Colors.cyanAccent),
@@ -533,13 +521,11 @@ class _HomeScreenState extends State<HomeScreen> {
     _EffectPreset(id: 'analog_flicker', name: 'Flicker', category: 'Analog', icon: Icons.lightbulb, color: Colors.purpleAccent),
     _EffectPreset(id: 'classic', name: 'Classic', category: 'Analog', icon: Icons.photo_camera, color: Colors.lightGreenAccent),
 
-    // Split
     _EffectPreset(id: 'split_2', name: 'Split 2x', category: 'Split', icon: Icons.vertical_split, color: Colors.amber),
     _EffectPreset(id: 'split_4', name: 'Split 4x', category: 'Split', icon: Icons.grid_view, color: Colors.greenAccent),
     _EffectPreset(id: 'split_nine', name: 'Nine', category: 'Split', icon: Icons.grid_3x3, color: Colors.cyanAccent),
     _EffectPreset(id: 'split_kaleido', name: 'Kaleido', category: 'Split', icon: Icons.auto_awesome_mosaic, color: Colors.purpleAccent),
 
-    // Retro & Retro2
     _EffectPreset(id: 'retro_noise', name: 'Noise', category: 'Retro', icon: Icons.radio, color: Colors.amber),
     _EffectPreset(id: 'retro_bw', name: 'B&W', category: 'Retro', icon: Icons.filter_b_and_w, color: Colors.white70),
     _EffectPreset(id: 'retro2_light', name: 'Light', category: 'Retro2', icon: Icons.highlight, color: Colors.yellowAccent),
@@ -549,13 +535,11 @@ class _HomeScreenState extends State<HomeScreen> {
     _EffectPreset(id: 'retro2_grain', name: 'Grain', category: 'Retro2', icon: Icons.grain, color: Colors.orangeAccent),
     _EffectPreset(id: 'retro2_flash', name: 'Flash', category: 'Retro2', icon: Icons.bolt, color: Colors.white),
 
-    // Lens
     _EffectPreset(id: 'lens_light', name: 'Light', category: 'Lens', icon: Icons.wb_iridescent, color: Colors.yellowAccent),
     _EffectPreset(id: 'lens_number', name: 'Number', category: 'Lens', icon: Icons.pin, color: Colors.cyanAccent),
     _EffectPreset(id: 'lens_invert', name: 'Invert', category: 'Lens', icon: Icons.invert_colors, color: Colors.pinkAccent),
     _EffectPreset(id: 'lens_leakage', name: 'Leakage', category: 'Lens', icon: Icons.blur_on, color: Colors.redAccent),
 
-    // Bling
     _EffectPreset(id: 'bling_spark', name: 'Spark', category: 'Bling', icon: Icons.auto_fix_high, color: Colors.amber),
     _EffectPreset(id: 'bling_shimmer', name: 'Shimmer', category: 'Bling', icon: Icons.star_border, color: Colors.cyanAccent),
     _EffectPreset(id: 'bling_glow', name: 'Glow', category: 'Bling', icon: Icons.brightness_high, color: Colors.pinkAccent),
@@ -566,7 +550,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _EffectPreset(id: 'bling_love', name: 'Love', category: 'Bling', icon: Icons.favorite_border, color: Colors.redAccent),
     _EffectPreset(id: 'bling_star', name: 'Star', category: 'Bling', icon: Icons.star, color: Colors.amber),
 
-    // Glass & Netting
     _EffectPreset(id: 'glass_crack', name: 'Crack', category: 'Glass', icon: Icons.call_split, color: Colors.cyanAccent),
     _EffectPreset(id: 'glass_fracture', name: 'Fracture', category: 'Glass', icon: Icons.broken_image, color: Colors.lightBlueAccent),
     _EffectPreset(id: 'glass_shard', name: 'Shard', category: 'Glass', icon: Icons.change_history, color: Colors.white),
@@ -576,7 +559,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _EffectPreset(id: 'net_moire', name: 'Moire', category: 'Netting', icon: Icons.line_weight, color: Colors.purpleAccent),
     _EffectPreset(id: 'net_bandhnu', name: 'Bandhnu', category: 'Netting', icon: Icons.pattern, color: Colors.orangeAccent),
 
-    // Weather & Celebrate
     _EffectPreset(id: 'weather_snow', name: 'Snow', category: 'Weather', icon: Icons.ac_unit, color: Colors.lightBlueAccent),
     _EffectPreset(id: 'weather_ripple', name: 'Ripple', category: 'Weather', icon: Icons.water, color: Colors.cyanAccent),
     _EffectPreset(id: 'weather_lightning', name: 'Lightning', category: 'Weather', icon: Icons.electric_bolt, color: Colors.yellowAccent),
@@ -590,7 +572,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _EffectPreset(id: 'cel_ribbon', name: 'Ribbon', category: 'Celebrate', icon: Icons.card_giftcard, color: Colors.pinkAccent),
     _EffectPreset(id: 'cel_bubble', name: 'Bubble', category: 'Celebrate', icon: Icons.bubble_chart, color: Colors.lightBlueAccent),
 
-    // Style & Distort
     _EffectPreset(id: 'cinema_bar', name: 'Cinema Bars', category: 'Style', icon: Icons.movie_filter, color: Colors.white),
     _EffectPreset(id: 'motion_blur', name: 'Motion Blur', category: 'Style', icon: Icons.blur_linear, color: Colors.cyanAccent),
     _EffectPreset(id: 'style_motion_h', name: 'Motion H', category: 'Style', icon: Icons.swap_horiz, color: Colors.amber),
@@ -634,8 +615,8 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_RatioOption> _thumbnailSizes = [
-    _RatioOption(label: '16:9 YouTube', shortTag: '16:9', ratio: 16 / 9, exportWidth: 1280, exportHeight: 720, platformIcon: Icons.smart_display, platformColor: Colors.redAccent),
     _RatioOption(label: '9:16 Reels/Shorts', shortTag: '9:16', ratio: 9 / 16, exportWidth: 720, exportHeight: 1280, platformIcon: Icons.play_circle_fill, platformColor: Colors.pinkAccent),
+    _RatioOption(label: '16:9 YouTube', shortTag: '16:9', ratio: 16 / 9, exportWidth: 1280, exportHeight: 720, platformIcon: Icons.smart_display, platformColor: Colors.redAccent),
     _RatioOption(label: '4:5 Post', shortTag: '4:5', ratio: 4 / 5, exportWidth: 864, exportHeight: 1080, platformIcon: Icons.view_agenda, platformColor: Colors.cyanAccent),
     _RatioOption(label: '1:1 Square', shortTag: '1:1', ratio: 1 / 1, exportWidth: 1080, exportHeight: 1080, platformIcon: Icons.crop_square, platformColor: Colors.greenAccent),
     _RatioOption(label: '3:4 Portrait', shortTag: '3:4', ratio: 3 / 4, exportWidth: 810, exportHeight: 1080, platformIcon: Icons.portrait, platformColor: Colors.purpleAccent),
@@ -643,8 +624,8 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_RatioOption> _allRatios = [
-    _RatioOption(label: '16:9', shortTag: '16:9', ratio: 16 / 9, exportWidth: 1280, exportHeight: 720, platformIcon: Icons.smart_display, platformColor: Colors.redAccent),
     _RatioOption(label: '9:16', shortTag: '9:16', ratio: 9 / 16, exportWidth: 720, exportHeight: 1280, platformIcon: Icons.play_circle_fill, platformColor: Colors.pinkAccent),
+    _RatioOption(label: '16:9', shortTag: '16:9', ratio: 16 / 9, exportWidth: 1280, exportHeight: 720, platformIcon: Icons.smart_display, platformColor: Colors.redAccent),
     _RatioOption(label: '1:1', shortTag: '1:1', ratio: 1 / 1, exportWidth: 1080, exportHeight: 1080, platformIcon: Icons.crop_square, platformColor: Colors.greenAccent),
     _RatioOption(label: '4:5', shortTag: '4:5', ratio: 4 / 5, exportWidth: 864, exportHeight: 1080, platformIcon: Icons.view_agenda, platformColor: Colors.cyanAccent),
     _RatioOption(label: '3:4', shortTag: '3:4', ratio: 3 / 4, exportWidth: 810, exportHeight: 1080, platformIcon: Icons.portrait, platformColor: Colors.purpleAccent),
@@ -816,9 +797,10 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Emotion Sound', label: 'Emotion FX', icon: Icons.mood, accentColor: Colors.pinkAccent),
   ];
 
-  _RatioOption _selectedRatio = _allRatios[1];
+  // Video mein jaisa 9:16 + Fit + Safe Zone sahi dikh raha tha
+  _RatioOption _selectedRatio = _allRatios.first;
   bool _fitMode = true;
-  bool _showSafeZone = false;
+  bool _showSafeZone = true;
   bool _isSaving = false;
   String _exportStatusText = '';
 
@@ -863,22 +845,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool get _isCurrentClipMuted => _currentSegment?.isMuted ?? false;
 
-  _RatioOption _matchClosestRatio(double videoRatio) {
-    if (videoRatio <= 0 || videoRatio.isNaN || videoRatio.isInfinite) {
-      return _allRatios[1];
-    }
-    _RatioOption best = _allRatios.first;
-    double bestDiff = (videoRatio - best.ratio).abs();
-    for (final opt in _allRatios) {
-      final diff = (videoRatio - opt.ratio).abs();
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        best = opt;
-      }
-    }
-    return best;
-  }
-
   double get _totalTimelineMs {
     double sum = 0;
     for (final s in _segments) {
@@ -887,8 +853,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return sum;
   }
 
+  // Mute clip ya 0% volume hone par sirf audio 0.0 hoga, video play/pause aur playback bilkul chalega
   double _effectiveVolumeGain() {
-    if (_isCurrentClipMuted || _volumePercent <= 0) return 0.0;
+    if (_isCurrentClipMuted || _volumePercent <= 0.0) return 0.0;
     return (_volumePercent / 100.0).clamp(0.0, 1.0);
   }
 
@@ -955,6 +922,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _ensureControllerForSegment(int index, {double? seekLocalMs}) async {
     if (index < 0 || index >= _segments.length) return;
     final seg = _segments[index];
+    final segGain = (seg.isMuted || _volumePercent <= 0.0)
+        ? 0.0
+        : (_volumePercent / 100.0).clamp(0.0, 1.0);
 
     if (_loadedFilePath != seg.file.path || _controller == null) {
       final oldCtrl = _controller;
@@ -968,7 +938,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final ctrl = VideoPlayerController.file(seg.file);
       await ctrl.initialize();
       ctrl.setLooping(false);
-      await ctrl.setVolume(seg.isMuted ? 0.0 : (_volumePercent / 100.0).clamp(0.0, 1.0));
+      await ctrl.setVolume(segGain);
       await ctrl.setPlaybackSpeed(_effectiveSpeedWithVoice());
       ctrl.addListener(_onPlayerTick);
 
@@ -980,7 +950,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _loadedFilePath = seg.file.path;
       setState(() => _isSwitchingController = false);
     } else {
-      await _controller?.setVolume(seg.isMuted ? 0.0 : (_volumePercent / 100.0).clamp(0.0, 1.0));
+      await _controller?.setVolume(segGain);
     }
 
     final rawTarget = seg.isFreeze && seg.freezeAtMs != null
@@ -1369,13 +1339,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final durMs =
           tempCtrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
-      final vidW = tempCtrl.value.size.width;
-      final vidH = tempCtrl.value.size.height;
-      final vidRatio =
-          (vidW > 0 && vidH > 0) ? (vidW / vidH) : _selectedRatio.ratio;
       await tempCtrl.dispose();
-
-      final matchedRatio = _matchClosestRatio(vidRatio);
 
       final newSeg = _ClipSegment(
         id: '${DateTime.now().microsecondsSinceEpoch}',
@@ -1393,8 +1357,9 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedSegmentIndex = insertIndex;
         _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
         _fixedIssueIds.clear();
-        _selectedRatio = matchedRatio;
+        _selectedRatio = _allRatios.first;
         _fitMode = true;
+        _showSafeZone = true;
         _cropZoomScale = 1.0;
         _previewZoomScale = 1.0;
         _quarterTurns = 0;
@@ -2988,7 +2953,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     backgroundColor: const Color(0xFF1F232E),
                     onSelected: (_) => setState(() {
                       _selectedRatio = opt;
-                      _fitMode = true;
+                      _fitMode = opt.shortTag != '16:9';
                     }),
                   ),
                 );
@@ -4363,7 +4328,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            seg.isFreeze ? 'Freeze ${i + 1}' : 'Clip ${i + 1}',
+                            seg.isFreeze
+                                ? 'Freeze ${i + 1}'
+                                : 'Clip ${i + 1}${seg.isMuted ? " (Mute)" : ""}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold),
@@ -4520,12 +4487,12 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Stack(
               children: [
                 Padding(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   child: _buildPreviewCanvas(),
                 ),
                 Positioned(
-                  top: 16,
-                  left: 18,
+                  top: 12,
+                  left: 16,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(
@@ -4533,15 +4500,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      'Effects: ${activeEff.name} • ${_formatSec(_cursorMs)}',
+                      '${_selectedRatio.shortTag} • Effects: ${activeEff.name}',
                       style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
                 if (_lastCapturedBytes != null)
                   Positioned(
-                    top: 16,
-                    right: 18,
+                    top: 12,
+                    right: 16,
                     child: GestureDetector(
                       onTap: () => setState(() => _lastCapturedBytes = null),
                       child: Container(
@@ -4559,15 +4526,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 Positioned(
-                  bottom: 14,
-                  right: 18,
+                  bottom: 12,
+                  right: 16,
                   child: FloatingActionButton.small(
                     backgroundColor: Colors.amber,
                     onPressed: () async {
-                      if (_controller == null || !_controller!.value.isInitialized) {
+                      if (_segments.isEmpty) {
                         await _addVideoClip();
                         return;
                       }
+                      final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+                      await _ensureControllerForSegment(
+                        idx,
+                        seekLocalMs: _controller?.value.position.inMilliseconds.toDouble(),
+                      );
+                      if (_controller == null || !_controller!.value.isInitialized) return;
+
                       if (_controller!.value.isPlaying) {
                         await _controller!.pause();
                         await _audioPlayer.pause();
@@ -4906,7 +4880,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
-                onPressed: () => setState(() => _mode = _StudioMode.video),
+                onPressed: () async {
+                  setState(() => _mode = _StudioMode.video);
+                  final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+                  await _ensureControllerForSegment(idx, seekLocalMs: _segments[idx].startMs);
+                },
                 icon: const Icon(Icons.play_arrow),
                 label: Text(
                   'Resume Current Video (${_segments.length} clips)',
