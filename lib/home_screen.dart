@@ -668,13 +668,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  double _effectiveVolumeGain() {
-    if (_isCurrentClipMuted || _volumePercent <= 0.0) return 0.0;
-    return (_volumePercent / 100.0).clamp(0.0, 2.0);
-  }
-
   double _effectivePlayerGain() {
-    return _effectiveVolumeGain().clamp(0.0, 1.0);
+    if (_isCurrentClipMuted || _volumePercent <= 0.0) return 0.0;
+    return (_volumePercent / 100.0).clamp(0.0, 1.0);
   }
 
   double _effectiveSpeed() {
@@ -696,11 +692,33 @@ class _HomeScreenState extends State<HomeScreen> {
       seg.isMuted = !seg.isMuted;
     });
     await _applyAudioSettingsToPlayer();
-    if (_controller != null &&
-        _controller!.value.isInitialized &&
-        !_controller!.value.isPlaying) {
-      await _controller!.play();
-      setState(() {});
+  }
+
+  Future<void> _togglePlayPauseVideo() async {
+    if (_segments.isEmpty) {
+      await _addVideoClip();
+      return;
+    }
+
+    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+    final currentPosMs = _controller?.value.position.inMilliseconds.toDouble();
+    await _ensureControllerForSegment(idx, seekLocalMs: currentPosMs);
+
+    final ctrl = _controller;
+    if (ctrl == null || !ctrl.value.isInitialized) return;
+
+    if (ctrl.value.isPlaying) {
+      await ctrl.pause();
+      await _audioPlayer.pause();
+      if (mounted) setState(() {});
+    } else {
+      await _applyAudioSettingsToPlayer();
+      if (mounted) setState(() {});
+      await ctrl.play();
+      if (_attachedAudioFile != null && _attachedAudioFile!.existsSync()) {
+        await _audioPlayer.resume();
+      }
+      if (mounted) setState(() {});
     }
   }
 
@@ -794,10 +812,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
     final seg = _segments[idx];
+    final isPlaying = _controller!.value.isPlaying;
     final posMs = _controller!.value.position.inMilliseconds.toDouble();
     final segStartGlobal = _timelineOffsetOfSegmentStart(idx);
 
-    if (seg.isFreeze && seg.freezeAtMs != null && _controller!.value.isPlaying) {
+    if (!isPlaying) return;
+
+    if (seg.isFreeze && seg.freezeAtMs != null) {
       final nextCursor = (_cursorMs + 90.0 * _effectiveSpeed())
           .clamp(segStartGlobal, segStartGlobal + seg.durationMs);
       if (nextCursor >= segStartGlobal + seg.durationMs) {
@@ -817,13 +838,13 @@ class _HomeScreenState extends State<HomeScreen> {
             _cursorMs = 0.0;
           });
         }
-      } else if ((nextCursor - _cursorMs).abs() >= 60.0) {
+      } else if ((nextCursor - _cursorMs).abs() >= 50.0) {
         setState(() => _cursorMs = nextCursor);
       }
       return;
     }
 
-    if (_controller!.value.isPlaying && posMs >= seg.endMs) {
+    if (posMs >= seg.endMs) {
       if (idx + 1 < _segments.length) {
         final nextIdx = idx + 1;
         setState(() {
@@ -849,7 +870,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .clamp(0.0, _totalTimelineMs)
             .toDouble();
 
-    if ((currentGlobal - _cursorMs).abs() >= 60.0) {
+    if ((currentGlobal - _cursorMs).abs() >= 50.0) {
       setState(() {
         _cursorMs = currentGlobal;
       });
@@ -990,16 +1011,6 @@ class _HomeScreenState extends State<HomeScreen> {
     await _ensureControllerForSegment(idx + 1, seekLocalMs: freezeFrameMs);
   }
 
-  Future<void> _saveThumbnailImage() async {
-    if (_isSavingThumbnail) return;
-    setState(() => _isSavingThumbnail = true);
-    try {
-      await _captureCanvasFrame(saveToGallery: true);
-    } finally {
-      if (mounted) setState(() => _isSavingThumbnail = false);
-    }
-  }
-
   Future<void> _addVideoClip() async {
     try {
       final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
@@ -1034,25 +1045,18 @@ class _HomeScreenState extends State<HomeScreen> {
         _previewZoomScale = 1.0;
         _quarterTurns = 0;
         _opacityValue = 1.0;
+        _showToolDrawer = false;
       });
 
       await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
       await _controller?.play();
+      if (mounted) setState(() {});
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Video add nahi ho paayi: $e')),
       );
     }
-  }
-
-  Future<void> _pickCustomBackgroundFromGallery() async {
-    final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
-    if (picked == null || !mounted) return;
-    setState(() {
-      _customBgImage = File(picked.path);
-      _useCustomBgImage = true;
-    });
   }
 
   Future<void> _pickCustomStickerFromGallery() async {
@@ -2878,7 +2882,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Tools bar uper (video_1.mp4 ki tarah)
   Widget _buildTopToolsBar() {
     return Container(
       height: 60,
@@ -2938,7 +2941,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Timeline & Mute Clip nichhe (video_1.mp4 ki tarah)
   Widget _buildBottomTimelineRow() {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
@@ -3219,35 +3221,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
-                  onPressed: () async {
-                    if (_segments.isEmpty) {
-                      await _addVideoClip();
-                      return;
-                    }
-                    final idx =
-                        _selectedSegmentIndex.clamp(0, _segments.length - 1);
-                    await _ensureControllerForSegment(
-                      idx,
-                      seekLocalMs:
-                          _controller?.value.position.inMilliseconds.toDouble(),
-                    );
-                    if (_controller == null || !_controller!.value.isInitialized) {
-                      return;
-                    }
-
-                    if (_controller!.value.isPlaying) {
-                      await _controller!.pause();
-                      await _audioPlayer.pause();
-                    } else {
-                      await _applyAudioSettingsToPlayer();
-                      await _controller!.play();
-                      if (_attachedAudioFile != null &&
-                          _attachedAudioFile!.existsSync()) {
-                        await _audioPlayer.resume();
-                      }
-                    }
-                    setState(() {});
-                  },
+                  onPressed: _togglePlayPauseVideo,
                   icon: Icon(
                     isPlaying ? Icons.pause : Icons.play_arrow,
                     color: Colors.amber,
@@ -3268,7 +3242,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   constraints: const BoxConstraints(),
                   onPressed: () => setState(() {
                     _activeTool = 'Canvas';
-                    _showToolDrawer = true;
+                    _showToolDrawer = !_showToolDrawer;
                   }),
                   icon: const Icon(Icons.crop_free,
                       color: Colors.cyanAccent, size: 19),
