@@ -793,8 +793,10 @@ class _HomeScreenState extends State<HomeScreen> {
       final seg = _segments[i];
       final nextAcc = acc + seg.durationMs;
       if (globalMs <= nextAcc || i == _segments.length - 1) {
-        final offsetInSeg = (globalMs - acc).clamp(0.0, seg.durationMs).toDouble();
-        final localMs = (seg.startMs + offsetInSeg).clamp(seg.startMs, seg.endMs).toDouble();
+        final offsetInSeg =
+            (globalMs - acc).clamp(0.0, seg.durationMs).toDouble();
+        final localMs =
+            (seg.startMs + offsetInSeg).clamp(seg.startMs, seg.endMs).toDouble();
         return (index: i, localMs: localMs);
       }
       acc = nextAcc;
@@ -890,7 +892,8 @@ class _HomeScreenState extends State<HomeScreen> {
             _selectedSegmentIndex = nextIdx;
             _cursorMs = _timelineOffsetOfSegmentStart(nextIdx);
           });
-          _ensureControllerForSegment(nextIdx, seekLocalMs: _segments[nextIdx].startMs)
+          _ensureControllerForSegment(nextIdx,
+                  seekLocalMs: _segments[nextIdx].startMs)
               .then((_) => _controller?.play());
         } else {
           _controller?.pause();
@@ -913,7 +916,8 @@ class _HomeScreenState extends State<HomeScreen> {
           _selectedSegmentIndex = nextIdx;
           _cursorMs = _timelineOffsetOfSegmentStart(nextIdx);
         });
-        _ensureControllerForSegment(nextIdx, seekLocalMs: _segments[nextIdx].startMs)
+        _ensureControllerForSegment(nextIdx,
+                seekLocalMs: _segments[nextIdx].startMs)
             .then((_) => _controller?.play());
       } else {
         _controller?.pause();
@@ -939,13 +943,16 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<Uint8List?> _captureBoundaryPng(GlobalKey key, {double pixelRatio = 2.0}) async {
+  Future<Uint8List?> _captureBoundaryPng(GlobalKey key,
+      {double pixelRatio = 2.0}) async {
     await WidgetsBinding.instance.endOfFrame;
-    final boundary = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    final boundary =
+        key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return null;
 
     final ui.Image image = await boundary.toImage(pixelRatio: pixelRatio);
-    final ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    final ByteData? byteData =
+        await image.toByteData(format: ui.ImageByteFormat.png);
     return byteData?.buffer.asUint8List();
   }
 
@@ -953,7 +960,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isCapturing) return;
     setState(() => _isCapturing = true);
     try {
-      final pngBytes = await _captureBoundaryPng(_canvasBoundaryKey, pixelRatio: 2.0);
+      final pngBytes =
+          await _captureBoundaryPng(_canvasBoundaryKey, pixelRatio: 2.0);
       if (pngBytes == null || !mounted) return;
 
       setState(() {
@@ -963,11 +971,14 @@ class _HomeScreenState extends State<HomeScreen> {
       if (saveToGallery) {
         await Gal.putImageBytes(
           pngBytes,
-          name: 'ZapCut_${_selectedRatio.shortTag.replaceAll(':', 'x')}_${DateTime.now().millisecondsSinceEpoch}',
+          name:
+              'ZapCut_${_selectedRatio.shortTag.replaceAll(':', 'x')}_${DateTime.now().millisecondsSinceEpoch}',
         );
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Photo (${_selectedRatio.shortTag}) gallery mein save ho gayi!')),
+          SnackBar(
+              content: Text(
+                  'Photo (${_selectedRatio.shortTag}) gallery mein save ho gayi!')),
         );
       }
     } catch (e) {
@@ -1039,8 +1050,10 @@ class _HomeScreenState extends State<HomeScreen> {
     await _ensureControllerForSegment(idx + 1, seekLocalMs: copySeg.startMs);
   }
 
-  void _rotate90Right() => setState(() => _quarterTurns = (_quarterTurns + 1) % 4);
-  void _toggleFlipHorizontal() => setState(() => _flipHorizontal = !_flipHorizontal);
+  void _rotate90Right() =>
+      setState(() => _quarterTurns = (_quarterTurns + 1) % 4);
+  void _toggleFlipHorizontal() =>
+      setState(() => _flipHorizontal = !_flipHorizontal);
   void _toggleFlipVertical() => setState(() => _flipVertical = !_flipVertical);
 
   Future<void> _createFreezeAtCursor() async {
@@ -1057,7 +1070,8 @@ class _HomeScreenState extends State<HomeScreen> {
       file: seg.file,
       sourceDurationMs: seg.sourceDurationMs,
       startMs: freezeFrameMs,
-      endMs: (freezeFrameMs + freezeDurMs).clamp(freezeFrameMs + 500.0, seg.sourceDurationMs),
+      endMs: (freezeFrameMs + freezeDurMs)
+          .clamp(freezeFrameMs + 500.0, seg.sourceDurationMs),
       storyRole: seg.storyRole,
       isFreeze: true,
       freezeAtMs: freezeFrameMs,
@@ -1084,8 +1098,9 @@ class _HomeScreenState extends State<HomeScreen> {
       final tempCtrl = VideoPlayerController.file(videoFile);
       await tempCtrl.initialize();
 
-      final durMs =
-          tempCtrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
+      final durMs = tempCtrl.value.duration.inMilliseconds
+          .clamp(1000, 600000)
+          .toDouble();
       await tempCtrl.dispose();
 
       final newSeg = _ClipSegment(
@@ -1150,7 +1165,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final file = File(path);
       final name = result.files.single.name;
       await _audioPlayer.stop();
-      await _audioPlayer.setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
+      await _audioPlayer
+          .setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
       await _audioPlayer.play(DeviceFileSource(file.path));
 
       if (!mounted) return;
@@ -1211,7 +1227,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (path != null && File(path).existsSync()) {
         final file = File(path);
         await _audioPlayer.stop();
-        await _audioPlayer.setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
+        await _audioPlayer
+            .setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
         await _audioPlayer.play(DeviceFileSource(file.path));
 
         setState(() {
@@ -1233,7 +1250,8 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> _commitSeekToCursor(double globalMs, {bool selectSegment = false}) async {
+  Future<void> _commitSeekToCursor(double globalMs,
+      {bool selectSegment = false}) async {
     if (_segments.isEmpty) return;
     final clamped = globalMs.clamp(0.0, _totalTimelineMs).toDouble();
     final loc = _locateAtTimeline(clamped);
@@ -1256,7 +1274,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _selectedSegmentIndex = index;
       _cursorMs = startGlobal;
     });
-    await _ensureControllerForSegment(index, seekLocalMs: _segments[index].startMs);
+    await _ensureControllerForSegment(index,
+        seekLocalMs: _segments[index].startMs);
   }
 
   Future<void> _splitAtCursor() async {
@@ -1266,7 +1285,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final seg = _segments[idx];
     final cutLocalMs = loc.localMs;
 
-    if ((cutLocalMs - seg.startMs) < 150 || (seg.endMs - cutLocalMs) < 150) return;
+    if ((cutLocalMs - seg.startMs) < 150 || (seg.endMs - cutLocalMs) < 150) {
+      return;
+    }
 
     _pushUndoSnapshot();
     final firstPart = _ClipSegment(
@@ -1351,7 +1372,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final idx = loc.index;
     final seg = _segments[idx];
     final nextEnd = loc.localMs
-        .clamp((seg.startMs + 250).clamp(0.0, seg.sourceDurationMs), seg.sourceDurationMs)
+        .clamp((seg.startMs + 250).clamp(0.0, seg.sourceDurationMs),
+            seg.sourceDurationMs)
         .toDouble();
 
     setState(() {
@@ -1378,7 +1400,8 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _isAudioPlaying = false);
     } else {
       if (_attachedAudioFile != null && _attachedAudioFile!.existsSync()) {
-        await _audioPlayer.setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
+        await _audioPlayer
+            .setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
         await _audioPlayer.play(DeviceFileSource(_attachedAudioFile!.path));
       }
       setState(() => _isAudioPlaying = true);
@@ -1435,20 +1458,24 @@ class _HomeScreenState extends State<HomeScreen> {
       parts.add('crop=$w:$h');
     }
 
-    final voice = _voicePresets[_selectedVoiceIndex.clamp(0, _voicePresets.length - 1)];
+    final voice =
+        _voicePresets[_selectedVoiceIndex.clamp(0, _voicePresets.length - 1)];
     final totalBright = (_brightnessOffset + voice.brightnessShift) / 255.0;
     if (totalBright.abs() > 0.005) {
       parts.add('eq=brightness=${totalBright.toStringAsFixed(3)}');
     }
 
-    final filterName = _filters[_selectedFilterIndex.clamp(0, _filters.length - 1)].name;
+    final filterName =
+        _filters[_selectedFilterIndex.clamp(0, _filters.length - 1)].name;
     if (filterName == 'Dramatic B&W') {
       parts.add('hue=s=0');
     }
 
     if (_selectedEffectId == 'bw' || _selectedEffectId == 'retro_bw') {
       parts.add('hue=s=0');
-    } else if (_selectedEffectId == 'blur' || _selectedEffectId == 'ghost' || _selectedEffectId == 'glass') {
+    } else if (_selectedEffectId == 'blur' ||
+        _selectedEffectId == 'ghost' ||
+        _selectedEffectId == 'glass') {
       parts.add('gblur=sigma=${(3.0 * _effectIntensity).toStringAsFixed(1)}');
     }
 
@@ -1463,7 +1490,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _exportVideo() async {
     if (_segments.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Export ke liye pehle + Clip se video add karein.')),
+        const SnackBar(
+            content: Text('Export ke liye pehle + Clip se video add karein.')),
       );
       return;
     }
@@ -1491,7 +1519,8 @@ class _HomeScreenState extends State<HomeScreen> {
         final durSec = (seg.durationMs / 1000.0).toStringAsFixed(2);
         final segMuted = seg.isMuted || _volumePercent <= 0.0;
         final gain = (_volumePercent / 100.0).clamp(0.0, 2.0);
-        final audioArg = segMuted ? ' -an' : ' -af volume=${gain.toStringAsFixed(2)}';
+        final audioArg =
+            segMuted ? ' -an' : ' -af volume=${gain.toStringAsFixed(2)}';
         final fpsArg = ' -r $_selectedExportFps';
 
         final cmd =
@@ -1575,7 +1604,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_photoFile == null || _isSavingPhoto) return;
     setState(() => _isSavingPhoto = true);
     try {
-      final pngBytes = await _captureBoundaryPng(_photoBoundaryKey, pixelRatio: 2.0);
+      final pngBytes =
+          await _captureBoundaryPng(_photoBoundaryKey, pixelRatio: 2.0);
       if (pngBytes == null || !mounted) return;
       await Gal.putImageBytes(
         pngBytes,
@@ -1605,7 +1635,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_collageFiles.isEmpty || _isSavingCollage) return;
     setState(() => _isSavingCollage = true);
     try {
-      final pngBytes = await _captureBoundaryPng(_collageBoundaryKey, pixelRatio: 2.0);
+      final pngBytes =
+          await _captureBoundaryPng(_collageBoundaryKey, pixelRatio: 2.0);
       if (pngBytes == null || !mounted) return;
       await Gal.putImageBytes(
         pngBytes,
@@ -1873,7 +1904,8 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             filtered,
             IgnorePointer(
-              child: Container(color: Colors.redAccent.withValues(alpha: 0.14 * k)),
+              child:
+                  Container(color: Colors.redAccent.withValues(alpha: 0.14 * k)),
             ),
             IgnorePointer(
               child: Transform.translate(
@@ -1894,7 +1926,8 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             filtered,
             IgnorePointer(
-                child: Container(color: Colors.white.withValues(alpha: flashAlpha))),
+                child:
+                    Container(color: Colors.white.withValues(alpha: flashAlpha))),
           ],
         );
       } else if (id == 'split_2') {
@@ -1955,7 +1988,8 @@ class _HomeScreenState extends State<HomeScreen> {
         child: SizedBox(
           width: 24,
           height: 24,
-          child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.amber),
+          child:
+              CircularProgressIndicator(strokeWidth: 2.2, color: Colors.amber),
         ),
       );
     }
@@ -2021,8 +2055,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
         if (id == 'custom_import' && _importedCustomStickerFile != null) {
           return Positioned(
-            left: 110 + offset.dx,
-            top: 90 + offset.dy,
+            left: (110.0 + offset.dx).toDouble(),
+            top: (90.0 + offset.dy).toDouble(),
             child: GestureDetector(
               onTap: () => setState(() => _selectedStickerId = id),
               onPanUpdate: (d) => setState(() {
@@ -2058,8 +2092,8 @@ class _HomeScreenState extends State<HomeScreen> {
         );
 
         return Positioned(
-          left: 110 + offset.dx,
-          top: 90 + offset.dy,
+          left: (110.0 + offset.dx).toDouble(),
+          top: (90.0 + offset.dy).toDouble(),
           child: GestureDetector(
             onTap: () => setState(() => _selectedStickerId = id),
             onPanUpdate: (d) => setState(() {
@@ -2070,7 +2104,8 @@ class _HomeScreenState extends State<HomeScreen> {
               scale: scale.clamp(0.5, 2.4),
               child: item.isTextBadge
                   ? Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: item.color,
                         borderRadius: BorderRadius.circular(6),
@@ -2116,8 +2151,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return Positioned(
-      left: 110 + _pipOffset.dx,
-      top: 90 + _pipOffset.dy,
+      left: (110.0 + _pipOffset.dx).toDouble(),
+      top: (90.0 + _pipOffset.dy).toDouble(),
       child: GestureDetector(
         onPanUpdate: (d) => setState(() => _pipOffset += d.delta),
         child: Transform.scale(
@@ -2164,13 +2199,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (_showOverlayText &&
                       _textInputController.text.trim().isNotEmpty)
                     Positioned(
-                      left: 90 + _textOffset.dx,
-                      top: 90 + _textOffset.dy,
+                      left: (90.0 + _textOffset.dx).toDouble(),
+                      top: (90.0 + _textOffset.dy).toDouble(),
                       child: GestureDetector(
-                        onPanUpdate: (d) => setState(() => _textOffset += d.delta),
+                        onPanUpdate: (d) =>
+                            setState(() => _textOffset += d.delta),
                         child: Container(
                           padding: _textHasBackground
-                              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 3)
+                              ? const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 3)
                               : EdgeInsets.zero,
                           decoration: _textHasBackground
                               ? BoxDecoration(
@@ -2196,7 +2233,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       top: 8,
                       left: 8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: Colors.amber,
                           borderRadius: BorderRadius.circular(5),
@@ -2264,8 +2302,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
-                      avatar: const Icon(Icons.fit_screen, size: 14, color: Colors.amber),
-                      label: const Text('Fit', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      avatar: const Icon(Icons.fit_screen,
+                          size: 14, color: Colors.amber),
+                      label: const Text('Fit',
+                          style: TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.bold)),
                       selected: _fitMode,
                       selectedColor: Colors.amber,
                       onSelected: (_) => setState(() => _fitMode = true),
@@ -2273,12 +2314,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }
                 final opt = _allRatios[i - 1];
-                final sel = !_fitMode && (_selectedRatio.ratio - opt.ratio).abs() < 0.02;
+                final sel =
+                    !_fitMode && (_selectedRatio.ratio - opt.ratio).abs() < 0.02;
                 return Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
-                    avatar: Icon(opt.platformIcon, size: 14, color: sel ? Colors.black : opt.platformColor),
-                    label: Text(opt.shortTag, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    avatar: Icon(opt.platformIcon,
+                        size: 14, color: sel ? Colors.black : opt.platformColor),
+                    label: Text(opt.shortTag,
+                        style: const TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.bold)),
                     selected: sel,
                     selectedColor: Colors.amber,
                     backgroundColor: const Color(0xFF1F232E),
@@ -2358,7 +2403,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: TextButton.styleFrom(
                     padding: EdgeInsets.zero, minimumSize: const Size(50, 24)),
                 onPressed: _pickPhoneAudioFile,
-                icon: const Icon(Icons.folder_open, size: 14, color: Colors.amber),
+                icon:
+                    const Icon(Icons.folder_open, size: 14, color: Colors.amber),
                 label: const Text('File',
                     style: TextStyle(fontSize: 11, color: Colors.amber)),
               ),
@@ -2379,14 +2425,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Container(
                       width: 142,
                       margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: sel
                             ? song.accent.withValues(alpha: 0.22)
                             : const Color(0xFF0E1015),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                            color: sel ? song.accent : Colors.white12),
+                        border:
+                            Border.all(color: sel ? song.accent : Colors.white12),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2544,8 +2591,8 @@ class _HomeScreenState extends State<HomeScreen> {
           TextField(
             controller: _textInputController,
             style: const TextStyle(color: Colors.white, fontSize: 12),
-            decoration:
-                const InputDecoration(isDense: true, border: OutlineInputBorder()),
+            decoration: const InputDecoration(
+                isDense: true, border: OutlineInputBorder()),
             onChanged: (_) => setState(() => _showOverlayText = true),
           ),
           const SizedBox(height: 6),
@@ -2978,17 +3025,15 @@ class _HomeScreenState extends State<HomeScreen> {
               width: 62,
               margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
               decoration: BoxDecoration(
-                color: active
-                    ? color.withValues(alpha: 0.18)
-                    : Colors.transparent,
+                color:
+                    active ? color.withValues(alpha: 0.18) : Colors.transparent,
                 borderRadius: BorderRadius.circular(8),
                 border: active ? Border.all(color: color, width: 1.2) : null,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(tool.icon,
-                      size: 20, color: active ? color : Colors.white),
+                  Icon(tool.icon, size: 20, color: active ? color : Colors.white),
                   const SizedBox(height: 2),
                   Text(
                     tool.label,
@@ -3009,7 +3054,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSegmentFrameStrip(_ClipSegment seg, double width, int index) {
+  Widget _buildSegmentFrameStrip(_ClipSegment seg, double width) {
     final thumbs = _clipThumbnailsCache[seg.file.path];
     if (thumbs == null || thumbs.isEmpty) {
       unawaited(_extractClipThumbnailsIfNeeded(seg.file));
@@ -3020,8 +3065,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Row(
       children: List.generate(tileCount, (tIdx) {
         final hasThumb = thumbs != null && thumbs.isNotEmpty;
-        final thumbFile =
-            hasThumb ? thumbs[tIdx % thumbs.length] : null;
+        final thumbFile = hasThumb ? thumbs[tIdx % thumbs.length] : null;
         return Expanded(
           child: Container(
             margin: const EdgeInsets.only(right: 1),
@@ -3058,7 +3102,9 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Stack(
         children: List.generate(tickCount, (i) {
           final sec = i * 2;
-          final x = (sec * pxPerSec).clamp(0.0, math.max(0.0, trackWidth - 28));
+          final x = (sec * pxPerSec)
+              .clamp(0.0, math.max(0.0, trackWidth - 28))
+              .toDouble();
           return Positioned(
             left: x,
             top: 0,
@@ -3087,8 +3133,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
     const double pxPerSec = 48.0;
-    final double trackWidth =
-        math.max(140.0, (totalMs / 1000.0) * pxPerSec);
+    final double trackWidth = math.max(140.0, (totalMs / 1000.0) * pxPerSec);
 
     return Container(
       color: const Color(0xFF0E1015),
@@ -3158,7 +3203,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ? (clampedCursor / totalMs).clamp(0.0, 1.0)
                               : 0.0;
                           final cursorPx = progress * trackWidth;
-                          final trackLeft = halfWidth - cursorPx;
+                          final trackLeft = (halfWidth - cursorPx).toDouble();
 
                           return GestureDetector(
                             behavior: HitTestBehavior.opaque,
@@ -3234,7 +3279,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       fit: StackFit.expand,
                                                       children: [
                                                         _buildSegmentFrameStrip(
-                                                            seg, w, i),
+                                                            seg, w),
                                                         Container(
                                                           color: Colors.black
                                                               .withValues(
@@ -3299,7 +3344,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                   ),
                                   Positioned(
-                                    left: halfWidth - 1.25,
+                                    left: (halfWidth - 1.25).toDouble(),
                                     top: 0,
                                     bottom: 0,
                                     child: IgnorePointer(
@@ -3315,8 +3360,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           );
                         },
                       ),
-            ),
-          ],
+              ),
+            ],
+          ),
           if (_segments.isNotEmpty) ...[
             const SizedBox(height: 4),
             Row(
@@ -3551,7 +3597,8 @@ class _HomeScreenState extends State<HomeScreen> {
           TextButton(
             onPressed: _isSavingPhoto ? null : _saveEditedPhoto,
             child: const Text('Save',
-                style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+                style: TextStyle(
+                    color: Colors.amber, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -3574,8 +3621,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           IgnorePointer(child: Container(color: blendPreset.tint)),
                         if (_photoShowText)
                           Positioned(
-                            left: 80 + _photoTextOffset.dx,
-                            top: 80 + _photoTextOffset.dy,
+                            left: (80.0 + _photoTextOffset.dx).toDouble(),
+                            top: (80.0 + _photoTextOffset.dy).toDouble(),
                             child: GestureDetector(
                               onPanUpdate: (d) =>
                                   setState(() => _photoTextOffset += d.delta),
@@ -3650,7 +3697,8 @@ class _HomeScreenState extends State<HomeScreen> {
           TextButton(
             onPressed: _isSavingCollage ? null : _saveCollageImage,
             child: const Text('Save',
-                style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+                style: TextStyle(
+                    color: Colors.amber, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
