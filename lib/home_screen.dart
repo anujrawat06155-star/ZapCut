@@ -288,44 +288,43 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _thumbnailModeActive = false;
   bool _showThumbnailBanner = true;
-  bool _isSavingThumbnail = false;
 
   double _previewZoomScale = 1.0;
 
   String _selectedExportRes = '1080p';
-  int _selectedExportFps = 30;
+  final int _selectedExportFps = 30;
 
   String _audioSubTab = 'Songs';
-  String _songLangFilter = 'Hindi';
+  final String _songLangFilter = 'Hindi';
   File? _attachedAudioFile;
   String? _selectedAudioLabel;
   bool _isAudioPlaying = false;
-  double _bgMusicVolumePercent = 100.0;
+  final double _bgMusicVolumePercent = 100.0;
   bool _isRecordingMic = false;
   int _countdownSec = 0;
   Timer? _countdownTimer;
 
   File? _photoFile;
-  int _photoFilterIndex = 0;
-  int _photoBlendIndex = 0;
+  final int _photoFilterIndex = 0;
+  final int _photoBlendIndex = 0;
   double _photoBrightness = 0.0;
   int _photoQuarterTurns = 0;
   bool _photoFlipH = false;
-  bool _photoShowText = false;
-  Color _photoTextColor = Colors.white;
+  final bool _photoShowText = false;
+  final Color _photoTextColor = Colors.white;
   Offset _photoTextOffset = Offset.zero;
-  double _photoFrameBorder = 0.0;
-  int _photoRatioIndex = 0;
+  final double _photoFrameBorder = 0.0;
+  final int _photoRatioIndex = 0;
   bool _isSavingPhoto = false;
 
   List<File> _collageFiles = [];
-  int _collageBlendIndex = 0;
+  final int _collageBlendIndex = 0;
   int _selectedCollageSlot = 0;
   bool _collageSmartFit = true;
   double _collageGap = 6.0;
-  double _collageRadius = 10.0;
-  int _collageBgIndex = 0;
-  int _collageRatioIndex = 0;
+  final double _collageRadius = 10.0;
+  final int _collageBgIndex = 0;
+  final int _collageRatioIndex = 0;
   bool _isSavingCollage = false;
 
   static const List<({String name, Color tint, IconData icon})>
@@ -559,18 +558,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   int _selectedBgIndex = 0;
   File? _customBgImage;
-  bool _useCustomBgImage = false;
+  final bool _useCustomBgImage = false;
 
-  int _selectedVoiceIndex = 0;
+  final int _selectedVoiceIndex = 0;
 
   bool _showOverlayText = false;
   Color _selectedTextColor = Colors.amber;
-  bool _textHasBackground = true;
-  double _textFontSize = 16.0;
+  final bool _textHasBackground = true;
+  final double _textFontSize = 16.0;
   Offset _textOffset = Offset.zero;
 
   int _selectedFilterIndex = 0;
-  double _brightnessOffset = 0.0;
+  final double _brightnessOffset = 0.0;
 
   String _activeTool = 'Canvas';
   bool _showToolDrawer = false;
@@ -691,7 +690,10 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       seg.isMuted = !seg.isMuted;
     });
-    await _applyAudioSettingsToPlayer();
+    final gain = (seg.isMuted || _volumePercent <= 0.0)
+        ? 0.0
+        : (_volumePercent / 100.0).clamp(0.0, 1.0);
+    await _controller?.setVolume(gain);
   }
 
   Future<void> _togglePlayPauseVideo() async {
@@ -702,7 +704,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
     final currentPosMs = _controller?.value.position.inMilliseconds.toDouble();
-    await _ensureControllerForSegment(idx, seekLocalMs: currentPosMs);
+    await _ensureControllerForSegment(
+      idx,
+      seekLocalMs: currentPosMs,
+      shouldSeek: _controller == null,
+    );
 
     final ctrl = _controller;
     if (ctrl == null || !ctrl.value.isInitialized) return;
@@ -713,7 +719,6 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) setState(() {});
     } else {
       await _applyAudioSettingsToPlayer();
-      if (mounted) setState(() {});
       await ctrl.play();
       if (_attachedAudioFile != null && _attachedAudioFile!.existsSync()) {
         await _audioPlayer.resume();
@@ -759,7 +764,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return acc;
   }
 
-  Future<void> _ensureControllerForSegment(int index, {double? seekLocalMs}) async {
+  Future<void> _ensureControllerForSegment(
+    int index, {
+    double? seekLocalMs,
+    bool shouldSeek = true,
+  }) async {
     if (index < 0 || index >= _segments.length) return;
     final seg = _segments[index];
     final segGain = (seg.isMuted || _volumePercent <= 0.0)
@@ -773,6 +782,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         setState(() => _isSwitchingController = true);
       }
+      oldCtrl?.removeListener(_onPlayerTick);
       await oldCtrl?.dispose();
 
       final ctrl = VideoPlayerController.file(seg.file);
@@ -789,16 +799,21 @@ class _HomeScreenState extends State<HomeScreen> {
       _controller = ctrl;
       _loadedFilePath = seg.file.path;
       setState(() => _isSwitchingController = false);
+      if (shouldSeek) {
+        final rawTarget = seg.isFreeze && seg.freezeAtMs != null
+            ? seg.freezeAtMs!
+            : (seekLocalMs ?? seg.startMs);
+        final targetMs = rawTarget.clamp(seg.startMs, seg.endMs).round();
+        await _controller?.seekTo(Duration(milliseconds: targetMs));
+      }
     } else {
       await _controller?.setVolume(segGain);
       await _controller?.setPlaybackSpeed(_effectiveSpeed());
+      if (shouldSeek && seekLocalMs != null) {
+        final targetMs = seekLocalMs.clamp(seg.startMs, seg.endMs).round();
+        await _controller?.seekTo(Duration(milliseconds: targetMs));
+      }
     }
-
-    final rawTarget = seg.isFreeze && seg.freezeAtMs != null
-        ? seg.freezeAtMs!
-        : (seekLocalMs ?? seg.startMs);
-    final targetMs = rawTarget.clamp(seg.startMs, seg.endMs).round();
-    await _controller?.seekTo(Duration(milliseconds: targetMs));
   }
 
   void _onPlayerTick() {
@@ -810,13 +825,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (_segments.isEmpty) return;
 
+    final isPlaying = _controller!.value.isPlaying;
+    if (!isPlaying) return;
+
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
     final seg = _segments[idx];
-    final isPlaying = _controller!.value.isPlaying;
     final posMs = _controller!.value.position.inMilliseconds.toDouble();
     final segStartGlobal = _timelineOffsetOfSegmentStart(idx);
-
-    if (!isPlaying) return;
 
     if (seg.isFreeze && seg.freezeAtMs != null) {
       final nextCursor = (_cursorMs + 90.0 * _effectiveSpeed())
@@ -838,7 +853,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _cursorMs = 0.0;
           });
         }
-      } else if ((nextCursor - _cursorMs).abs() >= 50.0) {
+      } else if ((nextCursor - _cursorMs).abs() >= 40.0) {
         setState(() => _cursorMs = nextCursor);
       }
       return;
@@ -870,7 +885,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .clamp(0.0, _totalTimelineMs)
             .toDouble();
 
-    if ((currentGlobal - _cursorMs).abs() >= 50.0) {
+    if ((currentGlobal - _cursorMs).abs() >= 40.0) {
       setState(() {
         _cursorMs = currentGlobal;
       });
@@ -1500,14 +1515,10 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _mode = _StudioMode.photo;
       _photoFile = File(picked.path);
-      _photoFilterIndex = 0;
-      _photoBlendIndex = 0;
       _photoBrightness = 0.0;
       _photoQuarterTurns = 0;
       _photoFlipH = false;
-      _photoShowText = false;
       _photoTextOffset = Offset.zero;
-      _photoFrameBorder = 0.0;
     });
   }
 
@@ -1538,7 +1549,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _mode = _StudioMode.collage;
       _collageFiles = files;
       _selectedCollageSlot = 0;
-      _collageBlendIndex = 0;
     });
   }
 
@@ -1719,9 +1729,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final mat = Matrix4.identity()
-      ..translate(dx, dy)
+      ..translateByDouble(dx, dy, 0.0, 1.0)
       ..rotateZ(angle)
-      ..scale(scale.clamp(0.4, 2.5));
+      ..scaleByDouble(
+        scale.clamp(0.4, 2.5),
+        scale.clamp(0.4, 2.5),
+        1.0,
+        1.0,
+      );
     if (skewX.abs() > 0.0001) {
       mat.setEntry(0, 1, skewX.clamp(-0.35, 0.35));
     }
@@ -1929,7 +1944,12 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Transform(
         alignment: Alignment.center,
         transform: Matrix4.identity()
-          ..scale(_flipHorizontal ? -1.0 : 1.0, _flipVertical ? -1.0 : 1.0),
+          ..scaleByDouble(
+            _flipHorizontal ? -1.0 : 1.0,
+            _flipVertical ? -1.0 : 1.0,
+            1.0,
+            1.0,
+          ),
         child: RotatedBox(
           quarterTurns: _quarterTurns,
           child: videoCore,
@@ -2758,7 +2778,6 @@ class _HomeScreenState extends State<HomeScreen> {
           itemCount: _backgrounds.length,
           itemBuilder: (ctx, i) => GestureDetector(
             onTap: () => setState(() {
-              _useCustomBgImage = false;
               _selectedBgIndex = i;
             }),
             child: Container(
@@ -3291,7 +3310,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     img = Transform(
       alignment: Alignment.center,
-      transform: Matrix4.identity()..scale(_photoFlipH ? -1.0 : 1.0, 1.0),
+      transform: Matrix4.identity()
+        ..scaleByDouble(_photoFlipH ? -1.0 : 1.0, 1.0, 1.0, 1.0),
       child: RotatedBox(quarterTurns: _photoQuarterTurns, child: img),
     );
 
