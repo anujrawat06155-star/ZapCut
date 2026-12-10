@@ -244,6 +244,8 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _loadedFilePath;
   bool _isSwitchingController = false;
   bool _isDraggingTimeline = false;
+  DateTime _lastDragSeekTime = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _wasPlayingBeforeDrag = false;
 
   final Map<String, List<File>> _clipThumbnailsCache = {};
   final Set<String> _extractingThumbPaths = {};
@@ -520,6 +522,8 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_ToolButtonSpec> _topTools = [
+    _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split, accentColor: Colors.lightBlueAccent),
+    _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
     _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio, accentColor: Colors.amber),
     _ToolButtonSpec(id: 'Audio', label: 'Audio', icon: Icons.music_note, accentColor: Colors.cyanAccent),
     _ToolButtonSpec(id: 'Sticker', label: 'Sticker', icon: Icons.emoji_emotions_outlined, accentColor: Colors.amber),
@@ -528,8 +532,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Filter', label: 'Filter', icon: Icons.filter_vintage, accentColor: Colors.pinkAccent),
     _ToolButtonSpec(id: 'PIP', label: 'PIP', icon: Icons.picture_in_picture_alt, accentColor: Colors.cyanAccent),
     _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.content_cut, accentColor: Colors.amber),
-    _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split, accentColor: Colors.lightBlueAccent),
-    _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
     _ToolButtonSpec(id: 'Volume', label: 'Volume', icon: Icons.volume_up, accentColor: Colors.greenAccent),
     _ToolButtonSpec(id: 'Background', label: 'Background', icon: Icons.wallpaper, accentColor: Colors.amber),
     _ToolButtonSpec(id: 'Speed', label: 'Speed', icon: Icons.speed, accentColor: Colors.orangeAccent),
@@ -615,7 +617,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final prefix = 'zc_th_${key.hashCode.abs()}';
       final outPattern = '${tempDir.path}/${prefix}_%02d.jpg';
       final cmd =
-          '-y -i ${_escapeFfArg(key)} -vf "fps=0.6,scale=72:96:force_original_aspect_ratio=increase,crop=72:96" -q:v 6 ${_escapeFfArg(outPattern)}';
+          '-y -i ${_escapeFfArg(key)} -vf "fps=1.0,scale=72:96:force_original_aspect_ratio=increase,crop=72:96" -q:v 6 ${_escapeFfArg(outPattern)}';
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       if (ReturnCode.isSuccess(rc)) {
@@ -630,7 +632,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ..sort((a, b) => a.path.compareTo(b.path));
         if (found.isNotEmpty && mounted) {
           setState(() {
-            _clipThumbnailsCache[key] = found.take(16).toList();
+            _clipThumbnailsCache[key] = found.take(24).toList();
           });
         }
       }
@@ -649,7 +651,7 @@ class _HomeScreenState extends State<HomeScreen> {
         cursorMs: _cursorMs,
       ),
     );
-    if (_undoStack.length > 25) {
+    if (_undoStack.length > 30) {
       _undoStack.removeAt(0);
     }
     _redoStack.clear();
@@ -743,10 +745,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
-    final currentPosMs = _controller?.value.position.inMilliseconds.toDouble();
+    final loc = _locateAtTimeline(_cursorMs);
     await _ensureControllerForSegment(
       idx,
-      seekLocalMs: currentPosMs,
+      seekLocalMs: loc.localMs,
       shouldSeek: _controller == null,
     );
 
@@ -813,6 +815,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return acc;
   }
 
+  /// Same video file hone par controller dobara create nahi hota — zero-lag transition
   Future<void> _ensureControllerForSegment(
     int index, {
     double? seekLocalMs,
@@ -824,44 +827,48 @@ class _HomeScreenState extends State<HomeScreen> {
         ? 0.0
         : (_volumePercent / 100.0).clamp(0.0, 1.0);
 
-    if (_loadedFilePath != seg.file.path || _controller == null) {
-      final oldCtrl = _controller;
-      _controller = null;
-      _loadedFilePath = null;
-      if (mounted) {
-        setState(() => _isSwitchingController = true);
-      }
-      oldCtrl?.removeListener(_onPlayerTick);
-      await oldCtrl?.dispose();
-
-      final ctrl = VideoPlayerController.file(seg.file);
-      await ctrl.initialize();
-      ctrl.setLooping(false);
-      await ctrl.setVolume(segGain);
-      await ctrl.setPlaybackSpeed(_effectiveSpeed());
-      ctrl.addListener(_onPlayerTick);
-
-      if (!mounted) {
-        await ctrl.dispose();
-        return;
-      }
-      _controller = ctrl;
-      _loadedFilePath = seg.file.path;
-      setState(() => _isSwitchingController = false);
-      if (shouldSeek) {
-        final rawTarget = seg.isFreeze && seg.freezeAtMs != null
-            ? seg.freezeAtMs!
-            : (seekLocalMs ?? seg.startMs);
-        final targetMs = rawTarget.clamp(seg.startMs, seg.endMs).round();
-        await _controller?.seekTo(Duration(milliseconds: targetMs));
-      }
-    } else {
-      await _controller?.setVolume(segGain);
-      await _controller?.setPlaybackSpeed(_effectiveSpeed());
+    if (_loadedFilePath == seg.file.path &&
+        _controller != null &&
+        _controller!.value.isInitialized) {
+      await _controller!.setVolume(segGain);
+      await _controller!.setPlaybackSpeed(_effectiveSpeed());
       if (shouldSeek && seekLocalMs != null) {
         final targetMs = seekLocalMs.clamp(seg.startMs, seg.endMs).round();
-        await _controller?.seekTo(Duration(milliseconds: targetMs));
+        unawaited(_controller!.seekTo(Duration(milliseconds: targetMs)));
       }
+      return;
+    }
+
+    final oldCtrl = _controller;
+    _controller = null;
+    _loadedFilePath = null;
+    if (mounted) {
+      setState(() => _isSwitchingController = true);
+    }
+    oldCtrl?.removeListener(_onPlayerTick);
+    unawaited(oldCtrl?.dispose());
+
+    final ctrl = VideoPlayerController.file(seg.file);
+    await ctrl.initialize();
+    ctrl.setLooping(false);
+    await ctrl.setVolume(segGain);
+    await ctrl.setPlaybackSpeed(_effectiveSpeed());
+    ctrl.addListener(_onPlayerTick);
+
+    if (!mounted) {
+      await ctrl.dispose();
+      return;
+    }
+    _controller = ctrl;
+    _loadedFilePath = seg.file.path;
+    setState(() => _isSwitchingController = false);
+
+    if (shouldSeek) {
+      final rawTarget = seg.isFreeze && seg.freezeAtMs != null
+          ? seg.freezeAtMs!
+          : (seekLocalMs ?? seg.startMs);
+      final targetMs = rawTarget.clamp(seg.startMs, seg.endMs).round();
+      await _controller?.seekTo(Duration(milliseconds: targetMs));
     }
   }
 
@@ -909,16 +916,32 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
+    // Agar same file ka agla segment hai to bina rukawat turant agle clip par shift ho
     if (posMs >= seg.endMs) {
       if (idx + 1 < _segments.length) {
         final nextIdx = idx + 1;
+        final nextSeg = _segments[nextIdx];
+        final wasPlaying = _controller!.value.isPlaying;
         setState(() {
           _selectedSegmentIndex = nextIdx;
           _cursorMs = _timelineOffsetOfSegmentStart(nextIdx);
         });
-        _ensureControllerForSegment(nextIdx,
-                seekLocalMs: _segments[nextIdx].startMs)
-            .then((_) => _controller?.play());
+        if (_loadedFilePath == nextSeg.file.path && _controller != null) {
+          final gain = (nextSeg.isMuted || _volumePercent <= 0.0)
+              ? 0.0
+              : (_volumePercent / 100.0).clamp(0.0, 1.0);
+          _controller!.setVolume(gain);
+          _controller!
+              .seekTo(Duration(milliseconds: nextSeg.startMs.round()))
+              .then((_) {
+            if (wasPlaying && mounted) _controller?.play();
+          });
+        } else {
+          _ensureControllerForSegment(nextIdx, seekLocalMs: nextSeg.startMs)
+              .then((_) {
+            if (wasPlaying && mounted) _controller?.play();
+          });
+        }
       } else {
         _controller?.pause();
         _audioPlayer.pause();
@@ -936,7 +959,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .clamp(0.0, _totalTimelineMs)
             .toDouble();
 
-    if ((currentGlobal - _cursorMs).abs() >= 25.0) {
+    if ((currentGlobal - _cursorMs).abs() >= 24.0) {
       setState(() {
         _cursorMs = currentGlobal;
       });
@@ -1087,6 +1110,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await _ensureControllerForSegment(idx + 1, seekLocalMs: freezeFrameMs);
   }
 
+  /// Video dalte hi turant screen par aaye — pehle editor show, fir fast init
   Future<void> _addVideoClip() async {
     try {
       final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
@@ -1095,27 +1119,20 @@ class _HomeScreenState extends State<HomeScreen> {
       _pushUndoSnapshot();
       await _controller?.pause();
       final videoFile = File(picked.path);
-      final tempCtrl = VideoPlayerController.file(videoFile);
-      await tempCtrl.initialize();
 
-      final durMs = tempCtrl.value.duration.inMilliseconds
-          .clamp(1000, 600000)
-          .toDouble();
-      await tempCtrl.dispose();
-
-      final newSeg = _ClipSegment(
+      final placeholderSeg = _ClipSegment(
         id: '${DateTime.now().microsecondsSinceEpoch}',
         file: videoFile,
-        sourceDurationMs: durMs,
+        sourceDurationMs: 15000.0,
         startMs: 0.0,
-        endMs: durMs,
+        endMs: 15000.0,
       );
 
       final insertIndex = _segments.length;
       if (!mounted) return;
       setState(() {
         _mode = _StudioMode.video;
-        _segments.add(newSeg);
+        _segments.add(placeholderSeg);
         _selectedSegmentIndex = insertIndex;
         _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
         _fitMode = true;
@@ -1127,8 +1144,39 @@ class _HomeScreenState extends State<HomeScreen> {
       });
 
       unawaited(_extractClipThumbnailsIfNeeded(videoFile));
-      await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
-      await _controller?.play();
+
+      final ctrl = VideoPlayerController.file(videoFile);
+      await ctrl.initialize();
+      final realDurMs = ctrl.value.duration.inMilliseconds
+          .clamp(1000, 600000)
+          .toDouble();
+
+      if (!mounted) {
+        await ctrl.dispose();
+        return;
+      }
+
+      final oldCtrl = _controller;
+      _controller = null;
+      _loadedFilePath = null;
+      oldCtrl?.removeListener(_onPlayerTick);
+      unawaited(oldCtrl?.dispose());
+
+      ctrl.setLooping(false);
+      await ctrl.setVolume(_effectivePlayerGain());
+      await ctrl.setPlaybackSpeed(_effectiveSpeed());
+      ctrl.addListener(_onPlayerTick);
+
+      setState(() {
+        placeholderSeg.sourceDurationMs = realDurMs;
+        placeholderSeg.startMs = 0.0;
+        placeholderSeg.endMs = realDurMs;
+        _controller = ctrl;
+        _loadedFilePath = videoFile.path;
+        _isSwitchingController = false;
+      });
+
+      await ctrl.play();
       if (mounted) setState(() {});
     } catch (e) {
       if (!mounted) return;
@@ -1240,14 +1288,27 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
+  /// Ungli se aage-peeche karte waqt smooth UI + throttled seek
   void _previewCursorDuringDrag(double globalMs) {
     if (_segments.isEmpty) return;
     final clamped = globalMs.clamp(0.0, _totalTimelineMs).toDouble();
     final loc = _locateAtTimeline(clamped);
+
     setState(() {
       _cursorMs = clamped;
       _selectedSegmentIndex = loc.index;
     });
+
+    final now = DateTime.now();
+    if (now.difference(_lastDragSeekTime).inMilliseconds >= 85) {
+      _lastDragSeekTime = now;
+      if (_loadedFilePath == _segments[loc.index].file.path &&
+          _controller != null &&
+          _controller!.value.isInitialized) {
+        unawaited(_controller!
+            .seekTo(Duration(milliseconds: loc.localMs.round())));
+      }
+    }
   }
 
   Future<void> _commitSeekToCursor(double globalMs,
@@ -1264,11 +1325,15 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     await _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs);
+    if (_wasPlayingBeforeDrag && mounted) {
+      _wasPlayingBeforeDrag = false;
+      await _applyAudioSettingsToPlayer();
+      await _controller?.play();
+    }
   }
 
   Future<void> _selectSegmentAtIndex(int index) async {
     if (index < 0 || index >= _segments.length) return;
-    await _controller?.pause();
     final startGlobal = _timelineOffsetOfSegmentStart(index);
     setState(() {
       _selectedSegmentIndex = index;
@@ -1278,6 +1343,7 @@ class _HomeScreenState extends State<HomeScreen> {
         seekLocalMs: _segments[index].startMs);
   }
 
+  /// 1-Tap Instant Split (bahar tools se turant kaatne ke liye)
   Future<void> _splitAtCursor() async {
     if (_segments.isEmpty) return;
     final loc = _locateAtTimeline(_cursorMs);
@@ -1285,7 +1351,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final seg = _segments[idx];
     final cutLocalMs = loc.localMs;
 
-    if ((cutLocalMs - seg.startMs) < 150 || (seg.endMs - cutLocalMs) < 150) {
+    if ((cutLocalMs - seg.startMs) < 120 || (seg.endMs - cutLocalMs) < 120) {
       return;
     }
 
@@ -1310,18 +1376,30 @@ class _HomeScreenState extends State<HomeScreen> {
       isMuted: seg.isMuted,
     );
 
+    final wasPlaying = _controller?.value.isPlaying ?? false;
+
     setState(() {
       _segments.replaceRange(idx, idx + 1, [firstPart, secondPart]);
       _selectedSegmentIndex = idx + 1;
     });
+
+    // Same file ka controller bina pause/recreate ke chalne do
+    if (_loadedFilePath == seg.file.path &&
+        _controller != null &&
+        _controller!.value.isInitialized) {
+      if (wasPlaying) {
+        await _controller!.play();
+      }
+    }
   }
 
+  /// 1-Tap Instant Delete (selected clip turant bahar se delete)
   Future<void> _deleteSelectedSegment() async {
     if (_segments.isEmpty) return;
     _pushUndoSnapshot();
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+    final wasPlaying = _controller?.value.isPlaying ?? false;
 
-    await _controller?.pause();
     setState(() {
       _segments.removeAt(idx);
       if (_segments.isEmpty) {
@@ -1333,15 +1411,20 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedSegmentIndex = idx.clamp(0, _segments.length - 1);
         _cursorMs = _timelineOffsetOfSegmentStart(_selectedSegmentIndex);
       }
-      _showToolDrawer = false;
     });
 
     if (_segments.isNotEmpty) {
+      final nextSeg = _segments[_selectedSegmentIndex];
       await _ensureControllerForSegment(
         _selectedSegmentIndex,
-        seekLocalMs: _segments[_selectedSegmentIndex].startMs,
+        seekLocalMs: nextSeg.startMs,
       );
+      if (wasPlaying && mounted) {
+        await _applyAudioSettingsToPlayer();
+        await _controller?.play();
+      }
     } else {
+      await _controller?.pause();
       await _controller?.dispose();
       _controller = null;
     }
@@ -1983,22 +2066,35 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildVideoMediaChild() {
-    if (_isSwitchingController) {
+    if (_controller == null || !_controller!.value.isInitialized) {
+      final seg = _currentSegment;
+      final thumbs = seg != null ? _clipThumbnailsCache[seg.file.path] : null;
+      if (thumbs != null && thumbs.isNotEmpty && thumbs.first.existsSync()) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.file(thumbs.first, fit: BoxFit.contain),
+            const Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: EdgeInsets.all(6),
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.amber),
+                ),
+              ),
+            ),
+          ],
+        );
+      }
       return const Center(
         child: SizedBox(
-          width: 24,
-          height: 24,
+          width: 20,
+          height: 20,
           child:
-              CircularProgressIndicator(strokeWidth: 2.2, color: Colors.amber),
-        ),
-      );
-    }
-
-    if (_controller == null || !_controller!.value.isInitialized) {
-      return const Center(
-        child: Text(
-          'Tap + Clip to load video',
-          style: TextStyle(color: Colors.white70, fontSize: 12),
+              CircularProgressIndicator(strokeWidth: 2.0, color: Colors.amber),
         ),
       );
     }
@@ -2432,8 +2528,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             ? song.accent.withValues(alpha: 0.22)
                             : const Color(0xFF0E1015),
                         borderRadius: BorderRadius.circular(8),
-                        border:
-                            Border.all(color: sel ? song.accent : Colors.white12),
+                        border: Border.all(
+                            color: sel ? song.accent : Colors.white12),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2785,24 +2881,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       );
-    } else if (_activeTool == 'Precut' ||
-        _activeTool == 'Split' ||
-        _activeTool == 'Delete') {
+    } else if (_activeTool == 'Precut') {
       content = Wrap(
         spacing: 6,
         children: [
-          ActionChip(
-              label: const Text('Split', style: TextStyle(fontSize: 11)),
-              onPressed: _splitAtCursor),
           ActionChip(
               label: const Text('Trim In', style: TextStyle(fontSize: 11)),
               onPressed: _setTrimInAtCursor),
           ActionChip(
               label: const Text('Trim Out', style: TextStyle(fontSize: 11)),
               onPressed: _setTrimOutAtCursor),
-          ActionChip(
-              label: const Text('Delete Clip', style: TextStyle(fontSize: 11)),
-              onPressed: _deleteSelectedSegment),
         ],
       );
     } else if (_activeTool == 'Volume' || _activeTool == 'Voice Enhance') {
@@ -3013,14 +3101,25 @@ class _HomeScreenState extends State<HomeScreen> {
           final active = _showToolDrawer && _activeTool == tool.id;
           final color = tool.accentColor ?? Colors.white;
           return GestureDetector(
-            onTap: () => setState(() {
-              if (_activeTool == tool.id && _showToolDrawer) {
-                _showToolDrawer = false;
-              } else {
-                _activeTool = tool.id;
-                _showToolDrawer = true;
+            onTap: () {
+              // 1-Tap Instant Split & 1-Tap Instant Delete bahar se hi!
+              if (tool.id == 'Split') {
+                unawaited(_splitAtCursor());
+                return;
               }
-            }),
+              if (tool.id == 'Delete') {
+                unawaited(_deleteSelectedSegment());
+                return;
+              }
+              setState(() {
+                if (_activeTool == tool.id && _showToolDrawer) {
+                  _showToolDrawer = false;
+                } else {
+                  _activeTool = tool.id;
+                  _showToolDrawer = true;
+                }
+              });
+            },
             child: Container(
               width: 62,
               margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
@@ -3132,7 +3231,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
-    const double pxPerSec = 48.0;
+    const double pxPerSec = 52.0;
     final double trackWidth = math.max(140.0, (totalMs / 1000.0) * pxPerSec);
 
     return Container(
@@ -3207,8 +3306,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
                           return GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onHorizontalDragStart: (_) =>
-                                _isDraggingTimeline = true,
+                            onHorizontalDragStart: (_) {
+                              _isDraggingTimeline = true;
+                              _wasPlayingBeforeDrag =
+                                  _controller?.value.isPlaying ?? false;
+                              if (_wasPlayingBeforeDrag) {
+                                _controller?.pause();
+                              }
+                            },
                             onHorizontalDragUpdate: (details) {
                               if (totalMs <= 0) return;
                               final deltaMs =
@@ -3478,8 +3583,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: _buildPreviewCanvas(),
             ),
           ),
+          // Fast Action Strip: Undo, Redo, Quick Cut, Play/Pause, Quick Delete
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             color: const Color(0xFF0E1015),
             child: Row(
               children: [
@@ -3493,7 +3599,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     size: 20,
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
@@ -3502,6 +3608,37 @@ class _HomeScreenState extends State<HomeScreen> {
                     Icons.redo,
                     color: _redoStack.isEmpty ? Colors.white24 : Colors.white70,
                     size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                InkWell(
+                  onTap: () => unawaited(_splitAtCursor()),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.lightBlueAccent.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                          color: Colors.lightBlueAccent.withValues(alpha: 0.45)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.content_cut,
+                            size: 13, color: Colors.lightBlueAccent),
+                        SizedBox(width: 4),
+                        Text(
+                          'Cut',
+                          style: TextStyle(
+                            color: Colors.lightBlueAccent,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const Spacer(),
@@ -3519,11 +3656,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
-                  onPressed: () => setState(() => _fitMode = !_fitMode),
-                  icon: const Icon(Icons.open_in_full,
-                      color: Colors.white70, size: 18),
+                  onPressed: _segments.isEmpty
+                      ? null
+                      : () => unawaited(_deleteSelectedSegment()),
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: _segments.isEmpty
+                        ? Colors.white24
+                        : Colors.redAccent,
+                    size: 20,
+                  ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
@@ -3825,7 +3969,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _HubCard(
               title: 'Video Edit',
               subtitle:
-                  'Frame Strip + Time Ruler, Tools Upar, Timeline Nichhe & Export',
+                  'Instant Split & Delete, Smooth Scrubbing, Frame Strip & Export',
               icon: Icons.video_call,
               color: Colors.amber,
               onTap: _addVideoClip,
