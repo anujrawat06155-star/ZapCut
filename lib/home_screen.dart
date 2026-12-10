@@ -168,7 +168,7 @@ class _SfxItemSpec {
 class _ClipSegment {
   final String id;
   final File file;
-  final double sourceDurationMs;
+  double sourceDurationMs;
   double startMs;
   double endMs;
   String storyRole;
@@ -815,7 +815,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return acc;
   }
 
-  /// Same video file hone par controller dobara create nahi hota — zero-lag transition
   Future<void> _ensureControllerForSegment(
     int index, {
     double? seekLocalMs,
@@ -916,7 +915,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // Agar same file ka agla segment hai to bina rukawat turant agle clip par shift ho
     if (posMs >= seg.endMs) {
       if (idx + 1 < _segments.length) {
         final nextIdx = idx + 1;
@@ -1110,7 +1108,6 @@ class _HomeScreenState extends State<HomeScreen> {
     await _ensureControllerForSegment(idx + 1, seekLocalMs: freezeFrameMs);
   }
 
-  /// Video dalte hi turant screen par aaye — pehle editor show, fir fast init
   Future<void> _addVideoClip() async {
     try {
       final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
@@ -1288,7 +1285,6 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
-  /// Ungli se aage-peeche karte waqt smooth UI + throttled seek
   void _previewCursorDuringDrag(double globalMs) {
     if (_segments.isEmpty) return;
     final clamped = globalMs.clamp(0.0, _totalTimelineMs).toDouble();
@@ -1343,7 +1339,6 @@ class _HomeScreenState extends State<HomeScreen> {
         seekLocalMs: _segments[index].startMs);
   }
 
-  /// 1-Tap Instant Split (bahar tools se turant kaatne ke liye)
   Future<void> _splitAtCursor() async {
     if (_segments.isEmpty) return;
     final loc = _locateAtTimeline(_cursorMs);
@@ -1383,7 +1378,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _selectedSegmentIndex = idx + 1;
     });
 
-    // Same file ka controller bina pause/recreate ke chalne do
     if (_loadedFilePath == seg.file.path &&
         _controller != null &&
         _controller!.value.isInitialized) {
@@ -1393,7 +1387,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// 1-Tap Instant Delete (selected clip turant bahar se delete)
   Future<void> _deleteSelectedSegment() async {
     if (_segments.isEmpty) return;
     _pushUndoSnapshot();
@@ -3102,7 +3095,6 @@ class _HomeScreenState extends State<HomeScreen> {
           final color = tool.accentColor ?? Colors.white;
           return GestureDetector(
             onTap: () {
-              // 1-Tap Instant Split & 1-Tap Instant Delete bahar se hi!
               if (tool.id == 'Split') {
                 unawaited(_splitAtCursor());
                 return;
@@ -3583,7 +3575,6 @@ class _HomeScreenState extends State<HomeScreen> {
               child: _buildPreviewCanvas(),
             ),
           ),
-          // Fast Action Strip: Undo, Redo, Quick Cut, Play/Pause, Quick Delete
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             color: const Color(0xFF0E1015),
