@@ -853,7 +853,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _cursorMs = 0.0;
           });
         }
-      } else if ((nextCursor - _cursorMs).abs() >= 40.0) {
+      } else if ((nextCursor - _cursorMs).abs() >= 30.0) {
         setState(() => _cursorMs = nextCursor);
       }
       return;
@@ -885,7 +885,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .clamp(0.0, _totalTimelineMs)
             .toDouble();
 
-    if ((currentGlobal - _cursorMs).abs() >= 40.0) {
+    if ((currentGlobal - _cursorMs).abs() >= 30.0) {
       setState(() {
         _cursorMs = currentGlobal;
       });
@@ -2964,6 +2964,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
+    const double pxPerSec = 42.0;
+    final double trackWidth =
+        math.max(120.0, (totalMs / 1000.0) * pxPerSec);
 
     return Container(
       color: const Color(0xFF0E1015),
@@ -3000,9 +3003,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         _isCurrentClipMuted
                             ? Icons.volume_off
                             : Icons.volume_up,
-                        color: _isCurrentClipMuted
-                            ? Colors.amber
-                            : Colors.white70,
+                        color:
+                            _isCurrentClipMuted ? Colors.amber : Colors.white70,
                         size: 20,
                       ),
                       const SizedBox(height: 2),
@@ -3027,89 +3029,140 @@ class _HomeScreenState extends State<HomeScreen> {
                         'Tap + to add video clip',
                         style: TextStyle(color: Colors.white54, fontSize: 11),
                       )
-                    : SizedBox(
-                        height: 44,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _segments.length,
-                          itemBuilder: (ctx, i) {
-                            final seg = _segments[i];
-                            final sel = i == _selectedSegmentIndex;
-                            return GestureDetector(
-                              onTap: () => _selectSegmentAtIndex(i),
-                              child: Container(
-                                width: (seg.durationMs / 1000.0 * 14.0)
-                                    .clamp(62.0, 150.0),
-                                margin: const EdgeInsets.only(right: 4),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: sel
-                                      ? Colors.amber.withValues(alpha: 0.2)
-                                      : const Color(0xFF1E222D),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: sel ? Colors.amber : Colors.white24,
-                                    width: sel ? 1.6 : 1.0,
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          final halfWidth = constraints.maxWidth / 2;
+                          final progress = totalMs > 0
+                              ? (clampedCursor / totalMs).clamp(0.0, 1.0)
+                              : 0.0;
+                          final scrollOffset =
+                              (progress * trackWidth) - halfWidth;
+
+                          return GestureDetector(
+                            onHorizontalDragStart: (_) =>
+                                _isDraggingTimeline = true,
+                            onHorizontalDragUpdate: (details) {
+                              if (totalMs <= 0) return;
+                              final deltaMs =
+                                  (-details.delta.dx / pxPerSec) * 1000.0;
+                              _previewCursorDuringDrag(clampedCursor + deltaMs);
+                            },
+                            onHorizontalDragEnd: (_) async {
+                              _isDraggingTimeline = false;
+                              await _commitSeekToCursor(clampedCursor,
+                                  selectSegment: true);
+                            },
+                            child: Container(
+                              height: 62,
+                              clipBehavior: Clip.hardEdge,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF141720),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.white12),
+                              ),
+                              child: Stack(
+                                children: [
+                                  Positioned(
+                                    left: halfWidth - scrollOffset,
+                                    top: 4,
+                                    bottom: 4,
+                                    child: Row(
+                                      children: List.generate(_segments.length,
+                                          (i) {
+                                        final seg = _segments[i];
+                                        final sel = i == _selectedSegmentIndex;
+                                        final w = math.max(
+                                          64.0,
+                                          (seg.durationMs / 1000.0) * pxPerSec,
+                                        );
+                                        return GestureDetector(
+                                          onTap: () => _selectSegmentAtIndex(i),
+                                          child: Container(
+                                            width: w,
+                                            margin:
+                                                const EdgeInsets.only(right: 2),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 6, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: sel
+                                                  ? Colors.amber
+                                                      .withValues(alpha: 0.22)
+                                                  : const Color(0xFF1E222D),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                              border: Border.all(
+                                                color: sel
+                                                    ? Colors.amber
+                                                    : Colors.white24,
+                                                width: sel ? 1.6 : 1.0,
+                                              ),
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  seg.isFreeze
+                                                      ? 'Freeze ${i + 1}'
+                                                      : 'Clip ${i + 1}${seg.isMuted ? " • Mute" : ""}',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  _formatSec(seg.durationMs),
+                                                  style: const TextStyle(
+                                                      color: Colors.white70,
+                                                      fontSize: 9.5),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                    ),
                                   ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      seg.isFreeze
-                                          ? 'Freeze ${i + 1}'
-                                          : 'Clip ${i + 1}${seg.isMuted ? " • Mute" : ""}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                  Positioned(
+                                    left: halfWidth - 1,
+                                    top: 0,
+                                    bottom: 0,
+                                    child: IgnorePointer(
+                                      child: Container(
+                                        width: 2.5,
                                         color: Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
                                       ),
                                     ),
-                                    Text(
-                                      _formatSec(seg.durationMs),
-                                      style: const TextStyle(
-                                          color: Colors.white70, fontSize: 9.5),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          );
+                        },
                       ),
               ),
             ],
           ),
           if (_segments.isNotEmpty) ...[
+            const SizedBox(height: 4),
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   _formatClock(clampedCursor),
-                  style: const TextStyle(color: Colors.white70, fontSize: 10),
-                ),
-                Expanded(
-                  child: Slider(
-                    value: clampedCursor,
-                    min: 0.0,
-                    max: totalMs > 0 ? totalMs : 1.0,
-                    activeColor: Colors.amber,
-                    inactiveColor: Colors.white24,
-                    onChangeStart: (_) => _isDraggingTimeline = true,
-                    onChanged: (v) => _previewCursorDuringDrag(v),
-                    onChangeEnd: (v) async {
-                      _isDraggingTimeline = false;
-                      await _commitSeekToCursor(v, selectSegment: true);
-                    },
-                  ),
+                  style: const TextStyle(
+                      color: Colors.amber,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold),
                 ),
                 Text(
                   _formatClock(totalMs),
-                  style: const TextStyle(color: Colors.white70, fontSize: 10),
+                  style: const TextStyle(color: Colors.white70, fontSize: 10.5),
                 ),
               ],
             ),
