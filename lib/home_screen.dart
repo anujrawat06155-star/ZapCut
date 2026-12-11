@@ -618,7 +618,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final prefix = 'zc_th_${key.hashCode.abs()}';
       final outPattern = '${tempDir.path}/${prefix}_%02d.jpg';
       final cmd =
-          '-y -i ${_escapeFfArg(key)} -vf "fps=1.5,scale=96:112:force_original_aspect_ratio=increase,crop=96:112" -q:v 6 ${_escapeFfArg(outPattern)}';
+          '-y -i ${_escapeFfArg(key)} -vf "fps=2.0,scale=112:128:force_original_aspect_ratio=increase,crop=112:128" -q:v 6 ${_escapeFfArg(outPattern)}';
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       if (ReturnCode.isSuccess(rc)) {
@@ -633,7 +633,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ..sort((a, b) => a.path.compareTo(b.path));
         if (found.isNotEmpty && mounted) {
           setState(() {
-            _clipThumbnailsCache[key] = found.take(36).toList();
+            _clipThumbnailsCache[key] = found.take(40).toList();
           });
         }
       }
@@ -750,7 +750,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await _ensureControllerForSegment(
       idx,
       seekLocalMs: loc.localMs,
-      shouldSeek: _controller == null,
+      shouldSeek: true,
     );
 
     final ctrl = _controller;
@@ -901,7 +901,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    if (posMs >= seg.endMs - 15.0) {
+    if (posMs >= seg.endMs - 10.0) {
       _advanceToNextSegmentOrStop(idx);
       return;
     }
@@ -911,7 +911,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .clamp(0.0, _totalTimelineMs)
             .toDouble();
 
-    if ((currentGlobal - _cursorMs).abs() >= 24.0) {
+    if ((currentGlobal - _cursorMs).abs() >= 20.0) {
       setState(() {
         _cursorMs = currentGlobal;
       });
@@ -1304,13 +1304,16 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     final now = DateTime.now();
-    if (now.difference(_lastDragSeekTime).inMilliseconds >= 70) {
+    if (now.difference(_lastDragSeekTime).inMilliseconds >= 55) {
       _lastDragSeekTime = now;
       if (_loadedFilePath == _segments[loc.index].file.path &&
           _controller != null &&
           _controller!.value.isInitialized) {
         unawaited(_controller!
             .seekTo(Duration(milliseconds: loc.localMs.round())));
+      } else {
+        unawaited(
+            _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs));
       }
     }
   }
@@ -1329,12 +1332,12 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     await _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs);
+    _isDraggingTimeline = false;
     if (_wasPlayingBeforeDrag && mounted) {
       _wasPlayingBeforeDrag = false;
       await _applyAudioSettingsToPlayer();
       await _controller?.play();
     }
-    _isDraggingTimeline = false;
     if (mounted) setState(() {});
   }
 
@@ -2073,37 +2076,13 @@ class _HomeScreenState extends State<HomeScreen> {
       final seg = _currentSegment;
       final thumbs = seg != null ? _clipThumbnailsCache[seg.file.path] : null;
       if (thumbs != null && thumbs.isNotEmpty && thumbs.first.existsSync()) {
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.file(
-              thumbs.first,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-            ),
-            const Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: EdgeInsets.all(6),
-                child: SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.amber),
-                ),
-              ),
-            ),
-          ],
+        return Image.file(
+          thumbs.first,
+          fit: BoxFit.contain,
+          gaplessPlayback: true,
         );
       }
-      return const Center(
-        child: SizedBox(
-          width: 18,
-          height: 18,
-          child:
-              CircularProgressIndicator(strokeWidth: 2.0, color: Colors.amber),
-        ),
-      );
+      return const SizedBox.shrink();
     }
 
     final w = _controller!.value.size.width;
@@ -3165,7 +3144,7 @@ class _HomeScreenState extends State<HomeScreen> {
       unawaited(_extractClipThumbnailsIfNeeded(seg.file));
     }
 
-    final int tileCount = math.max(1, (width / 42.0).ceil());
+    final int tileCount = math.max(1, (width / 46.0).ceil());
 
     return Row(
       children: List.generate(tileCount, (tIdx) {
@@ -3188,7 +3167,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 : Center(
                     child: Icon(
                       Icons.movie_creation_outlined,
-                      size: 14,
+                      size: 16,
                       color: Colors.white.withValues(alpha: 0.25),
                     ),
                   ),
@@ -3223,7 +3202,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _formatRulerSec(sec * 1000.0),
                   style: const TextStyle(
                     color: Colors.white54,
-                    fontSize: 9,
+                    fontSize: 9.5,
                   ),
                 ),
               ],
@@ -3238,8 +3217,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
-    const double pxPerSec = 56.0;
-    final double trackWidth = math.max(150.0, (totalMs / 1000.0) * pxPerSec);
+    const double pxPerSec = 68.0;
+    final double trackWidth = math.max(160.0, (totalMs / 1000.0) * pxPerSec);
 
     return Container(
       color: const Color(0xFF0E1015),
@@ -3262,7 +3241,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Icon(Icons.add, color: Colors.white, size: 24),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: _toggleMuteCurrentClip,
                 borderRadius: BorderRadius.circular(10),
@@ -3304,7 +3283,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: _segments.isEmpty
                     ? const Text(
@@ -3326,8 +3305,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               _isDraggingTimeline = true;
                               _wasPlayingBeforeDrag =
                                   _controller?.value.isPlaying ?? false;
-                              if (_wasPlayingBeforeDrag) {
-                                _controller?.pause();
+                              if (_controller?.value.isPlaying ?? false) {
+                                unawaited(_controller?.pause());
                               }
                             },
                             onHorizontalDragUpdate: (details) {
@@ -3344,7 +3323,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               _isDraggingTimeline = false;
                             },
                             child: Container(
-                              height: 82,
+                              height: 92,
                               clipBehavior: Clip.hardEdge,
                               decoration: BoxDecoration(
                                 color: const Color(0xFF141720),
@@ -3362,7 +3341,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           CrossAxisAlignment.start,
                                       children: [
                                         SizedBox(
-                                          height: 54,
+                                          height: 64,
                                           child: Row(
                                             children: List.generate(
                                                 _segments.length, (i) {
@@ -3370,7 +3349,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               final sel =
                                                   i == _selectedSegmentIndex;
                                               final w = math.max(
-                                                68.0,
+                                                84.0,
                                                 (seg.durationMs / 1000.0) *
                                                     pxPerSec,
                                               );
@@ -3392,7 +3371,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       color: sel
                                                           ? Colors.amber
                                                           : Colors.white24,
-                                                      width: sel ? 2.0 : 1.0,
+                                                      width: sel ? 2.2 : 1.0,
                                                     ),
                                                   ),
                                                   child: ClipRRect(
@@ -3404,54 +3383,44 @@ class _HomeScreenState extends State<HomeScreen> {
                                                       children: [
                                                         _buildSegmentFrameStrip(
                                                             seg, w),
-                                                        Container(
-                                                          color: Colors.black
-                                                              .withValues(
-                                                                  alpha: 0.22),
-                                                        ),
                                                         Positioned(
-                                                          left: 5,
-                                                          top: 3,
-                                                          right: 5,
-                                                          child: Row(
-                                                            mainAxisAlignment:
-                                                                MainAxisAlignment
-                                                                    .spaceBetween,
-                                                            children: [
-                                                              Flexible(
-                                                                child: Text(
-                                                                  seg.isFreeze
-                                                                      ? 'Freeze ${i + 1}'
-                                                                      : 'Clip ${i + 1}${seg.isMuted ? " • Mute" : ""}',
-                                                                  maxLines: 1,
-                                                                  overflow:
-                                                                      TextOverflow
-                                                                          .ellipsis,
-                                                                  style:
-                                                                      const TextStyle(
-                                                                    color: Colors
-                                                                        .white,
-                                                                    fontSize: 10,
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .bold,
-                                                                  ),
-                                                                ),
+                                                          right: 4,
+                                                          bottom: 2,
+                                                          child: Container(
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .symmetric(
+                                                                    horizontal:
+                                                                        4,
+                                                                    vertical:
+                                                                        1),
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color: Colors
+                                                                  .black
+                                                                  .withValues(
+                                                                      alpha:
+                                                                          0.65),
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                          3),
+                                                            ),
+                                                            child: Text(
+                                                              seg.isFreeze
+                                                                  ? 'Freeze'
+                                                                  : _formatSec(
+                                                                      seg.durationMs),
+                                                              style:
+                                                                  const TextStyle(
+                                                                color: Colors
+                                                                    .amber,
+                                                                fontSize: 9,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
                                                               ),
-                                                              Text(
-                                                                _formatSec(
-                                                                    seg.durationMs),
-                                                                style:
-                                                                    const TextStyle(
-                                                                  color: Colors
-                                                                      .amber,
-                                                                  fontSize: 9.5,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .bold,
-                                                                ),
-                                                              ),
-                                                            ],
+                                                            ),
                                                           ),
                                                         ),
                                                       ],
