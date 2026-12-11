@@ -3263,12 +3263,57 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildMovingMuteClipBadge() {
+    return GestureDetector(
+      onTap: _toggleMuteCurrentClip,
+      child: Container(
+        key: const ValueKey('moving_mute_clip_badge'),
+        width: 58,
+        height: 66,
+        margin: const EdgeInsets.only(right: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        decoration: BoxDecoration(
+          color: _isCurrentClipMuted
+              ? Colors.amber.withValues(alpha: 0.16)
+              : const Color(0xFF1A1E29),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: _isCurrentClipMuted ? Colors.amber : Colors.white24,
+            width: 1.2,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              _isCurrentClipMuted ? Icons.volume_off : Icons.volume_up,
+              color: _isCurrentClipMuted ? Colors.amber : Colors.white,
+              size: 20,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              'Mute Clip',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _isCurrentClipMuted ? Colors.amber : Colors.white,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildBottomTimelineRow() {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
     const double pxPerSec = 76.0;
-    final double trackWidth = math.max(40.0, (totalMs / 1000.0) * pxPerSec);
+    final double clipsWidth = math.max(40.0, (totalMs / 1000.0) * pxPerSec);
+    const double muteBadgeWidth = 62.0;
 
     return Container(
       color: const Color(0xFF0E1015),
@@ -3292,39 +3337,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              InkWell(
-                onTap: _toggleMuteCurrentClip,
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _isCurrentClipMuted
-                            ? Icons.volume_off
-                            : Icons.volume_up,
-                        color:
-                            _isCurrentClipMuted ? Colors.amber : Colors.white,
-                        size: 23,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Mute Clip',
-                        style: TextStyle(
-                          color: _isCurrentClipMuted
-                              ? Colors.amber
-                              : Colors.white,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
               Expanded(
                 child: _segments.isEmpty
                     ? const Text(
@@ -3337,8 +3349,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           final progress = totalMs > 0
                               ? (clampedCursor / totalMs).clamp(0.0, 1.0)
                               : 0.0;
-                          final cursorPx = progress * trackWidth;
-                          final trackLeft = (halfWidth - cursorPx).toDouble();
+                          final cursorInClipsPx = progress * clipsWidth;
+                          final trackLeft =
+                              (halfWidth - (muteBadgeWidth + cursorInClipsPx))
+                                  .toDouble();
 
                           return GestureDetector(
                             behavior: HitTestBehavior.opaque,
@@ -3383,63 +3397,78 @@ class _HomeScreenState extends State<HomeScreen> {
                                         SizedBox(
                                           height: 66,
                                           child: Row(
-                                            children: List.generate(
-                                                _segments.length, (i) {
-                                              final seg = _segments[i];
-                                              final w = math.max(
-                                                12.0,
-                                                (seg.durationMs / 1000.0) *
-                                                    pxPerSec,
-                                              );
-                                              final isCutBoundary = i > 0;
-                                              return GestureDetector(
-                                                onTap: () =>
-                                                    _selectSegmentAtIndex(i),
-                                                child: Container(
-                                                  key: ValueKey('seg_box_${seg.id}'),
-                                                  width: w,
-                                                  decoration: BoxDecoration(
-                                                    color:
-                                                        const Color(0xFF1E222D),
-                                                    border: Border(
-                                                      top: const BorderSide(
-                                                          color: Colors.white54,
-                                                          width: 1.5),
-                                                      bottom: const BorderSide(
-                                                          color: Colors.white54,
-                                                          width: 1.5),
-                                                      left: BorderSide(
-                                                        color: isCutBoundary
-                                                            ? Colors.amber
-                                                            : (i == 0
-                                                                ? Colors.white54
-                                                                : Colors
-                                                                    .transparent),
-                                                        width: isCutBoundary
-                                                            ? 2.0
-                                                            : 1.5,
-                                                      ),
-                                                      right: BorderSide(
-                                                        color: i ==
-                                                                _segments
-                                                                        .length -
-                                                                    1
-                                                            ? Colors.white54
-                                                            : Colors
-                                                                .transparent,
-                                                        width: 1.5,
+                                            children: [
+                                              _buildMovingMuteClipBadge(),
+                                              ...List.generate(
+                                                  _segments.length, (i) {
+                                                final seg = _segments[i];
+                                                final w = math.max(
+                                                  12.0,
+                                                  (seg.durationMs / 1000.0) *
+                                                      pxPerSec,
+                                                );
+                                                final isCutBoundary = i > 0;
+                                                return GestureDetector(
+                                                  onTap: () =>
+                                                      _selectSegmentAtIndex(i),
+                                                  child: Container(
+                                                    key: ValueKey(
+                                                        'seg_box_${seg.id}'),
+                                                    width: w,
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(
+                                                          0xFF1E222D),
+                                                      border: Border(
+                                                        top: const BorderSide(
+                                                            color:
+                                                                Colors.white54,
+                                                            width: 1.5),
+                                                        bottom:
+                                                            const BorderSide(
+                                                                color: Colors
+                                                                    .white54,
+                                                                width: 1.5),
+                                                        left: BorderSide(
+                                                          color: isCutBoundary
+                                                              ? Colors.amber
+                                                              : (i == 0
+                                                                  ? Colors
+                                                                      .white54
+                                                                  : Colors
+                                                                      .transparent),
+                                                          width: isCutBoundary
+                                                              ? 2.0
+                                                              : 1.5,
+                                                        ),
+                                                        right: BorderSide(
+                                                          color: i ==
+                                                                  _segments
+                                                                          .length -
+                                                                      1
+                                                              ? Colors
+                                                                  .white54
+                                                              : Colors
+                                                                  .transparent,
+                                                          width: 1.5,
+                                                        ),
                                                       ),
                                                     ),
+                                                    child:
+                                                        _buildSegmentFrameStrip(
+                                                            seg, w),
                                                   ),
-                                                  child: _buildSegmentFrameStrip(
-                                                      seg, w),
-                                                ),
-                                              );
-                                            }),
+                                                );
+                                              }),
+                                            ],
                                           ),
                                         ),
                                         const SizedBox(height: 2),
-                                        _buildTimeRuler(trackWidth, pxPerSec),
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                              left: muteBadgeWidth),
+                                          child: _buildTimeRuler(
+                                              clipsWidth, pxPerSec),
+                                        ),
                                       ],
                                     ),
                                   ),
