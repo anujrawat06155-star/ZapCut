@@ -242,11 +242,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   VideoPlayerController? _controller;
   String? _loadedFilePath;
-  bool _isSwitchingController = false;
   bool _isAdvancingSegment = false;
   bool _isDraggingTimeline = false;
-  DateTime _lastDragSeekTime = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _isSeekingNow = false;
+  double? _pendingSeekMs;
   bool _wasPlayingBeforeDrag = false;
+  bool _showCenterPlayIndicator = false;
 
   final Map<String, List<File>> _clipThumbnailsCache = {};
   final Set<String> _extractingThumbPaths = {};
@@ -618,7 +619,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final prefix = 'zc_th_${key.hashCode.abs()}';
       final outPattern = '${tempDir.path}/${prefix}_%02d.jpg';
       final cmd =
-          '-y -i ${_escapeFfArg(key)} -vf "fps=2.0,scale=120:140:force_original_aspect_ratio=increase,crop=120:140" -q:v 6 ${_escapeFfArg(outPattern)}';
+          '-y -i ${_escapeFfArg(key)} -vf "fps=3.0,scale=110:130:force_original_aspect_ratio=increase,crop=110:130" -q:v 6 ${_escapeFfArg(outPattern)}';
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       if (ReturnCode.isSuccess(rc)) {
@@ -633,7 +634,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ..sort((a, b) => a.path.compareTo(b.path));
         if (found.isNotEmpty && mounted) {
           setState(() {
-            _clipThumbnailsCache[key] = found.take(44).toList();
+            _clipThumbnailsCache[key] = found.take(60).toList();
           });
         }
       }
@@ -739,10 +740,23 @@ class _HomeScreenState extends State<HomeScreen> {
     await _controller?.setVolume(gain);
   }
 
-  Future<void> _togglePlayPauseVideo() async {
+  void _flashPlayIndicator() {
+    setState(() => _showCenterPlayIndicator = true);
+    Timer(const Duration(milliseconds: 450), () {
+      if (mounted) {
+        setState(() => _showCenterPlayIndicator = false);
+      }
+    });
+  }
+
+  Future<void> _togglePlayPauseVideo({bool showIndicator = false}) async {
     if (_segments.isEmpty) {
       await _addVideoClip();
       return;
+    }
+
+    if (showIndicator) {
+      _flashPlayIndicator();
     }
 
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
@@ -750,7 +764,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await _ensureControllerForSegment(
       idx,
       seekLocalMs: loc.localMs,
-      shouldSeek: true,
+      shouldSeek: _controller == null || !_controller!.value.isPlaying,
     );
 
     final ctrl = _controller;
@@ -782,11 +796,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final mins = (sec ~/ 60).toString().padLeft(2, '0');
     final secs = (sec % 60).floor().toString().padLeft(2, '0');
     return '$mins:$secs';
-  }
-
-  String _formatSec(double ms) {
-    final sec = (ms / 1000).clamp(0, 9999);
-    return '${sec.toStringAsFixed(1)}s';
   }
 
   ({int index, double localMs}) _locateAtTimeline(double globalMs) {
@@ -842,9 +851,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final oldCtrl = _controller;
     _controller = null;
     _loadedFilePath = null;
-    if (mounted) {
-      setState(() => _isSwitchingController = true);
-    }
     oldCtrl?.removeListener(_onPlayerTick);
     unawaited(oldCtrl?.dispose());
 
@@ -861,7 +867,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     _controller = ctrl;
     _loadedFilePath = seg.file.path;
-    setState(() => _isSwitchingController = false);
 
     if (shouldSeek) {
       final rawTarget = seg.isFreeze && seg.freezeAtMs != null
@@ -870,6 +875,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final targetMs = rawTarget.clamp(seg.startMs, seg.endMs).round();
       await _controller?.seekTo(Duration(milliseconds: targetMs));
     }
+    if (mounted) setState(() {});
   }
 
   void _onPlayerTick() {
@@ -901,7 +907,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    if (posMs >= seg.endMs - 10.0) {
+    if (posMs >= seg.endMs - 8.0) {
       _advanceToNextSegmentOrStop(idx);
       return;
     }
@@ -911,7 +917,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .clamp(0.0, _totalTimelineMs)
             .toDouble();
 
-    if ((currentGlobal - _cursorMs).abs() >= 20.0) {
+    if ((currentGlobal - _cursorMs).abs() >= 18.0) {
       setState(() {
         _cursorMs = currentGlobal;
       });
@@ -931,12 +937,27 @@ class _HomeScreenState extends State<HomeScreen> {
           ? 0.0
           : (_volumePercent / 100.0).clamp(0.0, 1.0);
 
+      final isContinuousSameFile = _loadedFilePath == nextSeg.file.path &&
+          _controller != null &&
+          _controller!.value.isInitialized &&
+          !nextSeg.isFreeze &&
+          (_controller!.value.position.inMilliseconds - nextSeg.startMs)
+                  .abs() <
+              250;
+
       setState(() {
         _selectedSegmentIndex = nextIdx;
         _cursorMs = nextStartGlobal;
       });
 
-      if (_loadedFilePath == nextSeg.file.path &&
+      if (isContinuousSameFile) {
+        _controller!.setVolume(gain);
+        _controller!.setPlaybackSpeed(_effectiveSpeed());
+        if (wasPlaying && !_controller!.value.isPlaying) {
+          _controller!.play();
+        }
+        _isAdvancingSegment = false;
+      } else if (_loadedFilePath == nextSeg.file.path &&
           _controller != null &&
           _controller!.value.isInitialized) {
         _controller!.setVolume(gain);
@@ -1125,31 +1146,6 @@ class _HomeScreenState extends State<HomeScreen> {
       await _controller?.pause();
       final videoFile = File(picked.path);
 
-      final placeholderSeg = _ClipSegment(
-        id: '${DateTime.now().microsecondsSinceEpoch}',
-        file: videoFile,
-        sourceDurationMs: 15000.0,
-        startMs: 0.0,
-        endMs: 15000.0,
-      );
-
-      final insertIndex = _segments.length;
-      if (!mounted) return;
-      setState(() {
-        _mode = _StudioMode.video;
-        _segments.add(placeholderSeg);
-        _selectedSegmentIndex = insertIndex;
-        _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
-        _fitMode = true;
-        _cropZoomScale = 1.0;
-        _previewZoomScale = 1.0;
-        _quarterTurns = 0;
-        _opacityValue = 1.0;
-        _showToolDrawer = false;
-      });
-
-      unawaited(_extractClipThumbnailsIfNeeded(videoFile));
-
       final ctrl = VideoPlayerController.file(videoFile);
       await ctrl.initialize();
       final realDurMs = ctrl.value.duration.inMilliseconds
@@ -1161,6 +1157,16 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
+      final placeholderSeg = _ClipSegment(
+        id: '${DateTime.now().microsecondsSinceEpoch}',
+        file: videoFile,
+        sourceDurationMs: realDurMs,
+        startMs: 0.0,
+        endMs: realDurMs,
+      );
+
+      final insertIndex = _segments.length;
+
       final oldCtrl = _controller;
       _controller = null;
       _loadedFilePath = null;
@@ -1168,18 +1174,27 @@ class _HomeScreenState extends State<HomeScreen> {
       unawaited(oldCtrl?.dispose());
 
       ctrl.setLooping(false);
+      await ctrl.seekTo(Duration.zero);
       await ctrl.setVolume(_effectivePlayerGain());
       await ctrl.setPlaybackSpeed(_effectiveSpeed());
       ctrl.addListener(_onPlayerTick);
 
       setState(() {
-        placeholderSeg.sourceDurationMs = realDurMs;
-        placeholderSeg.startMs = 0.0;
-        placeholderSeg.endMs = realDurMs;
+        _mode = _StudioMode.video;
+        _segments.add(placeholderSeg);
+        _selectedSegmentIndex = insertIndex;
+        _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
+        _fitMode = true;
+        _cropZoomScale = 1.0;
+        _previewZoomScale = 1.0;
+        _quarterTurns = 0;
+        _opacityValue = 1.0;
+        _showToolDrawer = false;
         _controller = ctrl;
         _loadedFilePath = videoFile.path;
-        _isSwitchingController = false;
       });
+
+      unawaited(_extractClipThumbnailsIfNeeded(videoFile));
 
       await ctrl.play();
       if (mounted) setState(() {});
@@ -1293,6 +1308,26 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
+  void _pumpSeekQueue(double localMs) {
+    _pendingSeekMs = localMs;
+    if (_isSeekingNow) return;
+    _isSeekingNow = true;
+
+    Future<void>(() async {
+      while (_pendingSeekMs != null && mounted) {
+        final target = _pendingSeekMs!;
+        _pendingSeekMs = null;
+        final ctrl = _controller;
+        if (ctrl != null && ctrl.value.isInitialized) {
+          try {
+            await ctrl.seekTo(Duration(milliseconds: target.round()));
+          } catch (_) {}
+        }
+      }
+      _isSeekingNow = false;
+    });
+  }
+
   void _previewCursorDuringDrag(double globalMs) {
     if (_segments.isEmpty) return;
     final clamped = globalMs.clamp(0.0, _totalTimelineMs).toDouble();
@@ -1303,18 +1338,13 @@ class _HomeScreenState extends State<HomeScreen> {
       _selectedSegmentIndex = loc.index;
     });
 
-    final now = DateTime.now();
-    if (now.difference(_lastDragSeekTime).inMilliseconds >= 35) {
-      _lastDragSeekTime = now;
-      if (_loadedFilePath == _segments[loc.index].file.path &&
-          _controller != null &&
-          _controller!.value.isInitialized) {
-        unawaited(_controller!
-            .seekTo(Duration(milliseconds: loc.localMs.round())));
-      } else {
-        unawaited(
-            _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs));
-      }
+    if (_loadedFilePath == _segments[loc.index].file.path &&
+        _controller != null &&
+        _controller!.value.isInitialized) {
+      _pumpSeekQueue(loc.localMs);
+    } else {
+      unawaited(
+          _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs));
     }
   }
 
@@ -1394,7 +1424,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_loadedFilePath == seg.file.path &&
         _controller != null &&
         _controller!.value.isInitialized) {
-      if (wasPlaying) {
+      if (wasPlaying && !_controller!.value.isPlaying) {
         await _controller!.play();
       }
     }
@@ -2259,81 +2289,105 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildPreviewCanvas() {
+    final isPlaying = _controller?.value.isPlaying ?? false;
+
     return Center(
       child: AspectRatio(
         aspectRatio: _selectedRatio.ratio,
         child: RepaintBoundary(
           key: _canvasBoundaryKey,
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.black,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _buildBackgroundLayer(),
-                  _buildVideoMediaChild(),
-                  _buildPipLayer(),
-                  _buildStickerLayer(),
-                  if (_showOverlayText &&
-                      _textInputController.text.trim().isNotEmpty)
-                    Positioned(
-                      left: (90.0 + _textOffset.dx).toDouble(),
-                      top: (90.0 + _textOffset.dy).toDouble(),
-                      child: GestureDetector(
-                        onPanUpdate: (d) =>
-                            setState(() => _textOffset += d.delta),
-                        child: Container(
-                          padding: _textHasBackground
-                              ? const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 3)
-                              : EdgeInsets.zero,
-                          decoration: _textHasBackground
-                              ? BoxDecoration(
-                                  color: Colors.amber,
-                                  borderRadius: BorderRadius.circular(5),
-                                )
-                              : null,
-                          child: Text(
-                            _textInputController.text.trim(),
-                            style: TextStyle(
-                              color: _textHasBackground
-                                  ? Colors.black
-                                  : _selectedTextColor,
-                              fontSize: _textFontSize,
-                              fontWeight: FontWeight.w800,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => unawaited(_togglePlayPauseVideo(showIndicator: true)),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.black,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _buildBackgroundLayer(),
+                    _buildVideoMediaChild(),
+                    _buildPipLayer(),
+                    _buildStickerLayer(),
+                    if (_showOverlayText &&
+                        _textInputController.text.trim().isNotEmpty)
+                      Positioned(
+                        left: (90.0 + _textOffset.dx).toDouble(),
+                        top: (90.0 + _textOffset.dy).toDouble(),
+                        child: GestureDetector(
+                          onPanUpdate: (d) =>
+                              setState(() => _textOffset += d.delta),
+                          child: Container(
+                            padding: _textHasBackground
+                                ? const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 3)
+                                : EdgeInsets.zero,
+                            decoration: _textHasBackground
+                                ? BoxDecoration(
+                                    color: Colors.amber,
+                                    borderRadius: BorderRadius.circular(5),
+                                  )
+                                : null,
+                            child: Text(
+                              _textInputController.text.trim(),
+                              style: TextStyle(
+                                color: _textHasBackground
+                                    ? Colors.black
+                                    : _selectedTextColor,
+                                fontSize: _textFontSize,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  if (_thumbnailModeActive && _showThumbnailBanner)
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.amber,
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: Text(
-                          _thumbnailTitleController.text.trim().isEmpty
-                              ? 'THUMBNAIL'
-                              : _thumbnailTitleController.text.trim(),
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
+                    if (_thumbnailModeActive && _showThumbnailBanner)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.amber,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            _thumbnailTitleController.text.trim().isEmpty
+                                ? 'THUMBNAIL'
+                                : _thumbnailTitleController.text.trim(),
+                            style: const TextStyle(
+                              color: Colors.black,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                    if (_showCenterPlayIndicator)
+                      Center(
+                        child: IgnorePointer(
+                          child: Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.55),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              isPlaying ? Icons.pause : Icons.play_arrow,
+                              color: Colors.white,
+                              size: 32,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -3144,7 +3198,7 @@ class _HomeScreenState extends State<HomeScreen> {
       unawaited(_extractClipThumbnailsIfNeeded(seg.file));
     }
 
-    final int tileCount = math.max(1, (width / 46.0).ceil());
+    final int tileCount = math.max(1, (width / 44.0).ceil());
 
     return Row(
       children: List.generate(tileCount, (tIdx) {
@@ -3153,7 +3207,6 @@ class _HomeScreenState extends State<HomeScreen> {
         return Expanded(
           child: Container(
             key: ValueKey('tile_${seg.id}_$tIdx'),
-            margin: const EdgeInsets.only(right: 1),
             color: const Color(0xFF232836),
             child: thumbFile != null && thumbFile.existsSync()
                 ? Image.file(
@@ -3214,8 +3267,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
-    const double pxPerSec = 72.0;
-    final double trackWidth = math.max(160.0, (totalMs / 1000.0) * pxPerSec);
+    const double pxPerSec = 76.0;
+    final double trackWidth = math.max(40.0, (totalMs / 1000.0) * pxPerSec);
 
     return Container(
       color: const Color(0xFF0E1015),
@@ -3333,41 +3386,53 @@ class _HomeScreenState extends State<HomeScreen> {
                                             children: List.generate(
                                                 _segments.length, (i) {
                                               final seg = _segments[i];
-                                              final sel =
-                                                  i == _selectedSegmentIndex;
                                               final w = math.max(
-                                                88.0,
+                                                12.0,
                                                 (seg.durationMs / 1000.0) *
                                                     pxPerSec,
                                               );
+                                              final isCutBoundary = i > 0;
                                               return GestureDetector(
                                                 onTap: () =>
                                                     _selectSegmentAtIndex(i),
                                                 child: Container(
                                                   key: ValueKey('seg_box_${seg.id}'),
                                                   width: w,
-                                                  margin: const EdgeInsets.only(
-                                                      right: 2),
                                                   decoration: BoxDecoration(
                                                     color:
                                                         const Color(0xFF1E222D),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            4),
-                                                    border: Border.all(
-                                                      color: sel
-                                                          ? Colors.white
-                                                          : Colors.white24,
-                                                      width: sel ? 2.0 : 1.0,
+                                                    border: Border(
+                                                      top: const BorderSide(
+                                                          color: Colors.white54,
+                                                          width: 1.5),
+                                                      bottom: const BorderSide(
+                                                          color: Colors.white54,
+                                                          width: 1.5),
+                                                      left: BorderSide(
+                                                        color: isCutBoundary
+                                                            ? Colors.amber
+                                                            : (i == 0
+                                                                ? Colors.white54
+                                                                : Colors
+                                                                    .transparent),
+                                                        width: isCutBoundary
+                                                            ? 2.0
+                                                            : 1.5,
+                                                      ),
+                                                      right: BorderSide(
+                                                        color: i ==
+                                                                _segments
+                                                                        .length -
+                                                                    1
+                                                            ? Colors.white54
+                                                            : Colors
+                                                                .transparent,
+                                                        width: 1.5,
+                                                      ),
                                                     ),
                                                   ),
-                                                  child: ClipRRect(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            3),
-                                                    child: _buildSegmentFrameStrip(
-                                                        seg, w),
-                                                  ),
+                                                  child: _buildSegmentFrameStrip(
+                                                      seg, w),
                                                 ),
                                               );
                                             }),
