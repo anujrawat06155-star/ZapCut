@@ -618,7 +618,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final prefix = 'zc_th_${key.hashCode.abs()}';
       final outPattern = '${tempDir.path}/${prefix}_%02d.jpg';
       final cmd =
-          '-y -i ${_escapeFfArg(key)} -vf "fps=2.0,scale=112:128:force_original_aspect_ratio=increase,crop=112:128" -q:v 6 ${_escapeFfArg(outPattern)}';
+          '-y -i ${_escapeFfArg(key)} -vf "fps=2.0,scale=120:140:force_original_aspect_ratio=increase,crop=120:140" -q:v 6 ${_escapeFfArg(outPattern)}';
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       if (ReturnCode.isSuccess(rc)) {
@@ -633,7 +633,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ..sort((a, b) => a.path.compareTo(b.path));
         if (found.isNotEmpty && mounted) {
           setState(() {
-            _clipThumbnailsCache[key] = found.take(40).toList();
+            _clipThumbnailsCache[key] = found.take(44).toList();
           });
         }
       }
@@ -1304,7 +1304,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     final now = DateTime.now();
-    if (now.difference(_lastDragSeekTime).inMilliseconds >= 55) {
+    if (now.difference(_lastDragSeekTime).inMilliseconds >= 35) {
       _lastDragSeekTime = now;
       if (_loadedFilePath == _segments[loc.index].file.path &&
           _controller != null &&
@@ -3154,10 +3154,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Container(
             key: ValueKey('tile_${seg.id}_$tIdx'),
             margin: const EdgeInsets.only(right: 1),
-            decoration: BoxDecoration(
-              color: const Color(0xFF232836),
-              borderRadius: BorderRadius.circular(2),
-            ),
+            color: const Color(0xFF232836),
             child: thumbFile != null && thumbFile.existsSync()
                 ? Image.file(
                     thumbFile,
@@ -3217,12 +3214,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
-    const double pxPerSec = 68.0;
+    const double pxPerSec = 72.0;
     final double trackWidth = math.max(160.0, (totalMs / 1000.0) * pxPerSec);
 
     return Container(
       color: const Color(0xFF0E1015),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -3232,31 +3229,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: _addVideoClip,
                 borderRadius: BorderRadius.circular(11),
                 child: Container(
-                  width: 42,
-                  height: 42,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: const Color(0xFFFF3B30),
                     borderRadius: BorderRadius.circular(11),
                   ),
-                  child: const Icon(Icons.add, color: Colors.white, size: 24),
+                  child: const Icon(Icons.add, color: Colors.white, size: 23),
                 ),
               ),
               const SizedBox(width: 8),
               InkWell(
                 onTap: _toggleMuteCurrentClip,
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: _isCurrentClipMuted
-                        ? Colors.amber.withValues(alpha: 0.16)
-                        : const Color(0xFF171A23),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: _isCurrentClipMuted ? Colors.amber : Colors.white12,
-                    ),
-                  ),
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -3266,7 +3254,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             : Icons.volume_up,
                         color:
                             _isCurrentClipMuted ? Colors.amber : Colors.white,
-                        size: 22,
+                        size: 23,
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -3276,7 +3264,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ? Colors.amber
                               : Colors.white,
                           fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
@@ -3327,21 +3315,20 @@ class _HomeScreenState extends State<HomeScreen> {
                               clipBehavior: Clip.hardEdge,
                               decoration: BoxDecoration(
                                 color: const Color(0xFF141720),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.white12),
+                                borderRadius: BorderRadius.circular(6),
                               ),
                               child: Stack(
                                 children: [
                                   Positioned(
                                     left: trackLeft,
-                                    top: 4,
+                                    top: 3,
                                     bottom: 2,
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
                                         SizedBox(
-                                          height: 64,
+                                          height: 66,
                                           child: Row(
                                             children: List.generate(
                                                 _segments.length, (i) {
@@ -3349,7 +3336,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               final sel =
                                                   i == _selectedSegmentIndex;
                                               final w = math.max(
-                                                84.0,
+                                                88.0,
                                                 (seg.durationMs / 1000.0) *
                                                     pxPerSec,
                                               );
@@ -3366,65 +3353,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                                         const Color(0xFF1E222D),
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                            6),
+                                                            4),
                                                     border: Border.all(
                                                       color: sel
-                                                          ? Colors.amber
+                                                          ? Colors.white
                                                           : Colors.white24,
-                                                      width: sel ? 2.2 : 1.0,
+                                                      width: sel ? 2.0 : 1.0,
                                                     ),
                                                   ),
                                                   child: ClipRRect(
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                            5),
-                                                    child: Stack(
-                                                      fit: StackFit.expand,
-                                                      children: [
-                                                        _buildSegmentFrameStrip(
-                                                            seg, w),
-                                                        Positioned(
-                                                          right: 4,
-                                                          bottom: 2,
-                                                          child: Container(
-                                                            padding:
-                                                                const EdgeInsets
-                                                                    .symmetric(
-                                                                    horizontal:
-                                                                        4,
-                                                                    vertical:
-                                                                        1),
-                                                            decoration:
-                                                                BoxDecoration(
-                                                              color: Colors
-                                                                  .black
-                                                                  .withValues(
-                                                                      alpha:
-                                                                          0.65),
-                                                              borderRadius:
-                                                                  BorderRadius
-                                                                      .circular(
-                                                                          3),
-                                                            ),
-                                                            child: Text(
-                                                              seg.isFreeze
-                                                                  ? 'Freeze'
-                                                                  : _formatSec(
-                                                                      seg.durationMs),
-                                                              style:
-                                                                  const TextStyle(
-                                                                color: Colors
-                                                                    .amber,
-                                                                fontSize: 9,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .bold,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
+                                                            3),
+                                                    child: _buildSegmentFrameStrip(
+                                                        seg, w),
                                                   ),
                                                 ),
                                               );
