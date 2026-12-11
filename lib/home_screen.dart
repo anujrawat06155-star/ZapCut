@@ -246,7 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isDraggingTimeline = false;
   bool _isSeekingNow = false;
   double? _pendingSeekMs;
-  bool _wasPlayingBeforeDrag = false;
+  DateTime _lastSeekDispatch = DateTime.fromMillisecondsSinceEpoch(0);
   bool _showCenterPlayIndicator = false;
 
   final Map<String, File> _instantFirstFrameCache = {};
@@ -609,6 +609,15 @@ class _HomeScreenState extends State<HomeScreen> {
     return sum;
   }
 
+  bool _isSplitContinuityWithPrevious(int index) {
+    if (index <= 0 || index >= _segments.length) return false;
+    final prev = _segments[index - 1];
+    final curr = _segments[index];
+    if (prev.file.path != curr.file.path) return false;
+    if (prev.isFreeze || curr.isFreeze) return false;
+    return (curr.startMs - prev.endMs).abs() < 60.0;
+  }
+
   Future<void> _extractFirstFrameInstant(File videoFile) async {
     final key = videoFile.path;
     if (_instantFirstFrameCache.containsKey(key) ||
@@ -620,7 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final tempDir = await getTemporaryDirectory();
       final outPath = '${tempDir.path}/zc_f1_${key.hashCode.abs()}.jpg';
       final cmd =
-          '-y -i ${_escapeFfArg(key)} -vframes 1 -vf "scale=100:120:force_original_aspect_ratio=increase,crop=100:120" -q:v 8 ${_escapeFfArg(outPath)}';
+          '-y -i ${_escapeFfArg(key)} -vframes 1 -vf "scale=96:112:force_original_aspect_ratio=increase,crop=96:112" -q:v 8 ${_escapeFfArg(outPath)}';
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       final outFile = File(outPath);
@@ -648,7 +657,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final prefix = 'zc_th_${key.hashCode.abs()}';
       final outPattern = '${tempDir.path}/${prefix}_%02d.jpg';
       final cmd =
-          '-y -i ${_escapeFfArg(key)} -vf "fps=4.0,scale=100:120:force_original_aspect_ratio=increase,crop=100:120" -q:v 7 ${_escapeFfArg(outPattern)}';
+          '-y -i ${_escapeFfArg(key)} -vf "fps=3.0,scale=96:112:force_original_aspect_ratio=increase,crop=96:112" -q:v 7 ${_escapeFfArg(outPattern)}';
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       if (ReturnCode.isSuccess(rc)) {
@@ -663,7 +672,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ..sort((a, b) => a.path.compareTo(b.path));
         if (found.isNotEmpty && mounted) {
           setState(() {
-            _clipThumbnailsCache[key] = found.take(60).toList();
+            _clipThumbnailsCache[key] = found.take(40).toList();
           });
         }
       }
@@ -946,7 +955,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .clamp(0.0, _totalTimelineMs)
             .toDouble();
 
-    if ((currentGlobal - _cursorMs).abs() >= 20.0) {
+    if ((currentGlobal - _cursorMs).abs() >= 24.0) {
       setState(() {
         _cursorMs = currentGlobal;
       });
@@ -1188,7 +1197,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
-      final placeholderSeg = _ClipSegment(
+      final newSeg = _ClipSegment(
         id: '${DateTime.now().microsecondsSinceEpoch}',
         file: videoFile,
         sourceDurationMs: realDurMs,
@@ -1196,7 +1205,9 @@ class _HomeScreenState extends State<HomeScreen> {
         endMs: realDurMs,
       );
 
-      final insertIndex = _segments.length;
+      final insertIndex = _segments.isEmpty
+          ? 0
+          : (_selectedSegmentIndex.clamp(0, _segments.length - 1) + 1);
 
       final oldCtrl = _controller;
       _controller = null;
@@ -1212,7 +1223,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       setState(() {
         _mode = _StudioMode.video;
-        _segments.add(placeholderSeg);
+        _segments.insert(insertIndex, newSeg);
         _selectedSegmentIndex = insertIndex;
         _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
         _fitMode = true;
@@ -1342,6 +1353,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void _pumpSeekQueue(double localMs) {
     _pendingSeekMs = localMs;
     if (_isSeekingNow) return;
+    final now = DateTime.now();
+    if (now.difference(_lastSeekDispatch).inMilliseconds < 45) return;
+    _lastSeekDispatch = now;
     _isSeekingNow = true;
 
     Future<void>(() async {
@@ -1401,20 +1415,19 @@ class _HomeScreenState extends State<HomeScreen> {
     await _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs);
     await _controller?.pause();
     _isDraggingTimeline = false;
-    _wasPlayingBeforeDrag = false;
     if (mounted) setState(() {});
   }
 
   Future<void> _selectSegmentAtIndex(int index) async {
     if (index < 0 || index >= _segments.length) return;
     await _controller?.pause();
+    final seg = _segments[index];
     final startGlobal = _timelineOffsetOfSegmentStart(index);
     setState(() {
       _selectedSegmentIndex = index;
       _cursorMs = startGlobal;
     });
-    await _ensureControllerForSegment(index,
-        seekLocalMs: _segments[index].startMs);
+    await _ensureControllerForSegment(index, seekLocalMs: seg.startMs);
   }
 
   Future<void> _splitAtCursor() async {
@@ -3244,7 +3257,7 @@ class _HomeScreenState extends State<HomeScreen> {
       unawaited(_extractClipThumbnailsIfNeeded(seg.file));
     }
 
-    final int tileCount = math.max(1, (width / 46.0).ceil());
+    final int tileCount = math.max(1, math.min(20, (width / 54.0).ceil()));
 
     return Row(
       children: List.generate(tileCount, (tIdx) {
@@ -3255,23 +3268,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? firstFrame
                 : null);
         return Expanded(
-          child: Container(
-            key: ValueKey('tile_${seg.id}_$tIdx'),
-            color: const Color(0xFF232836),
-            child: tileFile != null && tileFile.existsSync()
-                ? Image.file(
-                    tileFile,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                  )
-                : Center(
-                    child: Icon(
-                      Icons.movie_creation_outlined,
-                      size: 16,
-                      color: Colors.white.withValues(alpha: 0.25),
-                    ),
-                  ),
-          ),
+          child: tileFile != null && tileFile.existsSync()
+              ? Image.file(
+                  tileFile,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                )
+              : Container(color: const Color(0xFF232836)),
         );
       }),
     );
@@ -3318,18 +3321,18 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: _toggleMuteCurrentClip,
       child: Container(
         key: const ValueKey('moving_mute_clip_badge'),
-        width: 58,
-        height: 66,
-        margin: const EdgeInsets.only(right: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        width: 48,
+        height: 60,
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
         decoration: BoxDecoration(
           color: _isCurrentClipMuted
-              ? Colors.amber.withValues(alpha: 0.16)
+              ? Colors.amber.withValues(alpha: 0.14)
               : const Color(0xFF1A1E29),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
             color: _isCurrentClipMuted ? Colors.amber : Colors.white24,
-            width: 1.2,
+            width: 1.0,
           ),
         ),
         child: Column(
@@ -3337,18 +3340,18 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Icon(
               _isCurrentClipMuted ? Icons.volume_off : Icons.volume_up,
-              color: _isCurrentClipMuted ? Colors.amber : Colors.white,
-              size: 20,
+              color: _isCurrentClipMuted ? Colors.amber : Colors.white70,
+              size: 16,
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(
               'Mute Clip',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: _isCurrentClipMuted ? Colors.amber : Colors.white,
-                fontSize: 9.5,
-                fontWeight: FontWeight.w600,
+                color: _isCurrentClipMuted ? Colors.amber : Colors.white70,
+                fontSize: 8.5,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -3361,9 +3364,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
-    const double pxPerSec = 88.0;
+    const double pxPerSec = 92.0;
     final double clipsWidth = math.max(40.0, (totalMs / 1000.0) * pxPerSec);
-    const double muteBadgeWidth = 62.0;
+    const double muteBadgeWidth = 56.0;
 
     return Container(
       color: const Color(0xFF0E1015),
@@ -3408,8 +3411,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             behavior: HitTestBehavior.opaque,
                             onHorizontalDragStart: (_) {
                               _isDraggingTimeline = true;
-                              _wasPlayingBeforeDrag =
-                                  _controller?.value.isPlaying ?? false;
                               if (_controller?.value.isPlaying ?? false) {
                                 unawaited(_controller?.pause());
                               }
@@ -3432,7 +3433,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               unawaited(_controller?.pause());
                             },
                             child: Container(
-                              height: 90,
+                              height: 88,
                               clipBehavior: Clip.hardEdge,
                               decoration: BoxDecoration(
                                 color: const Color(0xFF141720),
@@ -3442,14 +3443,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 children: [
                                   Positioned(
                                     left: trackLeft,
-                                    top: 3,
+                                    top: 4,
                                     bottom: 2,
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
                                         SizedBox(
-                                          height: 66,
+                                          height: 62,
                                           child: Row(
                                             children: [
                                               _buildMovingMuteClipBadge(),
@@ -3463,6 +3464,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 );
                                                 final isSelected = i ==
                                                     _selectedSegmentIndex;
+                                                final sameSplitPrev =
+                                                    _isSplitContinuityWithPrevious(
+                                                        i);
+                                                final sameSplitNext =
+                                                    i + 1 < _segments.length &&
+                                                        _isSplitContinuityWithPrevious(
+                                                            i + 1);
+
                                                 return GestureDetector(
                                                   onTap: () =>
                                                       _selectSegmentAtIndex(i),
@@ -3471,36 +3480,75 @@ class _HomeScreenState extends State<HomeScreen> {
                                                         'seg_box_${seg.id}'),
                                                     width: w,
                                                     margin: EdgeInsets.only(
-                                                      right: i <
-                                                              _segments.length -
-                                                                  1
-                                                          ? 2.0
+                                                      right: (!sameSplitNext &&
+                                                              i <
+                                                                  _segments
+                                                                          .length -
+                                                                      1)
+                                                          ? 4.0
                                                           : 0.0,
                                                     ),
                                                     decoration: BoxDecoration(
                                                       color: const Color(
                                                           0xFF1E222D),
                                                       borderRadius:
-                                                          BorderRadius.circular(
-                                                              4),
-                                                      border: isSelected
-                                                          ? Border.all(
-                                                              color: Colors.amber,
-                                                              width: 2.0,
-                                                            )
-                                                          : Border.all(
-                                                              color: Colors
-                                                                  .white24,
-                                                              width: 1.0,
-                                                            ),
+                                                          BorderRadius.horizontal(
+                                                        left: sameSplitPrev
+                                                            ? Radius.zero
+                                                            : const Radius
+                                                                .circular(4),
+                                                        right: sameSplitNext
+                                                            ? Radius.zero
+                                                            : const Radius
+                                                                .circular(4),
+                                                      ),
+                                                      border: Border.all(
+                                                        color: isSelected
+                                                            ? Colors.amber
+                                                            : Colors.white24,
+                                                        width:
+                                                            isSelected ? 1.8 : 1.0,
+                                                      ),
                                                     ),
-                                                    child: ClipRRect(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              3),
-                                                      child:
-                                                          _buildSegmentFrameStrip(
-                                                              seg, w),
+                                                    child: Stack(
+                                                      fit: StackFit.expand,
+                                                      children: [
+                                                        _buildSegmentFrameStrip(
+                                                            seg, w),
+                                                        if (sameSplitPrev)
+                                                          Positioned(
+                                                            left: 0,
+                                                            top: 0,
+                                                            bottom: 0,
+                                                            child: Center(
+                                                              child: Container(
+                                                                padding:
+                                                                    const EdgeInsets
+                                                                        .symmetric(
+                                                                        horizontal:
+                                                                            2,
+                                                                        vertical:
+                                                                            4),
+                                                                decoration:
+                                                                    BoxDecoration(
+                                                                  color: Colors
+                                                                      .black54,
+                                                                  borderRadius:
+                                                                      BorderRadius
+                                                                          .circular(
+                                                                              3),
+                                                                ),
+                                                                child: const Icon(
+                                                                  Icons
+                                                                      .unfold_more,
+                                                                  size: 11,
+                                                                  color: Colors
+                                                                      .white70,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                      ],
                                                     ),
                                                   ),
                                                 );
