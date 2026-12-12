@@ -441,16 +441,16 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_RatioOption> _allRatios = [
-    _RatioOption(label: '1:1', shortTag: '1:1', ratio: 1 / 1, exportWidth: 1080, exportHeight: 1080, platformIcon: Icons.crop_square, platformColor: Colors.white),
-    _RatioOption(label: '4:5', shortTag: '4:5', ratio: 4 / 5, exportWidth: 864, exportHeight: 1080, platformIcon: Icons.view_agenda, platformColor: Colors.white),
     _RatioOption(label: '9:16', shortTag: '9:16', ratio: 9 / 16, exportWidth: 720, exportHeight: 1280, platformIcon: Icons.play_circle_fill, platformColor: Colors.amber),
     _RatioOption(label: '16:9', shortTag: '16:9', ratio: 16 / 9, exportWidth: 1280, exportHeight: 720, platformIcon: Icons.smart_display, platformColor: Colors.redAccent),
-    _RatioOption(label: '3:4', shortTag: '3:4', ratio: 3 / 4, exportWidth: 810, exportHeight: 1080, platformIcon: Icons.portrait, platformColor: Colors.white),
-    _RatioOption(label: '4:3', shortTag: '4:3', ratio: 4 / 3, exportWidth: 960, exportHeight: 720, platformIcon: Icons.tv, platformColor: Colors.white),
-    _RatioOption(label: '2:3', shortTag: '2:3', ratio: 2 / 3, exportWidth: 720, exportHeight: 1080, platformIcon: Icons.photo, platformColor: Colors.white),
-    _RatioOption(label: '3:2', shortTag: '3:2', ratio: 3 / 2, exportWidth: 1080, exportHeight: 720, platformIcon: Icons.camera_alt, platformColor: Colors.white),
-    _RatioOption(label: '2.35:1', shortTag: '2.35:1', ratio: 2.35 / 1, exportWidth: 1410, exportHeight: 600, platformIcon: Icons.movie_filter, platformColor: Colors.white),
-    _RatioOption(label: '2:1', shortTag: '2:1', ratio: 2.0 / 1, exportWidth: 1280, exportHeight: 640, platformIcon: Icons.panorama_wide_angle, platformColor: Colors.white),
+    _RatioOption(label: '1:1', shortTag: '1:1', ratio: 1 / 1, exportWidth: 1080, exportHeight: 1080, platformIcon: Icons.crop_square, platformColor: Colors.cyanAccent),
+    _RatioOption(label: '4:5', shortTag: '4:5', ratio: 4 / 5, exportWidth: 864, exportHeight: 1080, platformIcon: Icons.portrait, platformColor: Colors.pinkAccent),
+    _RatioOption(label: '3:4', shortTag: '3:4', ratio: 3 / 4, exportWidth: 810, exportHeight: 1080, platformIcon: Icons.smartphone, platformColor: Colors.lightGreenAccent),
+    _RatioOption(label: '4:3', shortTag: '4:3', ratio: 4 / 3, exportWidth: 960, exportHeight: 720, platformIcon: Icons.tv, platformColor: Colors.orangeAccent),
+    _RatioOption(label: '2:3', shortTag: '2:3', ratio: 2 / 3, exportWidth: 720, exportHeight: 1080, platformIcon: Icons.photo, platformColor: Colors.purpleAccent),
+    _RatioOption(label: '3:2', shortTag: '3:2', ratio: 3 / 2, exportWidth: 1080, exportHeight: 720, platformIcon: Icons.camera_alt, platformColor: Colors.tealAccent),
+    _RatioOption(label: '2.35:1', shortTag: '2.35:1', ratio: 2.35 / 1, exportWidth: 1410, exportHeight: 600, platformIcon: Icons.movie_filter, platformColor: Colors.amberAccent),
+    _RatioOption(label: '2:1', shortTag: '2:1', ratio: 2.0 / 1, exportWidth: 1280, exportHeight: 640, platformIcon: Icons.panorama_wide_angle, platformColor: Colors.lightBlueAccent),
     _RatioOption(label: '1:2', shortTag: '1:2', ratio: 0.5, exportWidth: 640, exportHeight: 1280, platformIcon: Icons.view_day, platformColor: Colors.white),
   ];
 
@@ -526,6 +526,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_ToolButtonSpec> _topTools = [
+    _ToolButtonSpec(id: 'Tools', label: 'Tools', icon: Icons.handyman, accentColor: Colors.amber),
     _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split, accentColor: Colors.lightBlueAccent),
     _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
     _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio, accentColor: Colors.amber),
@@ -557,7 +558,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Ease', label: 'Ease', icon: Icons.show_chart, accentColor: Colors.greenAccent),
   ];
 
-  _RatioOption _selectedRatio = _allRatios[2];
+  _RatioOption _selectedRatio = _allRatios[0];
   bool _fitMode = true;
   bool _isSaving = false;
   String _exportStatusText = '';
@@ -580,7 +581,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedFilterIndex = 0;
   final double _brightnessOffset = 0.0;
 
-  String _activeTool = 'Canvas';
+  String _activeTool = 'Tools';
   bool _showToolDrawer = false;
 
   @override
@@ -2458,21 +2459,75 @@ class _HomeScreenState extends State<HomeScreen> {
 
     Widget content;
 
-    if (_activeTool == 'Canvas') {
+    if (_activeTool == 'Tools') {
+      final quickTools = [
+        (
+          label: 'Split',
+          icon: Icons.vertical_split,
+          color: Colors.lightBlueAccent,
+          onTap: () => unawaited(_splitAtCursor()),
+        ),
+        (
+          label: 'Delete',
+          icon: Icons.delete_outline,
+          color: Colors.redAccent,
+          onTap: () => unawaited(_deleteSelectedSegment()),
+        ),
+        (
+          label: 'Canvas',
+          icon: Icons.aspect_ratio,
+          color: Colors.amber,
+          onTap: () => setState(() {
+            _activeTool = 'Canvas';
+            _showToolDrawer = true;
+          }),
+        ),
+        (
+          label: 'Mute Clip',
+          icon: _isCurrentClipMuted ? Icons.volume_off : Icons.volume_up,
+          color: Colors.greenAccent,
+          onTap: () => unawaited(_toggleMuteCurrentClip()),
+        ),
+        (
+          label: 'Duplicate',
+          icon: Icons.copy_all,
+          color: Colors.cyanAccent,
+          onTap: () => unawaited(_duplicateCurrentClip()),
+        ),
+        (
+          label: 'Rotate 90°',
+          icon: Icons.rotate_90_degrees_cw,
+          color: Colors.orangeAccent,
+          onTap: _rotate90Right,
+        ),
+        (
+          label: 'Freeze 2s',
+          icon: Icons.ac_unit,
+          color: Colors.purpleAccent,
+          onTap: () => unawaited(_createFreezeAtCursor()),
+        ),
+        (
+          label: 'Capture',
+          icon: Icons.camera,
+          color: Colors.tealAccent,
+          onTap: () => unawaited(_captureCanvasFrame(saveToGallery: true)),
+        ),
+      ];
+
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.aspect_ratio, color: Colors.amber, size: 16),
+              const Icon(Icons.handyman, color: Colors.amber, size: 17),
               const SizedBox(width: 6),
-              Expanded(
+              const Expanded(
                 child: Text(
-                  'Canvas: ${_fitMode ? "Fit" : _selectedRatio.shortTag}',
-                  style: const TextStyle(
+                  'ZapCut Quick Tools',
+                  style: TextStyle(
                     color: Colors.amber,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -2480,50 +2535,375 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+                icon: const Icon(Icons.close, color: Colors.white60, size: 18),
               ),
             ],
           ),
           const SizedBox(height: 6),
           SizedBox(
-            height: 44,
+            height: 64,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              itemCount: _allRatios.length + 1,
+              itemCount: quickTools.length,
+              itemBuilder: (ctx, i) {
+                final t = quickTools[i];
+                return GestureDetector(
+                  onTap: t.onTap,
+                  child: Container(
+                    width: 82,
+                    margin: const EdgeInsets.only(right: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1A1E29),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(t.icon, color: t.color, size: 20),
+                        const SizedBox(height: 4),
+                        Text(
+                          t.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Canvas') {
+      const orderedCanvasItems = [
+        (
+          opt: _RatioOption(
+            label: '9:16',
+            shortTag: '9:16',
+            ratio: 9 / 16,
+            exportWidth: 720,
+            exportHeight: 1280,
+            platformIcon: Icons.play_circle_fill,
+            platformColor: Colors.amber,
+          ),
+          usage: 'Reels / Shorts',
+          badgeText: 'REELS',
+        ),
+        (
+          opt: _RatioOption(
+            label: '16:9',
+            shortTag: '16:9',
+            ratio: 16 / 9,
+            exportWidth: 1280,
+            exportHeight: 720,
+            platformIcon: Icons.smart_display,
+            platformColor: Colors.redAccent,
+          ),
+          usage: 'YouTube Video',
+          badgeText: 'YOUTUBE',
+        ),
+        (
+          opt: _RatioOption(
+            label: '1:1',
+            shortTag: '1:1',
+            ratio: 1 / 1,
+            exportWidth: 1080,
+            exportHeight: 1080,
+            platformIcon: Icons.crop_square,
+            platformColor: Colors.cyanAccent,
+          ),
+          usage: 'Square Feed',
+          badgeText: null,
+        ),
+        (
+          opt: _RatioOption(
+            label: '4:5',
+            shortTag: '4:5',
+            ratio: 4 / 5,
+            exportWidth: 864,
+            exportHeight: 1080,
+            platformIcon: Icons.portrait,
+            platformColor: Colors.pinkAccent,
+          ),
+          usage: 'Instagram Post',
+          badgeText: null,
+        ),
+        (
+          opt: _RatioOption(
+            label: '3:4',
+            shortTag: '3:4',
+            ratio: 3 / 4,
+            exportWidth: 810,
+            exportHeight: 1080,
+            platformIcon: Icons.smartphone,
+            platformColor: Colors.lightGreenAccent,
+          ),
+          usage: 'Vertical Story',
+          badgeText: null,
+        ),
+        (
+          opt: _RatioOption(
+            label: '4:3',
+            shortTag: '4:3',
+            ratio: 4 / 3,
+            exportWidth: 960,
+            exportHeight: 720,
+            platformIcon: Icons.tv,
+            platformColor: Colors.orangeAccent,
+          ),
+          usage: 'Classic TV',
+          badgeText: null,
+        ),
+        (
+          opt: _RatioOption(
+            label: '2:3',
+            shortTag: '2:3',
+            ratio: 2 / 3,
+            exportWidth: 720,
+            exportHeight: 1080,
+            platformIcon: Icons.photo,
+            platformColor: Colors.purpleAccent,
+          ),
+          usage: 'Portrait Frame',
+          badgeText: null,
+        ),
+        (
+          opt: _RatioOption(
+            label: '3:2',
+            shortTag: '3:2',
+            ratio: 3 / 2,
+            exportWidth: 1080,
+            exportHeight: 720,
+            platformIcon: Icons.camera_alt,
+            platformColor: Colors.tealAccent,
+          ),
+          usage: 'Camera Wide',
+          badgeText: null,
+        ),
+        (
+          opt: _RatioOption(
+            label: '2.35:1',
+            shortTag: '2.35:1',
+            ratio: 2.35 / 1,
+            exportWidth: 1410,
+            exportHeight: 600,
+            platformIcon: Icons.movie_filter,
+            platformColor: Colors.amberAccent,
+          ),
+          usage: 'Cinema Scope',
+          badgeText: null,
+        ),
+        (
+          opt: _RatioOption(
+            label: '2:1',
+            shortTag: '2:1',
+            ratio: 2.0 / 1,
+            exportWidth: 1280,
+            exportHeight: 640,
+            platformIcon: Icons.panorama_wide_angle,
+            platformColor: Colors.lightBlueAccent,
+          ),
+          usage: 'Wide Banner',
+          badgeText: null,
+        ),
+        (
+          opt: _RatioOption(
+            label: '1:2',
+            shortTag: '1:2',
+            ratio: 0.5,
+            exportWidth: 640,
+            exportHeight: 1280,
+            platformIcon: Icons.view_day,
+            platformColor: Colors.white,
+          ),
+          usage: 'Tall Reel',
+          badgeText: null,
+        ),
+      ];
+
+      final activeName =
+          _fitMode ? 'Fit (Auto Size)' : _selectedRatio.shortTag;
+
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.aspect_ratio, color: Colors.amber, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'ZapCut Canvas • $activeName',
+                  style: const TextStyle(
+                    color: Colors.amber,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showToolDrawer = false),
+                icon: const Icon(Icons.close, color: Colors.white60, size: 18),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 92,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: orderedCanvasItems.length + 1,
               itemBuilder: (ctx, i) {
                 if (i == 0) {
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      avatar: const Icon(Icons.fit_screen,
-                          size: 14, color: Colors.amber),
-                      label: const Text('Fit',
-                          style: TextStyle(
-                              fontSize: 11, fontWeight: FontWeight.bold)),
-                      selected: _fitMode,
-                      selectedColor: Colors.amber,
-                      onSelected: (_) => setState(() => _fitMode = true),
+                  final sel = _fitMode;
+                  return GestureDetector(
+                    onTap: () => setState(() => _fitMode = true),
+                    child: Container(
+                      width: 96,
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: sel
+                            ? Colors.amber.withValues(alpha: 0.22)
+                            : const Color(0xFF1A1E29),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: sel ? Colors.amber : Colors.white24,
+                          width: sel ? 2.0 : 1.0,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.fit_screen,
+                            size: 24,
+                            color: sel ? Colors.amber : Colors.white,
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Fit',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Original Size',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white60,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }
-                final opt = _allRatios[i - 1];
-                final sel =
-                    !_fitMode && (_selectedRatio.ratio - opt.ratio).abs() < 0.02;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    avatar: Icon(opt.platformIcon,
-                        size: 14, color: sel ? Colors.black : opt.platformColor),
-                    label: Text(opt.shortTag,
-                        style: const TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.bold)),
-                    selected: sel,
-                    selectedColor: Colors.amber,
-                    backgroundColor: const Color(0xFF1F232E),
-                    onSelected: (_) => setState(() {
-                      _fitMode = false;
-                      _selectedRatio = opt;
-                    }),
+
+                final item = orderedCanvasItems[i - 1];
+                final opt = item.opt;
+                final sel = !_fitMode &&
+                    (_selectedRatio.ratio - opt.ratio).abs() < 0.02;
+                final isPriority = item.badgeText != null;
+
+                return GestureDetector(
+                  onTap: () => setState(() {
+                    _fitMode = false;
+                    _selectedRatio = opt;
+                  }),
+                  child: Container(
+                    width: isPriority ? 112 : 100,
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: sel
+                          ? opt.platformColor.withValues(alpha: 0.22)
+                          : (isPriority
+                              ? const Color(0xFF1F2433)
+                              : const Color(0xFF1A1E29)),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: sel
+                            ? Colors.amber
+                            : (isPriority
+                                ? opt.platformColor.withValues(alpha: 0.65)
+                                : Colors.white24),
+                        width: sel ? 2.0 : (isPriority ? 1.4 : 1.0),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              opt.platformIcon,
+                              size: 20,
+                              color: sel ? Colors.amber : opt.platformColor,
+                            ),
+                            if (item.badgeText != null) ...[
+                              const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: opt.platformColor,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  item.badgeText!,
+                                  style: const TextStyle(
+                                    color: Colors.black,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          opt.shortTag,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          item.usage,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: sel ? Colors.amber : Colors.white70,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
