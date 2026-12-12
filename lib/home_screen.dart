@@ -298,6 +298,14 @@ class _ZapCutLocalAudioScanner {
           duration: Duration(seconds: 210),
         ),
         const _ZapCutAudioTrack(
+          id: 'hindi_3',
+          title: 'Kesariya Vibe - Hindi Song',
+          artist: 'Hindi Library',
+          path: '/storage/emulated/0/Music/kesariya_vibe.mp3',
+          isHindi: true,
+          duration: Duration(seconds: 175),
+        ),
+        const _ZapCutAudioTrack(
           id: 'saved_1',
           title: 'My Saved Beat 01',
           artist: 'Downloads',
@@ -450,7 +458,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String _selectedExportRes = '1080p';
   final int _selectedExportFps = 30;
 
-  String _audioSubTab = 'Songs';
+  String _audioSubTab = 'My Music';
   final String _songLangFilter = 'Hindi';
   File? _attachedAudioFile;
   String? _selectedAudioLabel;
@@ -577,6 +585,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _SongTrackSpec(title: 'Desi Energetic Beat', language: 'Hindi', mood: 'जोश / रील', durationText: '01:12', accent: Colors.amber),
     _SongTrackSpec(title: 'Emotional Kahani', language: 'Hindi', mood: 'भावनात्मक / स्टोरी', durationText: '01:38', accent: Colors.cyanAccent),
     _SongTrackSpec(title: 'Sufi Lo-Fi Raat', language: 'Hindi', mood: 'रोमांटिक / सुकून', durationText: '01:50', accent: Colors.pinkAccent),
+    _SongTrackSpec(title: 'Dil Ki Dhadkan', language: 'Hindi', mood: 'प्यार / शायरी', durationText: '01:46', accent: Colors.orangeAccent),
     _SongTrackSpec(title: 'Slip And Slide', language: 'English', mood: 'Trendy / Vlog', durationText: '01:15', accent: Colors.greenAccent),
     _SongTrackSpec(title: 'Rise (Epic Trailer)', language: 'English', mood: 'Dramatic / Action', durationText: '01:42', accent: Colors.redAccent),
     _SongTrackSpec(title: 'Voyage (Cityscape)', language: 'English', mood: 'Travel / Aesthetic', durationText: '01:30', accent: Colors.lightBlueAccent),
@@ -2721,6 +2730,296 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildInShotStyleAudioDrawer() {
+    final hindiFeatured = _curatedSongs
+        .where((s) => _songLangFilter == 'All' || s.language == _songLangFilter)
+        .toList();
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            for (final tab in ['My Music', 'Featured', 'Effects'])
+              Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: GestureDetector(
+                  onTap: () => setState(() => _audioSubTab = tab),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        tab,
+                        style: TextStyle(
+                          color: _audioSubTab == tab
+                              ? Colors.white
+                              : Colors.white54,
+                          fontSize: 13,
+                          fontWeight: _audioSubTab == tab
+                              ? FontWeight.w800
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Container(
+                        height: 2,
+                        width: 36,
+                        color: _audioSubTab == tab
+                            ? Colors.amber
+                            : Colors.transparent,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            const Spacer(),
+            if (_selectedAudioLabel != null)
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: _toggleAudioPlayPause,
+                icon: Icon(
+                  _isAudioPlaying ? Icons.pause_circle : Icons.play_circle,
+                  color: Colors.greenAccent,
+                  size: 20,
+                ),
+              ),
+            const SizedBox(width: 6),
+            IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: () => setState(() => _showToolDrawer = false),
+              icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (_audioSubTab == 'My Music')
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF222736),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _openSavedAndHindiSongsPicker,
+                  icon: const Icon(Icons.library_music,
+                      color: Colors.amber, size: 18),
+                  label: const Text(
+                    'My Music & Hindi Songs',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.cyanAccent,
+                  side: const BorderSide(color: Colors.white24),
+                ),
+                onPressed: _pickPhoneAudioFile,
+                icon: const Icon(Icons.folder_open, size: 16),
+                label: const Text('Files', style: TextStyle(fontSize: 12)),
+              ),
+              const SizedBox(width: 6),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor:
+                      _isRecordingMic ? Colors.redAccent : Colors.greenAccent,
+                  side: const BorderSide(color: Colors.white24),
+                ),
+                onPressed: _countdownSec > 0
+                    ? null
+                    : (_isRecordingMic
+                        ? _stopMicRecording
+                        : _startMicRecordingWithCountdown),
+                icon: Icon(_isRecordingMic ? Icons.stop : Icons.mic, size: 16),
+                label: Text(
+                  _countdownSec > 0
+                      ? '${_countdownSec}s'
+                      : (_isRecordingMic ? 'Stop' : 'Record'),
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+            ],
+          )
+        else if (_audioSubTab == 'Featured')
+          SizedBox(
+            height: 48,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: hindiFeatured.length,
+              itemBuilder: (ctx, i) {
+                final song = hindiFeatured[i];
+                return Container(
+                  width: 178,
+                  margin: const EdgeInsets.only(right: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1D2230),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white12),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              song.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              '${song.language} • ${song.durationText}',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: Colors.white54,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => _selectPresetTrack(
+                          song.title,
+                          isHindi: song.language == 'Hindi',
+                        ),
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: Colors.amber,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: const Icon(
+                            Icons.add,
+                            color: Colors.black,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          )
+        else
+          SizedBox(
+            height: 42,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _sfxItems.length,
+              itemBuilder: (ctx, i) {
+                final sfx = _sfxItems[i];
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ActionChip(
+                    avatar: Icon(sfx.icon, size: 16, color: sfx.color),
+                    label: Text(sfx.name, style: const TextStyle(fontSize: 11)),
+                    onPressed: () => _selectPresetTrack(sfx.name),
+                  ),
+                );
+              },
+            ),
+          ),
+        if (_addedAudioTracks.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(
+                'Added Songs (${_addedAudioTracks.length})',
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const Spacer(),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(0, 26),
+                ),
+                onPressed: _selectedAudioTrackId == null
+                    ? null
+                    : _splitSelectedAudioTrack,
+                icon:
+                    const Icon(Icons.content_cut, size: 14, color: Colors.amber),
+                label: const Text(
+                  'Split',
+                  style: TextStyle(color: Colors.amber, fontSize: 11),
+                ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(0, 26),
+                ),
+                onPressed: _selectedAudioTrackId == null
+                    ? null
+                    : _deleteSelectedAudioTrack,
+                icon: const Icon(Icons.delete_outline,
+                    size: 14, color: Colors.redAccent),
+                label: const Text(
+                  'Delete',
+                  style: TextStyle(color: Colors.redAccent, fontSize: 11),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  minimumSize: const Size(0, 26),
+                ),
+                onPressed: _removeAudio,
+                child: const Text(
+                  'Clear All',
+                  style: TextStyle(color: Colors.white54, fontSize: 10.5),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(
+            height: 34,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: _addedAudioTracks.length,
+              itemBuilder: (ctx, i) {
+                final tr = _addedAudioTracks[i];
+                final sel = tr.id == _selectedAudioTrackId;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text(
+                      '${tr.title} (${tr.startOffset.inSeconds}s)',
+                      style: const TextStyle(fontSize: 10.5),
+                    ),
+                    selected: sel,
+                    selectedColor: Colors.amber,
+                    onSelected: (_) =>
+                        setState(() => _selectedAudioTrackId = tr.id),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildToolDrawer() {
     if (!_showToolDrawer) return const SizedBox.shrink();
 
@@ -2800,254 +3099,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       );
     } else if (_activeTool == 'Audio') {
-      final filteredSongs =
-          _curatedSongs.where((s) => s.language == _songLangFilter).toList();
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.music_note, color: Colors.cyanAccent, size: 16),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  _selectedAudioLabel != null
-                      ? 'Audio: $_selectedAudioLabel'
-                      : 'Audio Studio',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: Colors.cyanAccent,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold),
-                ),
-              ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero, minimumSize: const Size(64, 24)),
-                onPressed: _openSavedAndHindiSongsPicker,
-                icon: const Icon(Icons.library_music,
-                    size: 14, color: Colors.amber),
-                label: const Text('My / Hindi',
-                    style: TextStyle(
-                        fontSize: 10.5,
-                        color: Colors.amber,
-                        fontWeight: FontWeight.bold)),
-              ),
-              if (_selectedAudioLabel != null) ...[
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: _toggleAudioPlayPause,
-                  icon: Icon(
-                    _isAudioPlaying ? Icons.pause_circle : Icons.play_circle,
-                    color: Colors.greenAccent,
-                    size: 20,
-                  ),
-                ),
-                TextButton(
-                  onPressed: _removeAudio,
-                  child: const Text('Remove',
-                      style: TextStyle(color: Colors.redAccent, fontSize: 11)),
-                ),
-              ],
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              for (final tab in ['Songs', 'SFX', 'Voiceover'])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(tab, style: const TextStyle(fontSize: 11)),
-                    selected: _audioSubTab == tab,
-                    selectedColor: Colors.cyanAccent,
-                    onSelected: (_) => setState(() => _audioSubTab = tab),
-                  ),
-                ),
-              const Spacer(),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero, minimumSize: const Size(50, 24)),
-                onPressed: _pickPhoneAudioFile,
-                icon:
-                    const Icon(Icons.folder_open, size: 14, color: Colors.amber),
-                label: const Text('File',
-                    style: TextStyle(fontSize: 11, color: Colors.amber)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          if (_audioSubTab == 'Songs')
-            SizedBox(
-              height: 44,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: filteredSongs.length,
-                itemBuilder: (ctx, i) {
-                  final song = filteredSongs[i];
-                  final sel = _selectedAudioLabel == song.title;
-                  return GestureDetector(
-                    onTap: () => _selectPresetTrack(
-                      song.title,
-                      isHindi: song.language == 'Hindi',
-                    ),
-                    child: Container(
-                      width: 142,
-                      margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: sel
-                            ? song.accent.withValues(alpha: 0.22)
-                            : const Color(0xFF0E1015),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                            color: sel ? song.accent : Colors.white12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            song.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            song.mood,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white54, fontSize: 9.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            )
-          else if (_audioSubTab == 'SFX')
-            SizedBox(
-              height: 42,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: _sfxItems.length,
-                itemBuilder: (ctx, i) {
-                  final sfx = _sfxItems[i];
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ActionChip(
-                      avatar: Icon(sfx.icon, size: 15, color: sfx.color),
-                      label:
-                          Text(sfx.name, style: const TextStyle(fontSize: 10.5)),
-                      onPressed: () => _selectPresetTrack(sfx.name),
-                    ),
-                  );
-                },
-              ),
-            )
-          else
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor:
-                    _isRecordingMic ? Colors.redAccent : Colors.greenAccent,
-                foregroundColor: Colors.black,
-              ),
-              onPressed: _countdownSec > 0
-                  ? null
-                  : (_isRecordingMic
-                      ? _stopMicRecording
-                      : _startMicRecordingWithCountdown),
-              icon: Icon(_isRecordingMic ? Icons.stop : Icons.mic, size: 16),
-              label: Text(
-                _countdownSec > 0
-                    ? 'Starting in $_countdownSec...'
-                    : (_isRecordingMic ? 'Stop Mic' : 'Record Voice'),
-                style:
-                    const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-              ),
-            ),
-          if (_addedAudioTracks.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Text(
-                  'Added Tracks (${_addedAudioTracks.length}):',
-                  style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold),
-                ),
-                const Spacer(),
-                InkWell(
-                  onTap: _selectedAudioTrackId == null
-                      ? null
-                      : _splitSelectedAudioTrack,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: Text('Split',
-                        style: TextStyle(
-                            color: Colors.amber,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold)),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: _selectedAudioTrackId == null
-                      ? null
-                      : _deleteSelectedAudioTrack,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: Text('Delete',
-                        style: TextStyle(
-                            color: Colors.redAccent,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            SizedBox(
-              height: 32,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: _addedAudioTracks.length,
-                itemBuilder: (ctx, i) {
-                  final tr = _addedAudioTracks[i];
-                  final isSel = tr.id == _selectedAudioTrackId;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(
-                        '${tr.title} (${tr.startOffset.inSeconds}s)',
-                        style: const TextStyle(fontSize: 10),
-                      ),
-                      selected: isSel,
-                      selectedColor: Colors.amber,
-                      onSelected: (_) =>
-                          setState(() => _selectedAudioTrackId = tr.id),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ],
-      );
+      content = _buildInShotStyleAudioDrawer();
     } else if (_activeTool == 'Sticker') {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4554,7 +4606,7 @@ class _ZapCutDeviceSongsSheetState extends State<_ZapCutDeviceSongsSheet> {
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(
-              'Mobile Songs & Hindi Gaane',
+              'My Music & Hindi Gaane',
               style: TextStyle(
                   color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
             ),
