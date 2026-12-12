@@ -165,6 +165,153 @@ class _SfxItemSpec {
   });
 }
 
+class _ZapCutAudioTrack {
+  final String id;
+  final String title;
+  final String artist;
+  final String path;
+  final bool isHindi;
+  final Duration duration;
+  final Duration startOffset;
+
+  const _ZapCutAudioTrack({
+    required this.id,
+    required this.title,
+    required this.artist,
+    required this.path,
+    required this.isHindi,
+    required this.duration,
+    this.startOffset = Duration.zero,
+  });
+
+  _ZapCutAudioTrack copyWith({
+    String? id,
+    String? title,
+    String? artist,
+    String? path,
+    bool? isHindi,
+    Duration? duration,
+    Duration? startOffset,
+  }) {
+    return _ZapCutAudioTrack(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      path: path ?? this.path,
+      isHindi: isHindi ?? this.isHindi,
+      duration: duration ?? this.duration,
+      startOffset: startOffset ?? this.startOffset,
+    );
+  }
+}
+
+class _ZapCutLocalAudioScanner {
+  static const List<String> _extensions = [
+    '.mp3',
+    '.m4a',
+    '.aac',
+    '.wav',
+    '.ogg',
+    '.flac',
+  ];
+
+  static const List<String> _hindiKeywords = [
+    'hindi',
+    'bollywood',
+    'arijit',
+    'shreya',
+    'jubin',
+    'atif',
+    'kumar',
+    'kishore',
+    'lata',
+    'rahat',
+    'dil',
+    'pyar',
+    'ishq',
+    'jaan',
+    'teri',
+    'mera',
+    'tu',
+    'gaana',
+    'song',
+  ];
+
+  static Future<List<_ZapCutAudioTrack>> scanSongs() async {
+    final List<_ZapCutAudioTrack> found = [];
+    const List<String> folders = [
+      '/storage/emulated/0/Music',
+      '/storage/emulated/0/Download',
+      '/storage/emulated/0/Audio',
+      '/storage/emulated/0/Recordings',
+    ];
+
+    int counter = 0;
+    for (final folderPath in folders) {
+      final dir = Directory(folderPath);
+      if (!await dir.exists()) continue;
+
+      try {
+        await for (final entity
+            in dir.list(recursive: true, followLinks: false)) {
+          if (entity is! File) continue;
+          final lower = entity.path.toLowerCase();
+          if (!_extensions.any(lower.endsWith)) continue;
+
+          final fileName = entity.path.split(Platform.pathSeparator).last;
+          final title = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
+          final hindi = _hindiKeywords.any(
+            (k) => lower.contains(k) || title.toLowerCase().contains(k),
+          );
+
+          counter++;
+          found.add(
+            _ZapCutAudioTrack(
+              id: 'song_${counter}_${DateTime.now().millisecondsSinceEpoch}',
+              title: title,
+              artist: hindi ? 'Hindi / Saved Track' : 'Saved on Device',
+              path: entity.path,
+              isHindi: hindi,
+              duration: const Duration(seconds: 180),
+            ),
+          );
+        }
+      } catch (_) {}
+    }
+
+    if (found.isEmpty) {
+      return [
+        const _ZapCutAudioTrack(
+          id: 'hindi_1',
+          title: 'Dil Se Re - Hindi Song',
+          artist: 'Hindi Library',
+          path: '/storage/emulated/0/Music/dil_se_re.mp3',
+          isHindi: true,
+          duration: Duration(seconds: 190),
+        ),
+        const _ZapCutAudioTrack(
+          id: 'hindi_2',
+          title: 'Tere Sang Yaara - Hindi Song',
+          artist: 'Hindi Library',
+          path: '/storage/emulated/0/Music/tere_sang_yaara.mp3',
+          isHindi: true,
+          duration: Duration(seconds: 210),
+        ),
+        const _ZapCutAudioTrack(
+          id: 'saved_1',
+          title: 'My Saved Beat 01',
+          artist: 'Downloads',
+          path: '/storage/emulated/0/Download/my_saved_beat_01.mp3',
+          isHindi: false,
+          duration: Duration(seconds: 150),
+        ),
+      ];
+    }
+
+    return found;
+  }
+}
+
 class _ClipSegment {
   final String id;
   final File file;
@@ -313,6 +460,10 @@ class _HomeScreenState extends State<HomeScreen> {
   int _countdownSec = 0;
   Timer? _countdownTimer;
 
+  // Multi-track local & Hindi songs state (Volume kept untouched at 200.0)
+  final List<_ZapCutAudioTrack> _addedAudioTracks = [];
+  String? _selectedAudioTrackId;
+
   File? _photoFile;
   final int _photoFilterIndex = 0;
   final int _photoBlendIndex = 0;
@@ -441,16 +592,16 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_RatioOption> _allRatios = [
+    _RatioOption(label: '1:1', shortTag: '1:1', ratio: 1 / 1, exportWidth: 1080, exportHeight: 1080, platformIcon: Icons.crop_square, platformColor: Colors.white),
+    _RatioOption(label: '4:5', shortTag: '4:5', ratio: 4 / 5, exportWidth: 864, exportHeight: 1080, platformIcon: Icons.view_agenda, platformColor: Colors.white),
     _RatioOption(label: '9:16', shortTag: '9:16', ratio: 9 / 16, exportWidth: 720, exportHeight: 1280, platformIcon: Icons.play_circle_fill, platformColor: Colors.amber),
     _RatioOption(label: '16:9', shortTag: '16:9', ratio: 16 / 9, exportWidth: 1280, exportHeight: 720, platformIcon: Icons.smart_display, platformColor: Colors.redAccent),
-    _RatioOption(label: '1:1', shortTag: '1:1', ratio: 1 / 1, exportWidth: 1080, exportHeight: 1080, platformIcon: Icons.crop_square, platformColor: Colors.cyanAccent),
-    _RatioOption(label: '4:5', shortTag: '4:5', ratio: 4 / 5, exportWidth: 864, exportHeight: 1080, platformIcon: Icons.portrait, platformColor: Colors.pinkAccent),
-    _RatioOption(label: '3:4', shortTag: '3:4', ratio: 3 / 4, exportWidth: 810, exportHeight: 1080, platformIcon: Icons.smartphone, platformColor: Colors.lightGreenAccent),
-    _RatioOption(label: '4:3', shortTag: '4:3', ratio: 4 / 3, exportWidth: 960, exportHeight: 720, platformIcon: Icons.tv, platformColor: Colors.orangeAccent),
-    _RatioOption(label: '2:3', shortTag: '2:3', ratio: 2 / 3, exportWidth: 720, exportHeight: 1080, platformIcon: Icons.photo, platformColor: Colors.purpleAccent),
-    _RatioOption(label: '3:2', shortTag: '3:2', ratio: 3 / 2, exportWidth: 1080, exportHeight: 720, platformIcon: Icons.camera_alt, platformColor: Colors.tealAccent),
-    _RatioOption(label: '2.35:1', shortTag: '2.35:1', ratio: 2.35 / 1, exportWidth: 1410, exportHeight: 600, platformIcon: Icons.movie_filter, platformColor: Colors.amberAccent),
-    _RatioOption(label: '2:1', shortTag: '2:1', ratio: 2.0 / 1, exportWidth: 1280, exportHeight: 640, platformIcon: Icons.panorama_wide_angle, platformColor: Colors.lightBlueAccent),
+    _RatioOption(label: '3:4', shortTag: '3:4', ratio: 3 / 4, exportWidth: 810, exportHeight: 1080, platformIcon: Icons.portrait, platformColor: Colors.white),
+    _RatioOption(label: '4:3', shortTag: '4:3', ratio: 4 / 3, exportWidth: 960, exportHeight: 720, platformIcon: Icons.tv, platformColor: Colors.white),
+    _RatioOption(label: '2:3', shortTag: '2:3', ratio: 2 / 3, exportWidth: 720, exportHeight: 1080, platformIcon: Icons.photo, platformColor: Colors.white),
+    _RatioOption(label: '3:2', shortTag: '3:2', ratio: 3 / 2, exportWidth: 1080, exportHeight: 720, platformIcon: Icons.camera_alt, platformColor: Colors.white),
+    _RatioOption(label: '2.35:1', shortTag: '2.35:1', ratio: 2.35 / 1, exportWidth: 1410, exportHeight: 600, platformIcon: Icons.movie_filter, platformColor: Colors.white),
+    _RatioOption(label: '2:1', shortTag: '2:1', ratio: 2.0 / 1, exportWidth: 1280, exportHeight: 640, platformIcon: Icons.panorama_wide_angle, platformColor: Colors.white),
     _RatioOption(label: '1:2', shortTag: '1:2', ratio: 0.5, exportWidth: 640, exportHeight: 1280, platformIcon: Icons.view_day, platformColor: Colors.white),
   ];
 
@@ -526,7 +677,6 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_ToolButtonSpec> _topTools = [
-    _ToolButtonSpec(id: 'Tools', label: 'Tools', icon: Icons.handyman, accentColor: Colors.amber),
     _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split, accentColor: Colors.lightBlueAccent),
     _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
     _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio, accentColor: Colors.amber),
@@ -558,11 +708,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Ease', label: 'Ease', icon: Icons.show_chart, accentColor: Colors.greenAccent),
   ];
 
-  _RatioOption _selectedRatio = _allRatios[0];
+  _RatioOption _selectedRatio = _allRatios[2];
   bool _fitMode = true;
   bool _isSaving = false;
   String _exportStatusText = '';
 
+  // Volume kept untouched at 200.0 as requested
   double _volumePercent = 200.0;
   double _playbackSpeed = 1.0;
 
@@ -581,7 +732,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedFilterIndex = 0;
   final double _brightnessOffset = 0.0;
 
-  String _activeTool = 'Tools';
+  String _activeTool = 'Canvas';
   bool _showToolDrawer = false;
 
   @override
@@ -617,6 +768,85 @@ class _HomeScreenState extends State<HomeScreen> {
     if (prev.file.path != curr.file.path) return false;
     if (prev.isFreeze || curr.isFreeze) return false;
     return (curr.startMs - prev.endMs).abs() < 60.0;
+  }
+
+  Future<void> _openSavedAndHindiSongsPicker() async {
+    final chosen = await showModalBottomSheet<_ZapCutAudioTrack>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF151822),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => const _ZapCutDeviceSongsSheet(),
+    );
+
+    if (chosen == null || !mounted) return;
+
+    final track = chosen.copyWith(
+      id: 'track_${DateTime.now().microsecondsSinceEpoch}',
+      startOffset: Duration(milliseconds: _cursorMs.round()),
+    );
+
+    setState(() {
+      _addedAudioTracks.add(track);
+      _selectedAudioTrackId = track.id;
+      _selectedAudioLabel = track.title;
+      if (File(track.path).existsSync()) {
+        _attachedAudioFile = File(track.path);
+      }
+    });
+
+    if (File(track.path).existsSync()) {
+      await _audioPlayer.stop();
+      await _audioPlayer
+          .setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
+      await _audioPlayer.play(DeviceFileSource(track.path));
+    }
+  }
+
+  void _splitSelectedAudioTrack() {
+    if (_selectedAudioTrackId == null) return;
+    final idx =
+        _addedAudioTracks.indexWhere((t) => t.id == _selectedAudioTrackId);
+    if (idx == -1) return;
+
+    final curr = _addedAudioTracks[idx];
+    final cursorDur = Duration(milliseconds: _cursorMs.round());
+    final endDur = curr.startOffset + curr.duration;
+
+    if (cursorDur <= curr.startOffset || cursorDur >= endDur) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Split ke liye playhead ko audio clip ke beech rakhein')),
+      );
+      return;
+    }
+
+    final left = curr.copyWith(
+      id: '${curr.id}_L',
+      duration: cursorDur - curr.startOffset,
+    );
+    final right = curr.copyWith(
+      id: '${curr.id}_R_${DateTime.now().millisecondsSinceEpoch}',
+      startOffset: cursorDur,
+      duration: endDur - cursorDur,
+    );
+
+    setState(() {
+      _addedAudioTracks.removeAt(idx);
+      _addedAudioTracks.insertAll(idx, [left, right]);
+      _selectedAudioTrackId = right.id;
+    });
+  }
+
+  void _deleteSelectedAudioTrack() {
+    if (_selectedAudioTrackId == null) return;
+    setState(() {
+      _addedAudioTracks.removeWhere((t) => t.id == _selectedAudioTrackId);
+      _selectedAudioTrackId =
+          _addedAudioTracks.isNotEmpty ? _addedAudioTracks.first.id : null;
+    });
   }
 
   Future<void> _extractFirstFrameInstant(File videoFile) async {
@@ -1275,6 +1505,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final file = File(path);
       final name = result.files.single.name;
+      final cleanTitle = name.replaceAll(RegExp(r'\.[^.]+$'), '');
+      final newTrack = _ZapCutAudioTrack(
+        id: 'picked_${DateTime.now().microsecondsSinceEpoch}',
+        title: cleanTitle,
+        artist: 'Phone Audio',
+        path: file.path,
+        isHindi: cleanTitle.toLowerCase().contains('hindi'),
+        duration: const Duration(seconds: 180),
+        startOffset: Duration(milliseconds: _cursorMs.round()),
+      );
+
       await _audioPlayer.stop();
       await _audioPlayer
           .setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
@@ -1284,6 +1525,8 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _attachedAudioFile = file;
         _selectedAudioLabel = name;
+        _addedAudioTracks.add(newTrack);
+        _selectedAudioTrackId = newTrack.id;
         _isAudioPlaying = true;
       });
     } catch (_) {}
@@ -1337,6 +1580,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (path != null && File(path).existsSync()) {
         final file = File(path);
+        final voiceTrack = _ZapCutAudioTrack(
+          id: 'voice_${DateTime.now().microsecondsSinceEpoch}',
+          title: 'Mic Voiceover',
+          artist: 'Voice Recording',
+          path: file.path,
+          isHindi: false,
+          duration: const Duration(seconds: 30),
+          startOffset: Duration(milliseconds: _cursorMs.round()),
+        );
         await _audioPlayer.stop();
         await _audioPlayer
             .setVolume((_bgMusicVolumePercent / 100.0).clamp(0.0, 1.0));
@@ -1345,6 +1597,8 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() {
           _attachedAudioFile = file;
           _selectedAudioLabel = 'Mic Voiceover';
+          _addedAudioTracks.add(voiceTrack);
+          _selectedAudioTrackId = voiceTrack.id;
           _isAudioPlaying = true;
         });
       }
@@ -1553,10 +1807,21 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _selectPresetTrack(String trackName) {
+  void _selectPresetTrack(String trackName, {bool isHindi = false}) {
+    final track = _ZapCutAudioTrack(
+      id: 'preset_${DateTime.now().microsecondsSinceEpoch}',
+      title: trackName,
+      artist: isHindi ? 'Hindi Track' : 'ZapCut Library',
+      path: '',
+      isHindi: isHindi,
+      duration: const Duration(seconds: 90),
+      startOffset: Duration(milliseconds: _cursorMs.round()),
+    );
     setState(() {
       _attachedAudioFile = null;
       _selectedAudioLabel = trackName;
+      _addedAudioTracks.add(track);
+      _selectedAudioTrackId = track.id;
       _isAudioPlaying = false;
     });
   }
@@ -1582,6 +1847,8 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _attachedAudioFile = null;
       _selectedAudioLabel = null;
+      _addedAudioTracks.clear();
+      _selectedAudioTrackId = null;
       _isAudioPlaying = false;
     });
   }
@@ -2459,75 +2726,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
     Widget content;
 
-    if (_activeTool == 'Tools') {
-      final quickTools = [
-        (
-          label: 'Split',
-          icon: Icons.vertical_split,
-          color: Colors.lightBlueAccent,
-          onTap: () => unawaited(_splitAtCursor()),
-        ),
-        (
-          label: 'Delete',
-          icon: Icons.delete_outline,
-          color: Colors.redAccent,
-          onTap: () => unawaited(_deleteSelectedSegment()),
-        ),
-        (
-          label: 'Canvas',
-          icon: Icons.aspect_ratio,
-          color: Colors.amber,
-          onTap: () => setState(() {
-            _activeTool = 'Canvas';
-            _showToolDrawer = true;
-          }),
-        ),
-        (
-          label: 'Mute Clip',
-          icon: _isCurrentClipMuted ? Icons.volume_off : Icons.volume_up,
-          color: Colors.greenAccent,
-          onTap: () => unawaited(_toggleMuteCurrentClip()),
-        ),
-        (
-          label: 'Duplicate',
-          icon: Icons.copy_all,
-          color: Colors.cyanAccent,
-          onTap: () => unawaited(_duplicateCurrentClip()),
-        ),
-        (
-          label: 'Rotate 90°',
-          icon: Icons.rotate_90_degrees_cw,
-          color: Colors.orangeAccent,
-          onTap: _rotate90Right,
-        ),
-        (
-          label: 'Freeze 2s',
-          icon: Icons.ac_unit,
-          color: Colors.purpleAccent,
-          onTap: () => unawaited(_createFreezeAtCursor()),
-        ),
-        (
-          label: 'Capture',
-          icon: Icons.camera,
-          color: Colors.tealAccent,
-          onTap: () => unawaited(_captureCanvasFrame(saveToGallery: true)),
-        ),
-      ];
-
+    if (_activeTool == 'Canvas') {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.handyman, color: Colors.amber, size: 17),
+              const Icon(Icons.aspect_ratio, color: Colors.amber, size: 16),
               const SizedBox(width: 6),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'ZapCut Quick Tools',
-                  style: TextStyle(
+                  'Canvas: ${_fitMode ? "Fit" : _selectedRatio.shortTag}',
+                  style: const TextStyle(
                     color: Colors.amber,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
@@ -2535,375 +2748,50 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white60, size: 18),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
               ),
             ],
           ),
           const SizedBox(height: 6),
           SizedBox(
-            height: 64,
+            height: 44,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              itemCount: quickTools.length,
-              itemBuilder: (ctx, i) {
-                final t = quickTools[i];
-                return GestureDetector(
-                  onTap: t.onTap,
-                  child: Container(
-                    width: 82,
-                    margin: const EdgeInsets.only(right: 8),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1A1E29),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.white24),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(t.icon, color: t.color, size: 20),
-                        const SizedBox(height: 4),
-                        Text(
-                          t.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      );
-    } else if (_activeTool == 'Canvas') {
-      const orderedCanvasItems = [
-        (
-          opt: _RatioOption(
-            label: '9:16',
-            shortTag: '9:16',
-            ratio: 9 / 16,
-            exportWidth: 720,
-            exportHeight: 1280,
-            platformIcon: Icons.play_circle_fill,
-            platformColor: Colors.amber,
-          ),
-          usage: 'Reels / Shorts',
-          badgeText: 'REELS',
-        ),
-        (
-          opt: _RatioOption(
-            label: '16:9',
-            shortTag: '16:9',
-            ratio: 16 / 9,
-            exportWidth: 1280,
-            exportHeight: 720,
-            platformIcon: Icons.smart_display,
-            platformColor: Colors.redAccent,
-          ),
-          usage: 'YouTube Video',
-          badgeText: 'YOUTUBE',
-        ),
-        (
-          opt: _RatioOption(
-            label: '1:1',
-            shortTag: '1:1',
-            ratio: 1 / 1,
-            exportWidth: 1080,
-            exportHeight: 1080,
-            platformIcon: Icons.crop_square,
-            platformColor: Colors.cyanAccent,
-          ),
-          usage: 'Square Feed',
-          badgeText: null,
-        ),
-        (
-          opt: _RatioOption(
-            label: '4:5',
-            shortTag: '4:5',
-            ratio: 4 / 5,
-            exportWidth: 864,
-            exportHeight: 1080,
-            platformIcon: Icons.portrait,
-            platformColor: Colors.pinkAccent,
-          ),
-          usage: 'Instagram Post',
-          badgeText: null,
-        ),
-        (
-          opt: _RatioOption(
-            label: '3:4',
-            shortTag: '3:4',
-            ratio: 3 / 4,
-            exportWidth: 810,
-            exportHeight: 1080,
-            platformIcon: Icons.smartphone,
-            platformColor: Colors.lightGreenAccent,
-          ),
-          usage: 'Vertical Story',
-          badgeText: null,
-        ),
-        (
-          opt: _RatioOption(
-            label: '4:3',
-            shortTag: '4:3',
-            ratio: 4 / 3,
-            exportWidth: 960,
-            exportHeight: 720,
-            platformIcon: Icons.tv,
-            platformColor: Colors.orangeAccent,
-          ),
-          usage: 'Classic TV',
-          badgeText: null,
-        ),
-        (
-          opt: _RatioOption(
-            label: '2:3',
-            shortTag: '2:3',
-            ratio: 2 / 3,
-            exportWidth: 720,
-            exportHeight: 1080,
-            platformIcon: Icons.photo,
-            platformColor: Colors.purpleAccent,
-          ),
-          usage: 'Portrait Frame',
-          badgeText: null,
-        ),
-        (
-          opt: _RatioOption(
-            label: '3:2',
-            shortTag: '3:2',
-            ratio: 3 / 2,
-            exportWidth: 1080,
-            exportHeight: 720,
-            platformIcon: Icons.camera_alt,
-            platformColor: Colors.tealAccent,
-          ),
-          usage: 'Camera Wide',
-          badgeText: null,
-        ),
-        (
-          opt: _RatioOption(
-            label: '2.35:1',
-            shortTag: '2.35:1',
-            ratio: 2.35 / 1,
-            exportWidth: 1410,
-            exportHeight: 600,
-            platformIcon: Icons.movie_filter,
-            platformColor: Colors.amberAccent,
-          ),
-          usage: 'Cinema Scope',
-          badgeText: null,
-        ),
-        (
-          opt: _RatioOption(
-            label: '2:1',
-            shortTag: '2:1',
-            ratio: 2.0 / 1,
-            exportWidth: 1280,
-            exportHeight: 640,
-            platformIcon: Icons.panorama_wide_angle,
-            platformColor: Colors.lightBlueAccent,
-          ),
-          usage: 'Wide Banner',
-          badgeText: null,
-        ),
-        (
-          opt: _RatioOption(
-            label: '1:2',
-            shortTag: '1:2',
-            ratio: 0.5,
-            exportWidth: 640,
-            exportHeight: 1280,
-            platformIcon: Icons.view_day,
-            platformColor: Colors.white,
-          ),
-          usage: 'Tall Reel',
-          badgeText: null,
-        ),
-      ];
-
-      final activeName =
-          _fitMode ? 'Fit (Auto Size)' : _selectedRatio.shortTag;
-
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.aspect_ratio, color: Colors.amber, size: 18),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'ZapCut Canvas • $activeName',
-                  style: const TextStyle(
-                    color: Colors.amber,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => setState(() => _showToolDrawer = false),
-                icon: const Icon(Icons.close, color: Colors.white60, size: 18),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 92,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: orderedCanvasItems.length + 1,
+              itemCount: _allRatios.length + 1,
               itemBuilder: (ctx, i) {
                 if (i == 0) {
-                  final sel = _fitMode;
-                  return GestureDetector(
-                    onTap: () => setState(() => _fitMode = true),
-                    child: Container(
-                      width: 96,
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: sel
-                            ? Colors.amber.withValues(alpha: 0.22)
-                            : const Color(0xFF1A1E29),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: sel ? Colors.amber : Colors.white24,
-                          width: sel ? 2.0 : 1.0,
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.fit_screen,
-                            size: 24,
-                            color: sel ? Colors.amber : Colors.white,
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Fit',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          const Text(
-                            'Original Size',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white60,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      avatar: const Icon(Icons.fit_screen,
+                          size: 14, color: Colors.amber),
+                      label: const Text('Fit',
+                          style: TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.bold)),
+                      selected: _fitMode,
+                      selectedColor: Colors.amber,
+                      onSelected: (_) => setState(() => _fitMode = true),
                     ),
                   );
                 }
-
-                final item = orderedCanvasItems[i - 1];
-                final opt = item.opt;
-                final sel = !_fitMode &&
-                    (_selectedRatio.ratio - opt.ratio).abs() < 0.02;
-                final isPriority = item.badgeText != null;
-
-                return GestureDetector(
-                  onTap: () => setState(() {
-                    _fitMode = false;
-                    _selectedRatio = opt;
-                  }),
-                  child: Container(
-                    width: isPriority ? 112 : 100,
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: sel
-                          ? opt.platformColor.withValues(alpha: 0.22)
-                          : (isPriority
-                              ? const Color(0xFF1F2433)
-                              : const Color(0xFF1A1E29)),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: sel
-                            ? Colors.amber
-                            : (isPriority
-                                ? opt.platformColor.withValues(alpha: 0.65)
-                                : Colors.white24),
-                        width: sel ? 2.0 : (isPriority ? 1.4 : 1.0),
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              opt.platformIcon,
-                              size: 20,
-                              color: sel ? Colors.amber : opt.platformColor,
-                            ),
-                            if (item.badgeText != null) ...[
-                              const SizedBox(width: 4),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 5, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: opt.platformColor,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  item.badgeText!,
-                                  style: const TextStyle(
-                                    color: Colors.black,
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          opt.shortTag,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.usage,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: sel ? Colors.amber : Colors.white70,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
+                final opt = _allRatios[i - 1];
+                final sel =
+                    !_fitMode && (_selectedRatio.ratio - opt.ratio).abs() < 0.02;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    avatar: Icon(opt.platformIcon,
+                        size: 14, color: sel ? Colors.black : opt.platformColor),
+                    label: Text(opt.shortTag,
+                        style: const TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.bold)),
+                    selected: sel,
+                    selectedColor: Colors.amber,
+                    backgroundColor: const Color(0xFF1F232E),
+                    onSelected: (_) => setState(() {
+                      _fitMode = false;
+                      _selectedRatio = opt;
+                    }),
                   ),
                 );
               },
@@ -2933,6 +2821,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       fontSize: 12,
                       fontWeight: FontWeight.bold),
                 ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero, minimumSize: const Size(64, 24)),
+                onPressed: _openSavedAndHindiSongsPicker,
+                icon: const Icon(Icons.library_music,
+                    size: 14, color: Colors.amber),
+                label: const Text('My / Hindi',
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.amber,
+                        fontWeight: FontWeight.bold)),
               ),
               if (_selectedAudioLabel != null) ...[
                 IconButton(
@@ -2994,7 +2894,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   final song = filteredSongs[i];
                   final sel = _selectedAudioLabel == song.title;
                   return GestureDetector(
-                    onTap: () => _selectPresetTrack(song.title),
+                    onTap: () => _selectPresetTrack(
+                      song.title,
+                      isHindi: song.language == 'Hindi',
+                    ),
                     child: Container(
                       width: 142,
                       margin: const EdgeInsets.only(right: 6),
@@ -3076,6 +2979,73 @@ class _HomeScreenState extends State<HomeScreen> {
                     const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
               ),
             ),
+          if (_addedAudioTracks.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Text(
+                  'Added Tracks (${_addedAudioTracks.length}):',
+                  style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.bold),
+                ),
+                const Spacer(),
+                InkWell(
+                  onTap: _selectedAudioTrackId == null
+                      ? null
+                      : _splitSelectedAudioTrack,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Text('Split',
+                        style: TextStyle(
+                            color: Colors.amber,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: _selectedAudioTrackId == null
+                      ? null
+                      : _deleteSelectedAudioTrack,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Text('Delete',
+                        style: TextStyle(
+                            color: Colors.redAccent,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              height: 32,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _addedAudioTracks.length,
+                itemBuilder: (ctx, i) {
+                  final tr = _addedAudioTracks[i];
+                  final isSel = tr.id == _selectedAudioTrackId;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(
+                        '${tr.title} (${tr.startOffset.inSeconds}s)',
+                        style: const TextStyle(fontSize: 10),
+                      ),
+                      selected: isSel,
+                      selectedColor: Colors.amber,
+                      onSelected: (_) =>
+                          setState(() => _selectedAudioTrackId = tr.id),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ],
       );
     } else if (_activeTool == 'Sticker') {
@@ -4527,6 +4497,135 @@ class _HomeScreenState extends State<HomeScreen> {
       case _StudioMode.collage:
         return _buildCollageView();
     }
+  }
+}
+
+class _ZapCutDeviceSongsSheet extends StatefulWidget {
+  const _ZapCutDeviceSongsSheet();
+
+  @override
+  State<_ZapCutDeviceSongsSheet> createState() => _ZapCutDeviceSongsSheetState();
+}
+
+class _ZapCutDeviceSongsSheetState extends State<_ZapCutDeviceSongsSheet> {
+  List<_ZapCutAudioTrack> _songs = [];
+  bool _loading = true;
+  String _search = '';
+  String _filter = 'All'; // All | Hindi | Saved
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final list = await _ZapCutLocalAudioScanner.scanSongs();
+    if (!mounted) return;
+    setState(() {
+      _songs = list;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _songs.where((s) {
+      final tabOk = _filter == 'All' ||
+          (_filter == 'Hindi' && s.isHindi) ||
+          (_filter == 'Saved' && !s.isHindi);
+      final qOk = _search.trim().isEmpty ||
+          s.title.toLowerCase().contains(_search.toLowerCase()) ||
+          s.artist.toLowerCase().contains(_search.toLowerCase());
+      return tabOk && qOk;
+    }).toList();
+
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.78,
+      child: Column(
+        children: [
+          const SizedBox(height: 10),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+                color: Colors.white24, borderRadius: BorderRadius.circular(4)),
+          ),
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text(
+              'Mobile Songs & Hindi Gaane',
+              style: TextStyle(
+                  color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: TextField(
+              style: const TextStyle(color: Colors.white),
+              onChanged: (v) => setState(() => _search = v),
+              decoration: InputDecoration(
+                hintText: 'Gana ya Hindi song search karein...',
+                hintStyle: const TextStyle(color: Colors.white54),
+                prefixIcon: const Icon(Icons.search, color: Colors.amber),
+                filled: true,
+                fillColor: const Color(0xFF212634),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: ['All', 'Hindi', 'Saved'].map((tab) {
+              final sel = _filter == tab;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: ChoiceChip(
+                  label: Text(tab),
+                  selected: sel,
+                  selectedColor: Colors.amber,
+                  onSelected: (_) => setState(() => _filter = tab),
+                ),
+              );
+            }).toList(),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(
+                    child: CircularProgressIndicator(color: Colors.amber))
+                : filtered.isEmpty
+                    ? const Center(
+                        child: Text('Koi gana nahi mila',
+                            style: TextStyle(color: Colors.white60)),
+                      )
+                    : ListView.builder(
+                        itemCount: filtered.length,
+                        itemBuilder: (ctx, i) {
+                          final song = filtered[i];
+                          return ListTile(
+                            leading:
+                                const Icon(Icons.music_note, color: Colors.amber),
+                            title: Text(song.title,
+                                style: const TextStyle(color: Colors.white)),
+                            subtitle: Text(
+                              song.artist,
+                              style: const TextStyle(
+                                  color: Colors.white54, fontSize: 12),
+                            ),
+                            trailing: const Icon(Icons.add_circle_outline,
+                                color: Colors.amber),
+                            onTap: () => Navigator.pop(context, song),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
