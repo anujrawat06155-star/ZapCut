@@ -143,6 +143,7 @@ class _ZapCutAudioTrack {
   final bool isHindi;
   final Duration duration;
   final Duration startOffset;
+  final double volumePercent;
 
   const _ZapCutAudioTrack({
     required this.id,
@@ -152,6 +153,7 @@ class _ZapCutAudioTrack {
     required this.isHindi,
     required this.duration,
     this.startOffset = Duration.zero,
+    this.volumePercent = 100.0,
   });
 
   _ZapCutAudioTrack copyWith({
@@ -162,6 +164,7 @@ class _ZapCutAudioTrack {
     bool? isHindi,
     Duration? duration,
     Duration? startOffset,
+    double? volumePercent,
   }) {
     return _ZapCutAudioTrack(
       id: id ?? this.id,
@@ -171,6 +174,7 @@ class _ZapCutAudioTrack {
       isHindi: isHindi ?? this.isHindi,
       duration: duration ?? this.duration,
       startOffset: startOffset ?? this.startOffset,
+      volumePercent: volumePercent ?? this.volumePercent,
     );
   }
 }
@@ -474,14 +478,15 @@ class _HomeScreenState extends State<HomeScreen> {
   File? _attachedAudioFile;
   String? _selectedAudioLabel;
   bool _isAudioPlaying = false;
-  final double _bgMusicVolumePercent = 100.0;
+  double _bgMusicVolumePercent = 100.0;
   bool _isRecordingMic = false;
   int _countdownSec = 0;
   Timer? _countdownTimer;
 
-  // Multi-track audio list shown as timeline audio bars
+  // Multi-track audio list shown as InShot-style waveform bars
   final List<_ZapCutAudioTrack> _addedAudioTracks = [];
   String? _selectedAudioTrackId;
+  bool _showAudioTrackToolbar = false;
 
   File? _photoFile;
   final int _photoFilterIndex = 0;
@@ -816,6 +821,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool get _isCurrentClipMuted => _currentSegment?.isMuted ?? false;
 
+  _ZapCutAudioTrack? get _selectedAudioTrack {
+    if (_selectedAudioTrackId == null) return null;
+    for (final t in _addedAudioTracks) {
+      if (t.id == _selectedAudioTrackId) return t;
+    }
+    return null;
+  }
+
   double get _totalTimelineMs {
     double sum = 0;
     for (final s in _segments) {
@@ -838,6 +851,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final track = chosen.copyWith(
       id: 'track_${DateTime.now().microsecondsSinceEpoch}',
       startOffset: Duration(milliseconds: _cursorMs.round()),
+      volumePercent: _bgMusicVolumePercent,
     );
 
     setState(() {
@@ -909,6 +923,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _addedAudioTracks.removeWhere((t) => t.id == _selectedAudioTrackId);
       _selectedAudioTrackId =
           _addedAudioTracks.isNotEmpty ? _addedAudioTracks.first.id : null;
+      if (_addedAudioTracks.isEmpty) {
+        _showAudioTrackToolbar = false;
+      }
     });
   }
 
@@ -1744,6 +1761,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _selectedSegmentIndex = index;
       _cursorMs = startGlobal;
+      _showAudioTrackToolbar = false;
     });
     await _ensureControllerForSegment(index, seekLocalMs: seg.startMs);
   }
@@ -1884,6 +1902,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _selectedAudioLabel = null;
       _addedAudioTracks.clear();
       _selectedAudioTrackId = null;
+      _showAudioTrackToolbar = false;
       _isAudioPlaying = false;
     });
   }
@@ -2756,7 +2775,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Strictly 3 clean options when Audio is clicked: My Music | Hindi Song | English Song
+  // Strictly 3 clean tabs on top: My Music | Hindi Song | English Song, with options directly below
   Widget _buildInShotStyleAudioDrawer() {
     const tabs = ['My Music', 'Hindi Song', 'English Song'];
     final quickList = _audioSubTab == 'Hindi Song'
@@ -2848,7 +2867,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Expanded(
                 child: SizedBox(
-                  height: 46,
+                  height: 44,
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     itemCount: quickList.length,
@@ -2924,6 +2943,104 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
       ],
+    );
+  }
+
+  Widget _buildSelectedAudioTrackToolbar() {
+    final track = _selectedAudioTrack;
+    if (track == null || !_showAudioTrackToolbar) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: const BoxDecoration(
+        color: Color(0xFF14161D),
+        border: Border(top: BorderSide(color: Colors.white12)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.music_note, color: Color(0xFF9B72FF), size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${track.title} • Vol ${track.volumePercent.round()}%',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: _splitSelectedAudioTrack,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.vertical_split, color: Colors.amber, size: 15),
+                      SizedBox(width: 3),
+                      Text('Split',
+                          style: TextStyle(
+                              color: Colors.amber,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: _deleteSelectedAudioTrack,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.delete_outline,
+                          color: Colors.redAccent, size: 15),
+                      SizedBox(width: 2),
+                      Text('Delete',
+                          style: TextStyle(
+                              color: Colors.redAccent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => setState(() => _showAudioTrackToolbar = false),
+                icon: const Icon(Icons.close, color: Colors.white54, size: 16),
+              ),
+            ],
+          ),
+          Slider(
+            value: track.volumePercent.clamp(0.0, 200.0),
+            min: 0.0,
+            max: 200.0,
+            activeColor: const Color(0xFF9B72FF),
+            onChanged: (v) async {
+              final idx =
+                  _addedAudioTracks.indexWhere((t) => t.id == track.id);
+              if (idx == -1) return;
+              setState(() {
+                _addedAudioTracks[idx] = track.copyWith(volumePercent: v);
+                _bgMusicVolumePercent = v;
+              });
+              await _audioPlayer.setVolume((v / 100.0).clamp(0.0, 1.0));
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -3493,7 +3610,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildTopToolsBar() {
     return Container(
-      height: 60,
+      height: 56,
       decoration: const BoxDecoration(
         color: Color(0xFF0E1015),
         border: Border(top: BorderSide(color: Colors.white12)),
@@ -3517,6 +3634,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 return;
               }
               setState(() {
+                _showAudioTrackToolbar = false;
                 if (_activeTool == tool.id && _showToolDrawer) {
                   _showToolDrawer = false;
                 } else {
@@ -3526,8 +3644,8 @@ class _HomeScreenState extends State<HomeScreen> {
               });
             },
             child: Container(
-              width: 62,
-              margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+              width: 60,
+              margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
               decoration: BoxDecoration(
                 color:
                     active ? color.withValues(alpha: 0.18) : Colors.transparent,
@@ -3537,14 +3655,14 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(tool.icon, size: 20, color: active ? color : Colors.white),
+                  Icon(tool.icon, size: 19, color: active ? color : Colors.white),
                   const SizedBox(height: 2),
                   Text(
                     tool.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 9.5,
                       color: active ? Colors.amber : Colors.white70,
                       fontWeight: active ? FontWeight.bold : FontWeight.normal,
                     ),
@@ -3595,7 +3713,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return SizedBox(
       width: trackWidth,
-      height: 16,
+      height: 14,
       child: Stack(
         children: List.generate(tickCount, (i) {
           final sec = i * 2;
@@ -3608,13 +3726,13 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(width: 1, height: 6, color: Colors.white38),
+                Container(width: 1, height: 5, color: Colors.white38),
                 const SizedBox(width: 2),
                 Text(
                   _formatRulerSec(sec * 1000.0),
                   style: const TextStyle(
                     color: Colors.white54,
-                    fontSize: 9.5,
+                    fontSize: 9,
                   ),
                 ),
               ],
@@ -3625,20 +3743,21 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Slim Mute Clip badge matching patli clip height (42px)
   Widget _buildMovingMuteClipBadge() {
     return GestureDetector(
       onTap: _toggleMuteCurrentClip,
       child: Container(
         key: const ValueKey('moving_mute_clip_badge'),
-        width: 48,
-        height: 60,
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+        width: 46,
+        height: 42,
+        margin: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         decoration: BoxDecoration(
           color: _isCurrentClipMuted
               ? Colors.amber.withValues(alpha: 0.14)
               : const Color(0xFF1A1E29),
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(5),
           border: Border.all(
             color: _isCurrentClipMuted ? Colors.amber : Colors.white24,
             width: 1.0,
@@ -3650,16 +3769,16 @@ class _HomeScreenState extends State<HomeScreen> {
             Icon(
               _isCurrentClipMuted ? Icons.volume_off : Icons.volume_up,
               color: _isCurrentClipMuted ? Colors.amber : Colors.white70,
-              size: 16,
+              size: 14,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 1),
             Text(
               'Mute Clip',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: _isCurrentClipMuted ? Colors.amber : Colors.white70,
-                fontSize: 8.5,
+                fontSize: 8,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -3669,89 +3788,93 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // InShot-style timeline audio strip with quick Split & Delete on selected audio track
+  Widget _buildAudioWaveformBars(int barCount, {double height = 14}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: List.generate(barCount, (i) {
+        final hFactor = 0.28 + 0.72 * (0.5 + 0.5 * math.sin(i * 0.85));
+        return Container(
+          width: 2,
+          height: (height * hFactor).clamp(4.0, height),
+          margin: const EdgeInsets.only(right: 1.5),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(1),
+          ),
+        );
+      }),
+    );
+  }
+
+  // InShot-style purple waveform audio strip on the timeline
   Widget _buildTimelineAudioStrip(double pxPerSec) {
     if (_addedAudioTracks.isEmpty) return const SizedBox.shrink();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(
-        color: const Color(0xFF181B26),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.white12),
+        color: const Color(0xFF131620),
+        borderRadius: BorderRadius.circular(5),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _addedAudioTracks.map((tr) {
-                  final sel = tr.id == _selectedAudioTrackId;
-                  final w = math.max(
-                    86.0,
-                    ((tr.duration.inMilliseconds / 1000.0) * pxPerSec)
-                        .clamp(86.0, 260.0),
-                  );
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedAudioTrackId = tr.id),
-                    child: Container(
-                      width: w,
-                      height: 28,
-                      margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      decoration: BoxDecoration(
-                        color: sel
-                            ? const Color(0xFF7B4BFF)
-                            : const Color(0xFF5637B8),
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(
-                          color: sel ? Colors.amber : Colors.white24,
-                          width: sel ? 1.5 : 1.0,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.music_note,
-                              color: Colors.white, size: 13),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              tr.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: _addedAudioTracks.map((tr) {
+            final sel = tr.id == _selectedAudioTrackId;
+            final w = math.max(
+              130.0,
+              ((tr.duration.inMilliseconds / 1000.0) * pxPerSec)
+                  .clamp(130.0, 280.0),
+            );
+            return GestureDetector(
+              onTap: () => setState(() {
+                _selectedAudioTrackId = tr.id;
+                _showAudioTrackToolbar = true;
+                _showToolDrawer = false;
+              }),
+              child: Container(
+                width: w,
+                height: 26,
+                margin: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  color: sel
+                      ? const Color(0xFF7B4BFF)
+                      : const Color(0xFF5D3BC4),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: sel ? Colors.white : Colors.white24,
+                    width: sel ? 1.5 : 1.0,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.music_note, color: Colors.white, size: 13),
+                    const SizedBox(width: 4),
+                    Text(
+                      tr.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  );
-                }).toList(),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: ClipRect(
+                        child: _buildAudioWaveformBars(28, height: 14),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-          InkWell(
-            onTap: _splitSelectedAudioTrack,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Icon(Icons.content_cut, color: Colors.amber, size: 15),
-            ),
-          ),
-          InkWell(
-            onTap: _deleteSelectedAudioTrack,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Icon(Icons.delete_outline,
-                  color: Colors.redAccent, size: 15),
-            ),
-          ),
-        ],
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -3762,11 +3885,11 @@ class _HomeScreenState extends State<HomeScreen> {
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
     const double pxPerSec = 92.0;
     final double clipsWidth = math.max(40.0, (totalMs / 1000.0) * pxPerSec);
-    const double muteBadgeWidth = 56.0;
+    const double muteBadgeWidth = 52.0;
 
     return Container(
       color: const Color(0xFF0E1015),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -3775,15 +3898,15 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               InkWell(
                 onTap: _addVideoClip,
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  width: 40,
-                  height: 40,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
                     color: const Color(0xFFFF3B30),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.add, color: Colors.white, size: 23),
+                  child: const Icon(Icons.add, color: Colors.white, size: 21),
                 ),
               ),
               const SizedBox(width: 8),
@@ -3830,7 +3953,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               unawaited(_controller?.pause());
                             },
                             child: Container(
-                              height: 88,
+                              height: 66,
                               clipBehavior: Clip.hardEdge,
                               decoration: BoxDecoration(
                                 color: const Color(0xFF141720),
@@ -3840,14 +3963,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 children: [
                                   Positioned(
                                     left: trackLeft,
-                                    top: 4,
+                                    top: 3,
                                     bottom: 2,
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
                                         SizedBox(
-                                          height: 62,
+                                          height: 42,
                                           child: Row(
                                             children: [
                                               _buildMovingMuteClipBadge(),
@@ -3904,7 +4027,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                             ? Colors.amber
                                                             : Colors.white24,
                                                         width:
-                                                            isSelected ? 1.8 : 1.0,
+                                                            isSelected ? 1.6 : 1.0,
                                                       ),
                                                     ),
                                                     child: Stack(
@@ -3925,7 +4048,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                                         horizontal:
                                                                             2,
                                                                         vertical:
-                                                                            4),
+                                                                            3),
                                                                 decoration:
                                                                     BoxDecoration(
                                                                   color: Colors
@@ -3938,7 +4061,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                                 child: const Icon(
                                                                   Icons
                                                                       .unfold_more,
-                                                                  size: 11,
+                                                                  size: 10,
                                                                   color: Colors
                                                                       .white70,
                                                                 ),
@@ -3984,7 +4107,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           if (_segments.isNotEmpty) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -3992,12 +4115,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   _formatClock(clampedCursor),
                   style: const TextStyle(
                       color: Colors.amber,
-                      fontSize: 10.5,
+                      fontSize: 10,
                       fontWeight: FontWeight.bold),
                 ),
                 Text(
                   _formatClock(totalMs),
-                  style: const TextStyle(color: Colors.white70, fontSize: 10.5),
+                  style: const TextStyle(color: Colors.white70, fontSize: 10),
                 ),
               ],
             ),
@@ -4195,6 +4318,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
+          _buildSelectedAudioTrackToolbar(),
           _buildToolDrawer(),
           _buildTopToolsBar(),
           _buildBottomTimelineRow(),
@@ -4591,7 +4715,6 @@ class _ZapCutDeviceSongsSheetState extends State<_ZapCutDeviceSongsSheet> {
           s.artist.toLowerCase().contains(query);
     }).toList();
 
-    // If user searches any custom song name not yet in list, show matching/custom song option immediately
     if (query.isNotEmpty && filtered.isEmpty) {
       filtered = [
         _ZapCutAudioTrack(
