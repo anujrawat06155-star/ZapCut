@@ -165,22 +165,32 @@ class _ZapCutLocalAudioScanner {
     '.flac',
     '.opus',
     '.amr',
+    '.3gp',
   ];
 
   static Future<List<_ZapCutAudioTrack>> scanAllLocalAudio() async {
     final List<_ZapCutAudioTrack> found = [];
     final Set<String> seenPaths = {};
 
-    const List<String> folders = [
+    final List<String> folders = [
       '/storage/emulated/0/Download',
       '/storage/emulated/0/Music',
       '/storage/emulated/0/Recordings',
       '/storage/emulated/0/Audio',
       '/storage/emulated/0/Ringtones',
       '/storage/emulated/0/Notifications',
+      '/storage/emulated/0/Alarms',
       '/storage/emulated/0/MIUI/sound_recorder',
       '/storage/emulated/0/Sounds',
+      '/storage/emulated/0/Android/media',
     ];
+
+    try {
+      final appDoc = await getApplicationDocumentsDirectory();
+      final extDir = await getExternalStorageDirectory();
+      if (extDir != null) folders.add(extDir.path);
+      folders.add(appDoc.path);
+    } catch (_) {}
 
     int counter = 0;
     for (final folderPath in folders) {
@@ -203,7 +213,8 @@ class _ZapCutLocalAudioScanner {
           String label = 'My Music • Audio';
           if (lower.contains('record') ||
               lower.contains('voice') ||
-              lower.contains('call')) {
+              lower.contains('call') ||
+              lower.contains('aud')) {
             label = 'My Music • Recording';
           } else if (lower.contains('ringtone') ||
               lower.contains('alarm') ||
@@ -221,7 +232,7 @@ class _ZapCutLocalAudioScanner {
               artist: label,
               category: 'My Music',
               filePath: entity.path,
-              duration: const Duration(minutes: 3, seconds: 30),
+              duration: const Duration(minutes: 1, seconds: 0),
             ),
           );
         }
@@ -292,10 +303,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isSaving = false;
   String _exportStatusText = '';
 
-  // Audio Sub-Mode state (isolated from Main Video Mode)
+  // Audio Sub-Mode state
   bool _isInAudioMode = false;
   String _activeAudioSubTool = '';
-  String _audioTab = 'Music';
+  String _audioTab = 'My Music';
   String? _playingTrackId;
   bool _isAudioPlaying = false;
   double _bgMusicVolumePercent = 100.0;
@@ -306,7 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<_ZapCutAudioTrack> _addedAudioTracks = [];
   String? _selectedAudioTrackId;
 
-  // Main Video Tool states (isolated from Audio Sub-Mode)
+  // Main Video Tool states
   double _volumePercent = 200.0;
   double _playbackSpeed = 1.0;
   int _selectedBgIndex = 0;
@@ -508,7 +519,6 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
-  // 29 Main ZapCut Video Tools (shown ONLY when _isInAudioMode == false)
   static const List<_ToolButtonSpec> _mainVideoTools = [
     _ToolButtonSpec(
         id: 'Canvas',
@@ -657,7 +667,6 @@ class _HomeScreenState extends State<HomeScreen> {
         accentColor: Colors.greenAccent),
   ];
 
-  // 20 Audio Sub-Mode Tools (shown ONLY when _isInAudioMode == true)
   static const List<_ToolButtonSpec> _audioModeTools = [
     _ToolButtonSpec(
         id: 'Music',
@@ -793,6 +802,26 @@ class _HomeScreenState extends State<HomeScreen> {
     return _addedAudioTracks.isNotEmpty ? _addedAudioTracks.last : null;
   }
 
+  // Finds the audio track that lies under the current timeline cursor (_cursorMs)
+  int _findAudioTrackIndexAtCursor() {
+    if (_addedAudioTracks.isEmpty) return -1;
+    final cMs = _cursorMs.round();
+    for (int i = 0; i < _addedAudioTracks.length; i++) {
+      final tr = _addedAudioTracks[i];
+      final start = tr.startOffset.inMilliseconds;
+      final end = start + tr.duration.inMilliseconds;
+      if (cMs >= start && cMs <= end) {
+        return i;
+      }
+    }
+    if (_selectedAudioTrackId != null) {
+      final selIdx =
+          _addedAudioTracks.indexWhere((t) => t.id == _selectedAudioTrackId);
+      if (selIdx != -1) return selIdx;
+    }
+    return _addedAudioTracks.length - 1;
+  }
+
   double get _totalTimelineMs {
     double sum = 0;
     for (final s in _segments) {
@@ -809,16 +838,15 @@ class _HomeScreenState extends State<HomeScreen> {
   double _effectiveSpeed() => _playbackSpeed.clamp(0.25, 4.0).toDouble();
 
   void _updateSelectedTrack(_ZapCutAudioTrack Function(_ZapCutAudioTrack) fn) {
-    final track = _selectedAudioTrack;
-    if (track == null) return;
-    final idx = _addedAudioTracks.indexWhere((t) => t.id == track.id);
+    final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
     setState(() {
-      _addedAudioTracks[idx] = fn(track);
+      _selectedAudioTrackId = _addedAudioTracks[idx].id;
+      _addedAudioTracks[idx] = fn(_addedAudioTracks[idx]);
     });
   }
 
-  void _enterAudioSubMode({String initialTab = 'Music'}) {
+  void _enterAudioSubMode({String initialTab = 'My Music'}) {
     setState(() {
       _isInAudioMode = true;
       _activeAudioSubTool = '';
@@ -852,15 +880,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     try {
-      if (track.filePath != null &&
-          track.filePath!.isNotEmpty &&
-          File(track.filePath!).existsSync()) {
-        await _audioPlayer.play(
-          DeviceFileSource(track.filePath!),
-          position: position ?? Duration.zero,
-        );
-        return true;
-      } else if (track.assetPath != null && track.assetPath!.isNotEmpty) {
+      if (track.filePath != null && track.filePath!.isNotEmpty) {
+        final f = File(track.filePath!);
+        if (await f.exists()) {
+          await _audioPlayer.play(
+            DeviceFileSource(track.filePath!),
+            position: position ?? Duration.zero,
+          );
+          return true;
+        }
+      }
+      if (track.assetPath != null && track.assetPath!.isNotEmpty) {
         await _audioPlayer.play(
           AssetSource(track.assetPath!),
           position: position ?? Duration.zero,
@@ -872,8 +902,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _syncAudioWithTimeline({required bool shouldPlay}) async {
-    final activeTrack = _selectedAudioTrack;
-    if (activeTrack == null) return;
+    final idx = _findAudioTrackIndexAtCursor();
+    if (idx == -1) return;
+    final activeTrack = _addedAudioTracks[idx];
 
     if (shouldPlay) {
       final offsetMs = (_cursorMs - activeTrack.startOffset.inMilliseconds)
@@ -885,6 +916,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (mounted) {
         setState(() {
+          _selectedAudioTrackId = activeTrack.id;
           _isAudioPlaying = started;
           _playingTrackId = started ? activeTrack.id : null;
         });
@@ -925,13 +957,10 @@ class _HomeScreenState extends State<HomeScreen> {
         _playingTrackId = null;
         _isAudioPlaying = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${track.title} bajane ke liye My Music ya Files se gaana chunein.',
-          ),
-        ),
-      );
+      final picked = await _pickPhoneAudioFileAndReturnTrack();
+      if (picked != null && mounted) {
+        await _playFullTrack(picked, position: Duration.zero);
+      }
     }
   }
 
@@ -945,6 +974,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() {
       _isInAudioMode = true;
+      _activeAudioSubTool = '';
       _addedAudioTracks.add(track);
       _selectedAudioTrackId = track.id;
       _showToolDrawer = false;
@@ -998,17 +1028,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<_ZapCutAudioTrack?> _pickPhoneAudioFileAndReturnTrack() async {
     try {
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: [
-          'mp3',
-          'm4a',
-          'wav',
-          'aac',
-          'ogg',
-          'flac',
-          'opus',
-          'amr'
-        ],
+        type: FileType.audio,
         allowMultiple: false,
       );
       if (result == null || result.files.isEmpty) return null;
@@ -1023,7 +1043,7 @@ class _HomeScreenState extends State<HomeScreen> {
         artist: 'My Music',
         category: 'My Music',
         filePath: path,
-        duration: const Duration(minutes: 3, seconds: 30),
+        duration: const Duration(minutes: 1, seconds: 0),
         startOffset: Duration(milliseconds: _cursorMs.round()),
         volumePercent: _bgMusicVolumePercent,
       );
@@ -1077,43 +1097,54 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _activeAudioSubTool = '');
   }
 
+  // Splits the audio clip under the timeline cursor at the exact cursor position
   void _splitSelectedAudioTrack() {
-    final track = _selectedAudioTrack;
-    if (track == null) return;
-    final idx = _addedAudioTracks.indexWhere((t) => t.id == track.id);
+    final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
+    final track = _addedAudioTracks[idx];
 
     final cursorDur = Duration(milliseconds: _cursorMs.round());
+    final startDur = track.startOffset;
     final endDur = track.startOffset + track.duration;
 
-    final splitPoint = (cursorDur > track.startOffset && cursorDur < endDur)
-        ? cursorDur
-        : track.startOffset + (track.duration ~/ 2);
+    final Duration splitPoint;
+    if (cursorDur > startDur + const Duration(milliseconds: 150) &&
+        cursorDur < endDur - const Duration(milliseconds: 150)) {
+      splitPoint = cursorDur;
+    } else {
+      splitPoint = startDur + (track.duration ~/ 2);
+    }
+
+    final leftDur = splitPoint - startDur;
+    final rightDur = endDur - splitPoint;
+    if (leftDur.inMilliseconds < 100 || rightDur.inMilliseconds < 100) return;
 
     final left = track.copyWith(
-      id: '${track.id}_L',
-      duration: splitPoint - track.startOffset,
+      id: '${track.id}_L_${DateTime.now().microsecondsSinceEpoch}',
+      duration: leftDur,
     );
     final right = track.copyWith(
-      id: '${track.id}_R_${DateTime.now().millisecondsSinceEpoch}',
+      id: '${track.id}_R_${DateTime.now().microsecondsSinceEpoch}',
       startOffset: splitPoint,
-      duration: endDur - splitPoint,
+      duration: rightDur,
     );
 
     setState(() {
       _addedAudioTracks.removeAt(idx);
       _addedAudioTracks.insertAll(idx, [left, right]);
       _selectedAudioTrackId = right.id;
+      _activeAudioSubTool = '';
     });
   }
 
   void _deleteSelectedAudioTrack() {
-    final track = _selectedAudioTrack;
-    if (track == null) return;
+    final idx = _findAudioTrackIndexAtCursor();
+    if (idx == -1) return;
     setState(() {
-      _addedAudioTracks.removeWhere((t) => t.id == track.id);
+      _addedAudioTracks.removeAt(idx);
       _selectedAudioTrackId =
           _addedAudioTracks.isNotEmpty ? _addedAudioTracks.last.id : null;
+      _activeAudioSubTool = '';
       if (_addedAudioTracks.isEmpty) {
         _isAudioPlaying = false;
         _playingTrackId = null;
@@ -1125,23 +1156,23 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _duplicateOrCopySelectedAudioTrack({required bool isCopy}) {
-    final track = _selectedAudioTrack;
-    if (track == null) return;
+    final idx = _findAudioTrackIndexAtCursor();
+    if (idx == -1) return;
+    final track = _addedAudioTracks[idx];
     final tag = isCopy ? 'copy' : 'dup';
     final copy = track.copyWith(
       id: '${tag}_${DateTime.now().microsecondsSinceEpoch}',
       title: isCopy ? '${track.title} (Copy)' : track.title,
-      startOffset: track.startOffset + const Duration(seconds: 2),
+      startOffset: track.startOffset + track.duration,
     );
     setState(() {
       _addedAudioTracks.add(copy);
       _selectedAudioTrackId = copy.id;
+      _activeAudioSubTool = '';
     });
   }
 
   void _moveSelectedTrackToCursor() {
-    final track = _selectedAudioTrack;
-    if (track == null) return;
     _updateSelectedTrack(
       (t) => t.copyWith(startOffset: Duration(milliseconds: _cursorMs.round())),
     );
@@ -1160,13 +1191,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _toggleLoopSelectedAudioTrack() {
-    final track = _selectedAudioTrack;
-    if (track == null) return;
-    final idx = _addedAudioTracks.indexWhere((t) => t.id == track.id);
+    final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
+    final track = _addedAudioTracks[idx];
     final nextLoop = !track.loop;
     setState(() {
+      _selectedAudioTrackId = track.id;
       _addedAudioTracks[idx] = track.copyWith(loop: nextLoop);
+      _activeAudioSubTool = '';
     });
     unawaited(_audioPlayer
         .setReleaseMode(nextLoop ? ReleaseMode.loop : ReleaseMode.stop));
@@ -2945,14 +2977,21 @@ class _HomeScreenState extends State<HomeScreen> {
   void _handleAudioModeToolTap(String id) {
     switch (id) {
       case 'Music':
-        setState(() => _audioTab = 'Music');
+        setState(() {
+          _audioTab = 'Music';
+          _activeAudioSubTool = '';
+        });
         unawaited(_openAudioScreen(startTab: 'Music'));
         return;
       case 'Effects':
-        setState(() => _audioTab = 'Music');
+        setState(() {
+          _audioTab = 'Music';
+          _activeAudioSubTool = '';
+        });
         unawaited(_openAudioScreen(startTab: 'Music'));
         return;
       case 'Record':
+        setState(() => _activeAudioSubTool = '');
         unawaited(_pickPhoneAudioFileAndReturnTrack().then((t) {
           if (t != null) unawaited(_addTrackToTimeline(t));
         }));
@@ -2973,6 +3012,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _toggleLoopSelectedAudioTrack();
         return;
       case 'Pic Voice':
+        setState(() => _activeAudioSubTool = '');
         unawaited(_pickPicVoiceFromVideo());
         return;
       default:
@@ -2986,30 +3026,42 @@ class _HomeScreenState extends State<HomeScreen> {
     switch (id) {
       case 'Split':
       case 'Precut':
+        setState(() => _showToolDrawer = false);
         unawaited(_splitAtCursor());
         return;
       case 'Delete':
+        setState(() => _showToolDrawer = false);
         unawaited(_deleteSelectedSegment());
         return;
       case 'Audio':
-        _enterAudioSubMode(initialTab: _audioTab);
+        _enterAudioSubMode(initialTab: 'My Music');
         return;
       case 'Duplicate':
+        setState(() => _showToolDrawer = false);
         _duplicateSelectedClip();
         return;
       case 'Rotate':
-        setState(() => _quarterTurns = (_quarterTurns + 1) % 4);
+        setState(() {
+          _showToolDrawer = false;
+          _quarterTurns = (_quarterTurns + 1) % 4;
+        });
         return;
       case 'Freeze':
+        setState(() => _showToolDrawer = false);
         unawaited(_captureOrFreezeFrame(asFreezeClip: true));
         return;
       case 'Capture':
+        setState(() => _showToolDrawer = false);
         unawaited(_captureOrFreezeFrame(asFreezeClip: false));
         return;
       case 'Reverse':
-        setState(() => _isReversed = !_isReversed);
+        setState(() {
+          _showToolDrawer = false;
+          _isReversed = !_isReversed;
+        });
         return;
       case 'Switch':
+        setState(() => _showToolDrawer = false);
         _switchClipPosition();
         return;
       default:
@@ -3273,85 +3325,105 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Audio track strip positioned smoothly along timeline so the center cursor splits exact audio clips
   Widget _buildTimelineAudioStrip(double pxPerSec) {
     if (_addedAudioTracks.isEmpty) return const SizedBox.shrink();
+    final cursorSec = _cursorMs / 1000.0;
 
     return Container(
+      height: 30,
       margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
         color: const Color(0xFF131620),
         borderRadius: BorderRadius.circular(5),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: _addedAudioTracks.map((tr) {
-            final sel = tr.id == _selectedAudioTrackId;
-            final w = math.max(
-              150.0,
-              ((tr.duration.inMilliseconds / 1000.0) * pxPerSec)
-                  .clamp(150.0, 290.0),
-            );
-            return GestureDetector(
-              onTap: () => setState(() {
-                _selectedAudioTrackId = tr.id;
-                _isInAudioMode = true;
-                _showToolDrawer = false;
-              }),
-              onHorizontalDragUpdate: (details) {
-                final idx =
-                    _addedAudioTracks.indexWhere((item) => item.id == tr.id);
-                if (idx == -1) return;
-                final deltaMs = ((details.delta.dx / pxPerSec) * 1000.0).round();
-                final nextOffsetMs = (tr.startOffset.inMilliseconds + deltaMs)
-                    .clamp(0, _totalTimelineMs.round());
-                setState(() {
-                  _addedAudioTracks[idx] = tr.copyWith(
-                    startOffset: Duration(milliseconds: nextOffsetMs),
-                  );
-                });
-              },
-              child: Container(
-                width: w,
-                height: 26,
-                margin: const EdgeInsets.only(right: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                decoration: BoxDecoration(
-                  color:
-                      sel ? const Color(0xFF7B4BFF) : const Color(0xFF5D3BC4),
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(
-                    color: sel ? Colors.white : Colors.white24,
-                    width: sel ? 1.5 : 1.0,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final halfWidth = constraints.maxWidth / 2;
+          return Stack(
+            children: [
+              ..._addedAudioTracks.map((tr) {
+                final startSec = tr.startOffset.inMilliseconds / 1000.0;
+                final durSec = tr.duration.inMilliseconds / 1000.0;
+                final leftPx = halfWidth + ((startSec - cursorSec) * pxPerSec);
+                final w = math.max(96.0, durSec * pxPerSec);
+                final sel = tr.id == _selectedAudioTrackId;
+
+                return Positioned(
+                  left: leftPx,
+                  top: 2,
+                  child: GestureDetector(
+                    onTap: () => setState(() {
+                      _selectedAudioTrackId = tr.id;
+                      _isInAudioMode = true;
+                      _showToolDrawer = false;
+                    }),
+                    onHorizontalDragUpdate: (details) {
+                      final idx = _addedAudioTracks
+                          .indexWhere((item) => item.id == tr.id);
+                      if (idx == -1) return;
+                      final deltaMs =
+                          ((details.delta.dx / pxPerSec) * 1000.0).round();
+                      final nextOffsetMs = (tr.startOffset.inMilliseconds + deltaMs)
+                          .clamp(0, math.max(0, _totalTimelineMs.round()));
+                      setState(() {
+                        _selectedAudioTrackId = tr.id;
+                        _addedAudioTracks[idx] = tr.copyWith(
+                          startOffset: Duration(milliseconds: nextOffsetMs),
+                        );
+                      });
+                    },
+                    child: Container(
+                      width: w,
+                      height: 26,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: sel
+                            ? const Color(0xFF7B4BFF)
+                            : const Color(0xFF5D3BC4),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(
+                          color: sel ? Colors.white : Colors.white24,
+                          width: sel ? 1.5 : 1.0,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.music_note,
+                              color: Colors.white, size: 13),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              tr.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          _buildAudioWaveformBars(16, height: 13),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.music_note, color: Colors.white, size: 13),
-                    const SizedBox(width: 4),
-                    Text(
-                      tr.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: ClipRect(
-                        child: _buildAudioWaveformBars(28, height: 14),
-                      ),
-                    ),
-                  ],
+                );
+              }),
+              Positioned(
+                left: (halfWidth - 1.25).toDouble(),
+                top: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: Container(width: 2.5, color: Colors.amber),
                 ),
               ),
-            );
-          }).toList(),
-        ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -4099,15 +4171,23 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
                   }),
                   icon: const Icon(Icons.search, color: Colors.white, size: 22),
                 ),
-                TextButton(
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.amber,
+                    foregroundColor: Colors.black,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  ),
                   onPressed: () async {
                     final picked = await widget.onPickFromFiles();
                     if (picked != null && context.mounted) {
                       Navigator.pop(context, picked);
                     }
                   },
-                  child: const Text('Files',
-                      style: TextStyle(color: Colors.amber, fontSize: 12)),
+                  icon: const Icon(Icons.folder_open, size: 15),
+                  label: const Text('Browse',
+                      style:
+                          TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
               ],
             ),
@@ -4141,18 +4221,18 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              _activeTab == 'My Music'
-                                  ? 'Phone mein downloaded songs ya recordings nahi dikh rahe.'
-                                  : 'Is tab mein koi song nahi mila.',
-                              style: const TextStyle(
-                                  color: Colors.white54, fontSize: 12.5),
+                            const Text(
+                              'Phone ke sabhi songs, ringtones aur recordings chunein:',
+                              style: TextStyle(
+                                  color: Colors.white70, fontSize: 12.5),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 12),
                             ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.amber,
                                 foregroundColor: Colors.black,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 10),
                               ),
                               onPressed: () async {
                                 final picked = await widget.onPickFromFiles();
@@ -4160,8 +4240,11 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
                                   Navigator.pop(context, picked);
                                 }
                               },
-                              icon: const Icon(Icons.folder_open, size: 18),
-                              label: const Text('Files Se Song Chunein'),
+                              icon: const Icon(Icons.library_music, size: 18),
+                              label: const Text(
+                                'Mobile Audio Files Kholein',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
                             ),
                           ],
                         ),
