@@ -159,9 +159,13 @@ class _ZapCutLocalAudioScanner {
           final title = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
 
           String label = 'Downloaded / Local Audio';
-          if (lower.contains('record') || lower.contains('voice') || lower.contains('call')) {
+          if (lower.contains('record') ||
+              lower.contains('voice') ||
+              lower.contains('call')) {
             label = 'Recording • My Music';
-          } else if (lower.contains('ringtone') || lower.contains('alarm') || lower.contains('notif')) {
+          } else if (lower.contains('ringtone') ||
+              lower.contains('alarm') ||
+              lower.contains('notif')) {
             label = 'Ringtone • My Music';
           } else if (lower.contains('download')) {
             label = 'Download • My Music';
@@ -256,7 +260,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _selectedAudioTrackId;
   bool _showAudioTrackToolbar = false;
 
-  // Video settings
+  // Video visual settings
   double _volumePercent = 200.0;
   double _playbackSpeed = 1.0;
   int _selectedBgIndex = 0;
@@ -267,7 +271,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String _activeTool = 'Audio';
   bool _showToolDrawer = false;
 
-  // Photo & Collage
+  // Photo & Collage state
   File? _photoFile;
   double _photoBrightness = 0.0;
   int _photoQuarterTurns = 0;
@@ -281,36 +285,74 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isSavingCollage = false;
 
   static const List<_RatioOption> _allRatios = [
-    _RatioOption(label: '9:16', shortTag: '9:16', ratio: 9 / 16, exportWidth: 720, exportHeight: 1280),
-    _RatioOption(label: '16:9', shortTag: '16:9', ratio: 16 / 9, exportWidth: 1280, exportHeight: 720),
-    _RatioOption(label: '1:1', shortTag: '1:1', ratio: 1 / 1, exportWidth: 1080, exportHeight: 1080),
-    _RatioOption(label: '4:5', shortTag: '4:5', ratio: 4 / 5, exportWidth: 864, exportHeight: 1080),
+    _RatioOption(
+        label: '9:16',
+        shortTag: '9:16',
+        ratio: 9 / 16,
+        exportWidth: 720,
+        exportHeight: 1280),
+    _RatioOption(
+        label: '16:9',
+        shortTag: '16:9',
+        ratio: 16 / 9,
+        exportWidth: 1280,
+        exportHeight: 720),
+    _RatioOption(
+        label: '1:1',
+        shortTag: '1:1',
+        ratio: 1 / 1,
+        exportWidth: 1080,
+        exportHeight: 1080),
+    _RatioOption(
+        label: '4:5',
+        shortTag: '4:5',
+        ratio: 4 / 5,
+        exportWidth: 864,
+        exportHeight: 1080),
   ];
 
   static const List<_FilterPreset> _filters = [
     _FilterPreset(name: 'Clean', matrix: null),
     _FilterPreset(
       name: 'Warm Reel',
-      matrix: [1.26, 0.05, 0, 0, 10, 0, 1.08, 0, 0, 5, 0, 0, 0.86, 0, -5, 0, 0, 0, 1, 0],
+      matrix: [
+        1.26, 0.05, 0, 0, 10,
+        0, 1.08, 0, 0, 5,
+        0, 0, 0.86, 0, -5,
+        0, 0, 0, 1, 0
+      ],
     ),
     _FilterPreset(
       name: 'Crisp Pop',
-      matrix: [1.22, 0, 0, 0, 8, 0, 1.18, 0, 0, 8, 0, 0, 1.22, 0, 8, 0, 0, 0, 1, 0],
+      matrix: [
+        1.22, 0, 0, 0, 8,
+        0, 1.18, 0, 0, 8,
+        0, 0, 1.22, 0, 8,
+        0, 0, 0, 1, 0
+      ],
     ),
     _FilterPreset(
       name: 'Dramatic B&W',
-      matrix: [0.35, 0.35, 0.35, 0, -6, 0.35, 0.35, 0.35, 0, -6, 0.35, 0.35, 0.35, 0, -6, 0, 0, 0, 1, 0],
+      matrix: [
+        0.35, 0.35, 0.35, 0, -6,
+        0.35, 0.35, 0.35, 0, -6,
+        0.35, 0.35, 0.35, 0, -6,
+        0, 0, 0, 1, 0
+      ],
     ),
   ];
 
   static const List<_BackgroundPreset> _backgrounds = [
-    _BackgroundPreset(name: 'Dark', colors: [Color(0xFF0E1117), Color(0xFF1A202C)]),
-    _BackgroundPreset(name: 'Sunset', colors: [Color(0xFFFF512F), Color(0xFFDD2476)]),
-    _BackgroundPreset(name: 'Ocean', colors: [Color(0xFF1FA2FF), Color(0xFF12D8FA)]),
-    _BackgroundPreset(name: 'Violet', colors: [Color(0xFF833AB4), Color(0xFFFD1D1D)]),
+    _BackgroundPreset(
+        name: 'Dark', colors: [Color(0xFF0E1117), Color(0xFF1A202C)]),
+    _BackgroundPreset(
+        name: 'Sunset', colors: [Color(0xFFFF512F), Color(0xFFDD2476)]),
+    _BackgroundPreset(
+        name: 'Ocean', colors: [Color(0xFF1FA2FF), Color(0xFF12D8FA)]),
+    _BackgroundPreset(
+        name: 'Violet', colors: [Color(0xFF833AB4), Color(0xFFFD1D1D)]),
   ];
 
-  // Built-in English Songs + Ringtones for "Music" tab
   static const List<_ZapCutAudioTrack> _englishAndRingtoneSongs = [
     _ZapCutAudioTrack(
       id: 'eng_1',
@@ -349,7 +391,6 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
-  // Built-in Hindi Songs for "Hindi Song" tab
   static const List<_ZapCutAudioTrack> _hindiSongs = [
     _ZapCutAudioTrack(
       id: 'hin_1',
@@ -389,15 +430,51 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   static const List<_ToolButtonSpec> _topTools = [
-    _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split, accentColor: Colors.lightBlueAccent),
-    _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline, accentColor: Colors.redAccent),
-    _ToolButtonSpec(id: 'Audio', label: 'Audio', icon: Icons.music_note, accentColor: Colors.cyanAccent),
-    _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio, accentColor: Colors.amber),
-    _ToolButtonSpec(id: 'Filter', label: 'Filter', icon: Icons.filter_vintage, accentColor: Colors.pinkAccent),
-    _ToolButtonSpec(id: 'Volume', label: 'Volume', icon: Icons.volume_up, accentColor: Colors.greenAccent),
-    _ToolButtonSpec(id: 'Speed', label: 'Speed', icon: Icons.speed, accentColor: Colors.orangeAccent),
-    _ToolButtonSpec(id: 'Background', label: 'BG', icon: Icons.wallpaper, accentColor: Colors.amber),
-    _ToolButtonSpec(id: 'Rotate', label: 'Rotate', icon: Icons.rotate_90_degrees_cw, accentColor: Colors.orangeAccent),
+    _ToolButtonSpec(
+        id: 'Split',
+        label: 'Split',
+        icon: Icons.vertical_split,
+        accentColor: Colors.lightBlueAccent),
+    _ToolButtonSpec(
+        id: 'Delete',
+        label: 'Delete',
+        icon: Icons.delete_outline,
+        accentColor: Colors.redAccent),
+    _ToolButtonSpec(
+        id: 'Audio',
+        label: 'Audio',
+        icon: Icons.music_note,
+        accentColor: Colors.cyanAccent),
+    _ToolButtonSpec(
+        id: 'Canvas',
+        label: 'Canvas',
+        icon: Icons.aspect_ratio,
+        accentColor: Colors.amber),
+    _ToolButtonSpec(
+        id: 'Filter',
+        label: 'Filter',
+        icon: Icons.filter_vintage,
+        accentColor: Colors.pinkAccent),
+    _ToolButtonSpec(
+        id: 'Volume',
+        label: 'Volume',
+        icon: Icons.volume_up,
+        accentColor: Colors.greenAccent),
+    _ToolButtonSpec(
+        id: 'Speed',
+        label: 'Speed',
+        icon: Icons.speed,
+        accentColor: Colors.orangeAccent),
+    _ToolButtonSpec(
+        id: 'Background',
+        label: 'BG',
+        icon: Icons.wallpaper,
+        accentColor: Colors.amber),
+    _ToolButtonSpec(
+        id: 'Rotate',
+        label: 'Rotate',
+        icon: Icons.rotate_90_degrees_cw,
+        accentColor: Colors.orangeAccent),
   ];
 
   _RatioOption _selectedRatio = _allRatios.first;
@@ -447,7 +524,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   double _effectiveSpeed() => _playbackSpeed.clamp(0.25, 4.0).toDouble();
 
-  Future<void> _playFullTrack(_ZapCutAudioTrack track, {Duration? position}) async {
+  Future<void> _playFullTrack(_ZapCutAudioTrack track,
+      {Duration? position}) async {
     await _audioPlayer.stop();
     final vol = (track.volumePercent / 100.0).clamp(0.0, 1.0);
     await _audioPlayer.setVolume(vol > 0 ? vol : 1.0);
@@ -572,7 +650,16 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'flac', 'opus', 'amr'],
+        allowedExtensions: [
+          'mp3',
+          'm4a',
+          'wav',
+          'aac',
+          'ogg',
+          'flac',
+          'opus',
+          'amr'
+        ],
         allowMultiple: false,
       );
       if (result == null || result.files.isEmpty) return null;
@@ -598,7 +685,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _splitSelectedAudioTrack() {
     if (_selectedAudioTrackId == null) return;
-    final idx = _addedAudioTracks.indexWhere((t) => t.id == _selectedAudioTrackId);
+    final idx =
+        _addedAudioTracks.indexWhere((t) => t.id == _selectedAudioTrackId);
     if (idx == -1) return;
 
     final curr = _addedAudioTracks[idx];
@@ -1646,7 +1734,8 @@ class _HomeScreenState extends State<HomeScreen> {
           itemBuilder: (ctx, i) => Padding(
             padding: const EdgeInsets.only(right: 6),
             child: ChoiceChip(
-              label: Text(_filters[i].name, style: const TextStyle(fontSize: 11)),
+              label:
+                  Text(_filters[i].name, style: const TextStyle(fontSize: 11)),
               selected: _selectedFilterIndex == i,
               selectedColor: Colors.pinkAccent,
               onSelected: (_) => setState(() => _selectedFilterIndex = i),
@@ -1826,7 +1915,8 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(tool.icon, size: 19, color: active ? color : Colors.white),
+                  Icon(tool.icon,
+                      size: 19, color: active ? color : Colors.white),
                   const SizedBox(height: 2),
                   Text(
                     tool.label,
@@ -2315,7 +2405,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: const TextStyle(color: Colors.amber, fontSize: 11),
               ),
             ),
-          // InShot-style compact video stage so timeline & audio track stay spacious
           SizedBox(
             height: 250,
             child: Padding(
@@ -2602,7 +2691,8 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 14),
             _HubCard(
               title: 'Video Edit',
-              subtitle: 'Full Song Playback, My Music & Hindi Song, Split & Export',
+              subtitle:
+                  'Full Song Playback, My Music & Hindi Song, Split & Export',
               icon: Icons.video_call,
               color: Colors.amber,
               onTap: _addVideoClip,
