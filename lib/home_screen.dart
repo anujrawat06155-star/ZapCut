@@ -717,7 +717,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(
         id: 'Pic Voice',
         label: 'Pic Voice',
-        icon: Icons.video_audio,
+        icon: Icons.audiotrack,
         accentColor: Colors.cyanAccent),
     _ToolButtonSpec(
         id: 'Voice Enhance',
@@ -732,7 +732,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(
         id: 'Beat',
         label: 'Beat',
-        icon: Icons.audiotrack,
+        icon: Icons.music_note,
         accentColor: Colors.pinkAccent),
     _ToolButtonSpec(
         id: 'Voice Effect',
@@ -818,7 +818,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // Enters Audio Mode and shows the 20 Audio Tools bar immediately
   void _enterAudioSubMode({String initialTab = 'Music'}) {
     setState(() {
       _isInAudioMode = true;
@@ -831,7 +830,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // Exits Audio Mode back to the 29 Main Video Tools bar
   void _confirmAndExitAudioSubMode() {
     unawaited(_audioPlayer.stop());
     setState(() {
@@ -1174,7 +1172,6 @@ class _HomeScreenState extends State<HomeScreen> {
         .setReleaseMode(nextLoop ? ReleaseMode.loop : ReleaseMode.stop));
   }
 
-  // Main Video Tool actions
   void _addStickerOverlay(String emoji) {
     final item = _OverlayItem(
       id: 'stk_${DateTime.now().microsecondsSinceEpoch}',
@@ -2235,7 +2232,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Panel shown ONLY during Audio Sub-Mode (_isInAudioMode == true)
   Widget _buildAudioSubToolPanel() {
     if (!_isInAudioMode || _activeAudioSubTool.isEmpty) {
       return const SizedBox.shrink();
@@ -2510,7 +2506,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Drawer shown ONLY during Main Video Mode (_isInAudioMode == false)
   Widget _buildMainToolDrawer() {
     if (_isInAudioMode || !_showToolDrawer) return const SizedBox.shrink();
 
@@ -3029,8 +3024,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Strictly renders ONLY the 20 Audio tools in Audio Mode,
-  // or ONLY the 29 Main Video tools in Main Video Mode.
   Widget _buildToolsBar() {
     if (_isInAudioMode) {
       return Container(
@@ -3078,7 +3071,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 9.2,
-                              color: active ? Colors.amber : Colors.white75,
+                              color: active ? Colors.amber : Colors.white70,
                               fontWeight:
                                   active ? FontWeight.bold : FontWeight.normal,
                             ),
