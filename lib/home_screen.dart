@@ -802,7 +802,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return _addedAudioTracks.isNotEmpty ? _addedAudioTracks.last : null;
   }
 
-  // Finds the audio track that lies under the current timeline cursor (_cursorMs)
   int _findAudioTrackIndexAtCursor() {
     if (_addedAudioTracks.isEmpty) return -1;
     final cMs = _cursorMs.round();
@@ -1097,7 +1096,6 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _activeAudioSubTool = '');
   }
 
-  // Splits the audio clip under the timeline cursor at the exact cursor position
   void _splitSelectedAudioTrack() {
     final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
@@ -3325,7 +3323,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Audio track strip positioned smoothly along timeline so the center cursor splits exact audio clips
   Widget _buildTimelineAudioStrip(double pxPerSec) {
     if (_addedAudioTracks.isEmpty) return const SizedBox.shrink();
     final cursorSec = _cursorMs / 1000.0;
@@ -3365,8 +3362,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (idx == -1) return;
                       final deltaMs =
                           ((details.delta.dx / pxPerSec) * 1000.0).round();
-                      final nextOffsetMs = (tr.startOffset.inMilliseconds + deltaMs)
-                          .clamp(0, math.max(0, _totalTimelineMs.round()));
+                      final nextOffsetMs =
+                          (tr.startOffset.inMilliseconds + deltaMs)
+                              .clamp(0, math.max(0, _totalTimelineMs.round()))
+                              .round();
                       setState(() {
                         _selectedAudioTrackId = tr.id;
                         _addedAudioTracks[idx] = tr.copyWith(
@@ -4024,8 +4023,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 14),
             _HubCard(
               title: 'Video Edit',
-              subtitle:
-                  '29 Main Tools, 20 Audio Tools, Split & Export',
+              subtitle: '29 Main Tools, 20 Audio Tools, Split & Export',
               icon: Icons.video_call,
               color: Colors.amber,
               onTap: _addVideoClip,
