@@ -521,6 +521,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const List<_ToolButtonSpec> _mainVideoTools = [
     _ToolButtonSpec(
+        id: 'Split',
+        label: 'Split',
+        icon: Icons.vertical_split,
+        accentColor: Colors.lightBlueAccent),
+    _ToolButtonSpec(
+        id: 'Delete',
+        label: 'Delete',
+        icon: Icons.delete_outline,
+        accentColor: Colors.redAccent),
+    _ToolButtonSpec(
+        id: 'Precut',
+        label: 'Precut',
+        icon: Icons.content_cut,
+        accentColor: Colors.white),
+    _ToolButtonSpec(
         id: 'Canvas',
         label: 'Canvas',
         icon: Icons.aspect_ratio,
@@ -555,21 +570,6 @@ class _HomeScreenState extends State<HomeScreen> {
         label: 'PIP',
         icon: Icons.picture_in_picture_alt,
         accentColor: Colors.lightBlueAccent),
-    _ToolButtonSpec(
-        id: 'Precut',
-        label: 'Precut',
-        icon: Icons.content_cut,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Split',
-        label: 'Split',
-        icon: Icons.vertical_split,
-        accentColor: Colors.lightBlueAccent),
-    _ToolButtonSpec(
-        id: 'Delete',
-        label: 'Delete',
-        icon: Icons.delete_outline,
-        accentColor: Colors.redAccent),
     _ToolButtonSpec(
         id: 'Volume',
         label: 'Volume',
@@ -2733,6 +2733,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text(
                   _isCurrentClipMuted ? 'Unmute Clip' : 'Mute Clip',
                   style: const TextStyle(color: Colors.amber, fontSize: 11),
+                ),
+              ),
+              TextButton(
+                onPressed: () => unawaited(_pickPicVoiceFromVideo()),
+                child: const Text(
+                  'Extract Audio',
+                  style: TextStyle(color: Colors.cyanAccent, fontSize: 11),
                 ),
               ),
             ],
