@@ -83,7 +83,7 @@ class _ZapCutAudioTrack {
   final String id;
   final String title;
   final String artist;
-  final String category; // 'Featured' | 'My Music' | 'Effects' | 'Extracted'
+  final String category;
   final String? filePath;
   final String? assetPath;
   final Duration duration;
@@ -91,11 +91,6 @@ class _ZapCutAudioTrack {
   final double volumePercent;
   final double speed;
   final bool loop;
-  final bool voiceEnhance;
-  final bool denoise;
-  final String eqPreset;
-  final String voiceEffect;
-  final List<int> beatOffsetsMs;
 
   const _ZapCutAudioTrack({
     required this.id,
@@ -109,11 +104,6 @@ class _ZapCutAudioTrack {
     this.volumePercent = 100.0,
     this.speed = 1.0,
     this.loop = false,
-    this.voiceEnhance = false,
-    this.denoise = false,
-    this.eqPreset = 'Flat',
-    this.voiceEffect = 'Normal',
-    this.beatOffsetsMs = const [],
   });
 
   _ZapCutAudioTrack copyWith({
@@ -128,11 +118,6 @@ class _ZapCutAudioTrack {
     double? volumePercent,
     double? speed,
     bool? loop,
-    bool? voiceEnhance,
-    bool? denoise,
-    String? eqPreset,
-    String? voiceEffect,
-    List<int>? beatOffsetsMs,
   }) {
     return _ZapCutAudioTrack(
       id: id ?? this.id,
@@ -146,11 +131,6 @@ class _ZapCutAudioTrack {
       volumePercent: volumePercent ?? this.volumePercent,
       speed: speed ?? this.speed,
       loop: loop ?? this.loop,
-      voiceEnhance: voiceEnhance ?? this.voiceEnhance,
-      denoise: denoise ?? this.denoise,
-      eqPreset: eqPreset ?? this.eqPreset,
-      voiceEffect: voiceEffect ?? this.voiceEffect,
-      beatOffsetsMs: beatOffsetsMs ?? this.beatOffsetsMs,
     );
   }
 }
@@ -261,32 +241,6 @@ class _ClipSegment {
   double get durationMs => (endMs - startMs).clamp(100.0, sourceDurationMs);
 }
 
-class _EditorSnapshot {
-  final List<_ClipSegment> segments;
-  final int selectedSegmentIndex;
-  final double cursorMs;
-  final List<_ZapCutAudioTrack> audioTracks;
-  final String? selectedAudioTrackId;
-  final double volumePercent;
-  final double playbackSpeed;
-  final int selectedBgIndex;
-  final int selectedFilterIndex;
-  final int quarterTurns;
-
-  const _EditorSnapshot({
-    required this.segments,
-    required this.selectedSegmentIndex,
-    required this.cursorMs,
-    required this.audioTracks,
-    required this.selectedAudioTrackId,
-    required this.volumePercent,
-    required this.playbackSpeed,
-    required this.selectedBgIndex,
-    required this.selectedFilterIndex,
-    required this.quarterTurns,
-  });
-}
-
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -312,7 +266,6 @@ class _HomeScreenState extends State<HomeScreen> {
   double? _pendingSeekMs;
   DateTime _lastSeekDispatch = DateTime.fromMillisecondsSinceEpoch(0);
   bool _showCenterPlayIndicator = false;
-  bool _isFullscreenPreview = false;
 
   final Map<String, File> _instantFirstFrameCache = {};
   final Set<String> _extractingFirstFramePaths = {};
@@ -323,63 +276,37 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedSegmentIndex = 0;
   double _cursorMs = 0.0;
 
-  final List<_EditorSnapshot> _undoStack = [];
-  final List<_EditorSnapshot> _redoStack = [];
-
   String _selectedExportRes = '1080p';
   final int _selectedExportFps = 30;
   bool _isSaving = false;
   String _exportStatusText = '';
 
-  // Audio Sub-Mode state
   bool _isInAudioMode = false;
   String _activeAudioSubTool = '';
   String _audioTab = 'Featured';
   String? _playingTrackId;
   bool _isAudioPlaying = false;
   double _bgMusicVolumePercent = 100.0;
-  double _denoiseStrength = 70.0;
   int _extractCounter = 0;
-  final TextEditingController _aiSpeechController =
-      TextEditingController(text: 'Namaste ZapCut Creator!');
 
   final List<_ZapCutAudioTrack> _addedAudioTracks = [];
   String? _selectedAudioTrackId;
 
-  // Main Video Tool states (Video clip only)
   double _volumePercent = 100.0;
   double _playbackSpeed = 1.0;
   int _selectedBgIndex = 0;
   int _selectedFilterIndex = 0;
   int _quarterTurns = 0;
   bool _fitMode = true;
-  double _opacityValue = 1.0;
-  bool _isReversed = false;
-
-  String _videoEffect = 'None';
-  String _animationStyle = 'None';
-  String _voiceFxStyle = 'Normal';
-  String _maskStyle = 'None';
-  String _easeStyle = 'Linear';
-  bool _aiCutEnabled = false;
-  bool _cutoutEnabled = false;
-  bool _enhanceEnabled = false;
-  bool _stabilizerEnabled = false;
-  File? _pipMediaFile;
-  bool _pipIsVideo = false;
-  VideoPlayerController? _pipVideoController;
-  Offset _pipPos = const Offset(0.72, 0.25);
 
   final List<_OverlayItem> _overlays = [];
   String? _selectedOverlayId;
   final TextEditingController _textOverlayController =
-      TextEditingController(text: 'ZapCut Reel');
-  final Color _selectedTextColor = Colors.amber;
+      TextEditingController(text: 'ZapCut');
 
   String _activeTool = 'Canvas';
   bool _showToolDrawer = false;
 
-  // Photo & Collage state
   File? _photoFile;
   double _photoBrightness = 0.0;
   int _photoQuarterTurns = 0;
@@ -452,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const List<_BackgroundPreset> _backgrounds = [
     _BackgroundPreset(
-        name: 'Dark', colors: [Color(0xFF0E1117), Color(0xFF1A202C)]),
+        name: 'Dark', colors: [Color(0xFF0A0B0E), Color(0xFF141720)]),
     _BackgroundPreset(
         name: 'Sunset', colors: [Color(0xFFFF512F), Color(0xFFDD2476)]),
     _BackgroundPreset(
@@ -543,150 +470,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
   static const List<_ToolButtonSpec> _mainVideoTools = [
     _ToolButtonSpec(
-        id: 'Split',
-        label: 'Split',
-        icon: Icons.vertical_split,
-        accentColor: Colors.white),
+        id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio),
     _ToolButtonSpec(
-        id: 'Delete',
-        label: 'Delete',
-        icon: Icons.delete_outline,
-        accentColor: Colors.white),
+        id: 'Audio', label: 'Audio', icon: Icons.music_note),
     _ToolButtonSpec(
-        id: 'Canvas',
-        label: 'Canvas',
-        icon: Icons.aspect_ratio,
-        accentColor: Colors.white),
+        id: 'Sticker', label: 'Sticker', icon: Icons.emoji_emotions_outlined),
     _ToolButtonSpec(
-        id: 'Audio',
-        label: 'Audio',
-        icon: Icons.music_note,
-        accentColor: Colors.white),
+        id: 'Text', label: 'Text', icon: Icons.title),
     _ToolButtonSpec(
-        id: 'Sticker',
-        label: 'Sticker',
-        icon: Icons.emoji_emotions_outlined,
-        accentColor: Colors.white),
+        id: 'Filter', label: 'Filter', icon: Icons.filter_vintage),
     _ToolButtonSpec(
-        id: 'Text',
-        label: 'Text',
-        icon: Icons.title,
-        accentColor: Colors.white),
+        id: 'Split', label: 'Split', icon: Icons.vertical_split),
     _ToolButtonSpec(
-        id: 'Effect',
-        label: 'Effect',
-        icon: Icons.auto_awesome,
-        accentColor: Colors.white),
+        id: 'Delete', label: 'Delete', icon: Icons.delete_outline),
     _ToolButtonSpec(
-        id: 'Filter',
-        label: 'Filter',
-        icon: Icons.filter_vintage,
-        accentColor: Colors.white),
+        id: 'Volume', label: 'Volume', icon: Icons.volume_up),
     _ToolButtonSpec(
-        id: 'PIP',
-        label: 'PIP',
-        icon: Icons.picture_in_picture_alt,
-        accentColor: Colors.white),
+        id: 'Speed', label: 'Speed', icon: Icons.speed),
     _ToolButtonSpec(
-        id: 'Precut',
-        label: 'Precut',
-        icon: Icons.content_cut,
-        accentColor: Colors.white),
+        id: 'BG', label: 'BG', icon: Icons.wallpaper),
     _ToolButtonSpec(
-        id: 'Volume',
-        label: 'Volume',
-        icon: Icons.volume_up,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Background',
-        label: 'BG',
-        icon: Icons.wallpaper,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Speed',
-        label: 'Speed',
-        icon: Icons.speed,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Animation',
-        label: 'Animation',
-        icon: Icons.animation,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'AI Cut',
-        label: 'AI Cut',
-        icon: Icons.auto_fix_high,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Voice FX',
-        label: 'Voice FX',
-        icon: Icons.graphic_eq,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Crop',
-        label: 'Crop',
-        icon: Icons.crop,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Switch',
-        label: 'Switch',
-        icon: Icons.swap_horiz,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Enhance',
-        label: 'Enhance',
-        icon: Icons.hd_outlined,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Stabilizer',
-        label: 'Stabilizer',
-        icon: Icons.vibration,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Cutout',
-        label: 'Cutout',
-        icon: Icons.person_off_outlined,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Mask',
-        label: 'Mask',
-        icon: Icons.contrast,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Opacity',
-        label: 'Opacity',
-        icon: Icons.opacity,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Duplicate',
-        label: 'Duplicate',
-        icon: Icons.copy_all_outlined,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Rotate',
-        label: 'Rotate',
-        icon: Icons.rotate_90_degrees_cw,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Freeze',
-        label: 'Freeze',
-        icon: Icons.ac_unit,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Capture',
-        label: 'Capture',
-        icon: Icons.camera_alt_outlined,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Reverse',
-        label: 'Reverse',
-        icon: Icons.fast_rewind,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Ease',
-        label: 'Ease',
-        icon: Icons.show_chart,
-        accentColor: Colors.white),
+        id: 'Rotate', label: 'Rotate', icon: Icons.rotate_90_degrees_cw),
   ];
 
   static const List<_ToolButtonSpec> _audioModeTools = [
@@ -706,90 +510,17 @@ class _HomeScreenState extends State<HomeScreen> {
         icon: Icons.mic,
         accentColor: Colors.redAccent),
     _ToolButtonSpec(
-        id: 'AI Speech',
-        label: 'AI Speech',
-        icon: Icons.record_voice_over,
-        accentColor: Colors.orangeAccent),
+        id: 'Volume', label: 'Volume', icon: Icons.volume_up),
     _ToolButtonSpec(
-        id: 'Edit',
-        label: 'Edit',
-        icon: Icons.edit,
-        accentColor: Colors.white),
+        id: 'Split', label: 'Split', icon: Icons.vertical_split),
     _ToolButtonSpec(
-        id: 'Volume',
-        label: 'Volume',
-        icon: Icons.volume_up,
-        accentColor: Colors.white),
+        id: 'Delete', label: 'Delete', icon: Icons.delete_outline),
     _ToolButtonSpec(
-        id: 'Split',
-        label: 'Split',
-        icon: Icons.vertical_split,
-        accentColor: Colors.white),
+        id: 'Speed', label: 'Speed', icon: Icons.speed),
     _ToolButtonSpec(
-        id: 'Delete',
-        label: 'Delete',
-        icon: Icons.delete_outline,
-        accentColor: Colors.white),
+        id: 'Loop', label: 'Loop', icon: Icons.repeat),
     _ToolButtonSpec(
-        id: 'Pic Voice',
-        label: 'Pic Voice',
-        icon: Icons.audiotrack,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Speed',
-        label: 'Speed',
-        icon: Icons.speed,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Voice Enhance',
-        label: 'Voice Enhance',
-        icon: Icons.graphic_eq,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'EQ',
-        label: 'EQ',
-        icon: Icons.equalizer,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Beat',
-        label: 'Beat',
-        icon: Icons.music_note,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Voice Effect',
-        label: 'Voice Effect',
-        icon: Icons.surround_sound,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Denoise',
-        label: 'Denoise',
-        icon: Icons.noise_aware,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Loop',
-        label: 'Loop',
-        icon: Icons.repeat,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Move Here',
-        label: 'Move Here',
-        icon: Icons.open_with,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Edit Tracks',
-        label: 'Edit Tracks',
-        icon: Icons.edit_note,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Copy',
-        label: 'Copy',
-        icon: Icons.content_copy,
-        accentColor: Colors.white),
-    _ToolButtonSpec(
-        id: 'Duplicate',
-        label: 'Duplicate',
-        icon: Icons.copy_all_outlined,
-        accentColor: Colors.white),
+        id: 'Duplicate', label: 'Duplicate', icon: Icons.copy_all_outlined),
   ];
 
   _RatioOption _selectedRatio = _allRatios.first;
@@ -807,119 +538,6 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       });
     });
-  }
-
-  void _pushUndoSnapshot() {
-    final clonedSegments = _segments
-        .map((s) => _ClipSegment(
-              id: s.id,
-              file: s.file,
-              sourceDurationMs: s.sourceDurationMs,
-              startMs: s.startMs,
-              endMs: s.endMs,
-              isMuted: s.isMuted,
-            ))
-        .toList();
-    final clonedAudio = _addedAudioTracks.map((t) => t.copyWith()).toList();
-    _undoStack.add(_EditorSnapshot(
-      segments: clonedSegments,
-      selectedSegmentIndex: _selectedSegmentIndex,
-      cursorMs: _cursorMs,
-      audioTracks: clonedAudio,
-      selectedAudioTrackId: _selectedAudioTrackId,
-      volumePercent: _volumePercent,
-      playbackSpeed: _playbackSpeed,
-      selectedBgIndex: _selectedBgIndex,
-      selectedFilterIndex: _selectedFilterIndex,
-      quarterTurns: _quarterTurns,
-    ));
-    if (_undoStack.length > 25) {
-      _undoStack.removeAt(0);
-    }
-    _redoStack.clear();
-  }
-
-  void _applySnapshot(_EditorSnapshot snap) {
-    setState(() {
-      _segments
-        ..clear()
-        ..addAll(snap.segments.map((s) => _ClipSegment(
-              id: s.id,
-              file: s.file,
-              sourceDurationMs: s.sourceDurationMs,
-              startMs: s.startMs,
-              endMs: s.endMs,
-              isMuted: s.isMuted,
-            )));
-      _selectedSegmentIndex =
-          snap.selectedSegmentIndex.clamp(0, math.max(0, _segments.length - 1));
-      _cursorMs = snap.cursorMs.clamp(0.0, _totalTimelineMs);
-      _addedAudioTracks
-        ..clear()
-        ..addAll(snap.audioTracks.map((t) => t.copyWith()));
-      _selectedAudioTrackId = snap.selectedAudioTrackId;
-      _volumePercent = snap.volumePercent;
-      _playbackSpeed = snap.playbackSpeed;
-      _selectedBgIndex = snap.selectedBgIndex;
-      _selectedFilterIndex = snap.selectedFilterIndex;
-      _quarterTurns = snap.quarterTurns;
-    });
-  }
-
-  void _undoEdit() {
-    if (_undoStack.isEmpty) return;
-    final current = _EditorSnapshot(
-      segments: _segments
-          .map((s) => _ClipSegment(
-                id: s.id,
-                file: s.file,
-                sourceDurationMs: s.sourceDurationMs,
-                startMs: s.startMs,
-                endMs: s.endMs,
-                isMuted: s.isMuted,
-              ))
-          .toList(),
-      selectedSegmentIndex: _selectedSegmentIndex,
-      cursorMs: _cursorMs,
-      audioTracks: _addedAudioTracks.map((t) => t.copyWith()).toList(),
-      selectedAudioTrackId: _selectedAudioTrackId,
-      volumePercent: _volumePercent,
-      playbackSpeed: _playbackSpeed,
-      selectedBgIndex: _selectedBgIndex,
-      selectedFilterIndex: _selectedFilterIndex,
-      quarterTurns: _quarterTurns,
-    );
-    _redoStack.add(current);
-    final prev = _undoStack.removeLast();
-    _applySnapshot(prev);
-  }
-
-  void _redoEdit() {
-    if (_redoStack.isEmpty) return;
-    final current = _EditorSnapshot(
-      segments: _segments
-          .map((s) => _ClipSegment(
-                id: s.id,
-                file: s.file,
-                sourceDurationMs: s.sourceDurationMs,
-                startMs: s.startMs,
-                endMs: s.endMs,
-                isMuted: s.isMuted,
-              ))
-          .toList(),
-      selectedSegmentIndex: _selectedSegmentIndex,
-      cursorMs: _cursorMs,
-      audioTracks: _addedAudioTracks.map((t) => t.copyWith()).toList(),
-      selectedAudioTrackId: _selectedAudioTrackId,
-      volumePercent: _volumePercent,
-      playbackSpeed: _playbackSpeed,
-      selectedBgIndex: _selectedBgIndex,
-      selectedFilterIndex: _selectedFilterIndex,
-      quarterTurns: _quarterTurns,
-    );
-    _undoStack.add(current);
-    final next = _redoStack.removeLast();
-    _applySnapshot(next);
   }
 
   _ClipSegment? get _currentSegment {
@@ -945,9 +563,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final tr = _addedAudioTracks[i];
       final start = tr.startOffset.inMilliseconds;
       final end = start + tr.duration.inMilliseconds;
-      if (cMs >= start && cMs <= end) {
-        return i;
-      }
+      if (cMs >= start && cMs <= end) return i;
     }
     if (_selectedAudioTrackId != null) {
       final selIdx =
@@ -975,7 +591,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void _updateSelectedTrack(_ZapCutAudioTrack Function(_ZapCutAudioTrack) fn) {
     final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
-    _pushUndoSnapshot();
     setState(() {
       _selectedAudioTrackId = _addedAudioTracks[idx].id;
       _addedAudioTracks[idx] = fn(_addedAudioTracks[idx]);
@@ -1082,24 +697,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final started = await _playFullTrack(track, position: Duration.zero);
     if (!mounted) return;
-
-    if (started) {
-      setState(() {
-        _playingTrackId = track.id;
-        _isAudioPlaying = true;
-      });
-    } else {
-      setState(() {
-        _playingTrackId = null;
-        _isAudioPlaying = false;
-      });
-    }
+    setState(() {
+      _playingTrackId = started ? track.id : null;
+      _isAudioPlaying = started;
+    });
   }
 
   Future<void> _addTrackToTimeline(_ZapCutAudioTrack chosen,
       {bool isExtracted = false}) async {
     if (!mounted) return;
-    _pushUndoSnapshot();
     final track = chosen.copyWith(
       id: 'track_${DateTime.now().microsecondsSinceEpoch}',
       category: isExtracted ? 'Extracted' : chosen.category,
@@ -1135,9 +741,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final chosen = await showModalBottomSheet<_ZapCutAudioTrack>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF141720),
+      backgroundColor: const Color(0xFF141519),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (_) => _ZapCutAudioPickerSheet(
         initialTab: startTab ?? _audioTab,
@@ -1157,7 +763,8 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     if (chosen != null) {
-      await _addTrackToTimeline(chosen, isExtracted: chosen.category == 'Extracted');
+      await _addTrackToTimeline(chosen,
+          isExtracted: chosen.category == 'Extracted');
     }
   }
 
@@ -1248,24 +855,6 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
-  void _createAiSpeechTrack() {
-    final text = _aiSpeechController.text.trim();
-    if (text.isEmpty) return;
-    final shortTitle = text.length > 22 ? '${text.substring(0, 22)}...' : text;
-    unawaited(_addTrackToTimeline(
-      _ZapCutAudioTrack(
-        id: 'aispeech_${DateTime.now().microsecondsSinceEpoch}',
-        title: shortTitle,
-        artist: 'AI Speech',
-        category: 'Featured',
-        duration: const Duration(seconds: 12),
-        startOffset: Duration(milliseconds: _cursorMs.round()),
-      ),
-    ));
-    setState(() => _activeAudioSubTool = '');
-  }
-
-  // Strictly splits ONLY the selected audio track (never splits main video clip)
   void _splitSelectedAudioTrack() {
     final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
@@ -1287,7 +876,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final rightDur = endDur - splitPoint;
     if (leftDur.inMilliseconds < 100 || rightDur.inMilliseconds < 100) return;
 
-    _pushUndoSnapshot();
     final left = track.copyWith(
       id: '${track.id}_L_${DateTime.now().microsecondsSinceEpoch}',
       duration: leftDur,
@@ -1306,11 +894,9 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // Strictly deletes ONLY the selected audio track (never deletes main video clip)
   void _deleteSelectedAudioTrack() {
     final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
-    _pushUndoSnapshot();
     setState(() {
       _addedAudioTracks.removeAt(idx);
       _selectedAudioTrackId =
@@ -1326,15 +912,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _duplicateOrCopySelectedAudioTrack({required bool isCopy}) {
+  void _duplicateSelectedAudioTrack() {
     final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
-    _pushUndoSnapshot();
     final track = _addedAudioTracks[idx];
-    final tag = isCopy ? 'copy' : 'dup';
     final copy = track.copyWith(
-      id: '${tag}_${DateTime.now().microsecondsSinceEpoch}',
-      title: isCopy ? '${track.title} (Copy)' : track.title,
+      id: 'dup_${DateTime.now().microsecondsSinceEpoch}',
       startOffset: track.startOffset + track.duration,
     );
     setState(() {
@@ -1344,28 +927,9 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _moveSelectedTrackToCursor() {
-    _updateSelectedTrack(
-      (t) => t.copyWith(startOffset: Duration(milliseconds: _cursorMs.round())),
-    );
-    setState(() => _activeAudioSubTool = '');
-  }
-
-  void _addBeatAtCursor() {
-    final track = _selectedAudioTrack;
-    if (track == null) return;
-    final beatMs = (_cursorMs - track.startOffset.inMilliseconds)
-        .clamp(0.0, track.duration.inMilliseconds.toDouble())
-        .round();
-    _updateSelectedTrack(
-      (t) => t.copyWith(beatOffsetsMs: [...t.beatOffsetsMs, beatMs]),
-    );
-  }
-
   void _toggleLoopSelectedAudioTrack() {
     final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
-    _pushUndoSnapshot();
     final track = _addedAudioTracks[idx];
     final nextLoop = !track.loop;
     setState(() {
@@ -1373,8 +937,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _addedAudioTracks[idx] = track.copyWith(loop: nextLoop);
       _activeAudioSubTool = '';
     });
-    unawaited(_audioPlayer
-        .setReleaseMode(nextLoop ? ReleaseMode.loop : ReleaseMode.stop));
+    unawaited(
+        _audioPlayer.setReleaseMode(nextLoop ? ReleaseMode.loop : ReleaseMode.stop));
   }
 
   void _addStickerOverlay(String emoji) {
@@ -1398,7 +962,7 @@ class _HomeScreenState extends State<HomeScreen> {
       id: 'txt_${DateTime.now().microsecondsSinceEpoch}',
       isSticker: false,
       content: txt,
-      color: _selectedTextColor,
+      color: Colors.amber,
       fontSize: 24.0,
       normalizedPos: const Offset(0.5, 0.45),
     );
@@ -1414,89 +978,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _overlays.removeWhere((o) => o.id == _selectedOverlayId);
       _selectedOverlayId = _overlays.isNotEmpty ? _overlays.last.id : null;
     });
-  }
-
-  Future<void> _pickPipMedia() async {
-    try {
-      final XFile? picked = await _picker.pickMedia();
-      if (picked == null || !mounted) return;
-      final isVid = picked.path.toLowerCase().endsWith('.mp4') ||
-          picked.path.toLowerCase().endsWith('.mov') ||
-          picked.path.toLowerCase().endsWith('.mkv');
-
-      await _pipVideoController?.dispose();
-      _pipVideoController = null;
-
-      if (isVid) {
-        final vc = VideoPlayerController.file(File(picked.path));
-        await vc.initialize();
-        vc.setLooping(true);
-        await vc.play();
-        _pipVideoController = vc;
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _pipMediaFile = File(picked.path);
-        _pipIsVideo = isVid;
-      });
-    } catch (_) {}
-  }
-
-  void _duplicateSelectedClip() {
-    final seg = _currentSegment;
-    if (seg == null) return;
-    _pushUndoSnapshot();
-    final copy = _ClipSegment(
-      id: '${seg.id}_dup_${DateTime.now().microsecondsSinceEpoch}',
-      file: seg.file,
-      sourceDurationMs: seg.sourceDurationMs,
-      startMs: seg.startMs,
-      endMs: seg.endMs,
-      isMuted: seg.isMuted,
-    );
-    final insertIdx = (_selectedSegmentIndex + 1).clamp(0, _segments.length);
-    setState(() {
-      _segments.insert(insertIdx, copy);
-      _selectedSegmentIndex = insertIdx;
-    });
-  }
-
-  void _switchClipPosition() {
-    if (_segments.length < 2) return;
-    _pushUndoSnapshot();
-    final curr = _selectedSegmentIndex.clamp(0, _segments.length - 1);
-    final next = (curr + 1) % _segments.length;
-    setState(() {
-      final tmp = _segments[curr];
-      _segments[curr] = _segments[next];
-      _segments[next] = tmp;
-      _selectedSegmentIndex = next;
-    });
-  }
-
-  Future<void> _captureOrFreezeFrame({required bool asFreezeClip}) async {
-    try {
-      final bytes =
-          await _captureBoundaryPng(_canvasBoundaryKey, pixelRatio: 2.0);
-      if (bytes == null || !mounted) return;
-      await Gal.putImageBytes(
-        bytes,
-        name: asFreezeClip
-            ? 'ZapCut_Freeze_${DateTime.now().millisecondsSinceEpoch}'
-            : 'ZapCut_Capture_${DateTime.now().millisecondsSinceEpoch}',
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            asFreezeClip
-                ? 'Freeze frame capture aur save ho gaya!'
-                : 'Frame gallery mein capture ho gaya!',
-          ),
-        ),
-      );
-    } catch (_) {}
   }
 
   Future<void> _extractFirstFrameInstant(File videoFile) async {
@@ -1952,7 +1433,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    _pushUndoSnapshot();
     final firstPart = _ClipSegment(
       id: '${seg.id}_a_${DateTime.now().microsecondsSinceEpoch}',
       file: seg.file,
@@ -1978,7 +1458,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _deleteSelectedSegment() async {
     if (_segments.isEmpty) return;
-    _pushUndoSnapshot();
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
     final wasPlaying = _controller?.value.isPlaying ?? false;
 
@@ -2030,10 +1509,6 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       parts.add('scale=$w:$h:force_original_aspect_ratio=increase');
       parts.add('crop=$w:$h');
-    }
-
-    if (_enhanceEnabled) {
-      parts.add('unsharp=5:5:0.8:3:3:0.4');
     }
 
     final filterName =
@@ -2133,9 +1608,7 @@ class _HomeScreenState extends State<HomeScreen> {
         await Gal.putVideo(finalOutput);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Video gallery mein save ho gayi!'),
-          ),
+          const SnackBar(content: Text('Video gallery mein save ho gayi!')),
         );
       }
     } catch (e) {
@@ -2229,9 +1702,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _aiSpeechController.dispose();
     _textOverlayController.dispose();
-    _pipVideoController?.dispose();
     _controller?.removeListener(_onPlayerTick);
     _controller?.dispose();
     _audioPlayer.dispose();
@@ -2272,20 +1743,6 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    if (_maskStyle == 'Circle') {
-      mediaWidget = ClipOval(child: mediaWidget);
-    } else if (_maskStyle == 'Rounded') {
-      mediaWidget = ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: mediaWidget,
-      );
-    }
-
-    if (_opacityValue < 0.99) {
-      mediaWidget =
-          Opacity(opacity: _opacityValue.clamp(0.05, 1.0), child: mediaWidget);
-    }
-
     return Center(
       child: AspectRatio(
         aspectRatio: _selectedRatio.ratio,
@@ -2300,137 +1757,80 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(colors: bg.colors),
-                    borderRadius: BorderRadius.circular(4),
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        mediaWidget,
-                        if (_videoEffect != 'None')
-                          IgnorePointer(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      mediaWidget,
+                      ..._overlays.map((ov) {
+                        final sel = ov.id == _selectedOverlayId;
+                        return Positioned(
+                          left: (ov.normalizedPos.dx * box.maxWidth - 36)
+                              .clamp(0.0, math.max(0.0, box.maxWidth - 70)),
+                          top: (ov.normalizedPos.dy * box.maxHeight - 16)
+                              .clamp(0.0, math.max(0.0, box.maxHeight - 36)),
+                          child: GestureDetector(
+                            onTap: () =>
+                                setState(() => _selectedOverlayId = ov.id),
+                            onPanUpdate: (d) {
+                              setState(() {
+                                _selectedOverlayId = ov.id;
+                                ov.normalizedPos = Offset(
+                                  ((ov.normalizedPos.dx * box.maxWidth +
+                                              d.delta.dx) /
+                                          math.max(1.0, box.maxWidth))
+                                      .clamp(0.05, 0.95),
+                                  ((ov.normalizedPos.dy * box.maxHeight +
+                                              d.delta.dy) /
+                                          math.max(1.0, box.maxHeight))
+                                      .clamp(0.05, 0.95),
+                                );
+                              });
+                            },
                             child: Container(
-                              color: _videoEffect == 'Flash'
-                                  ? Colors.white.withValues(alpha: 0.14)
-                                  : _videoEffect == 'Neon'
-                                      ? Colors.cyanAccent
-                                          .withValues(alpha: 0.12)
-                                      : Colors.amber.withValues(alpha: 0.08),
-                            ),
-                          ),
-                        if (_pipMediaFile != null &&
-                            _pipMediaFile!.existsSync())
-                          Positioned(
-                            left: (_pipPos.dx * box.maxWidth)
-                                .clamp(0.0, math.max(0.0, box.maxWidth - 78)),
-                            top: (_pipPos.dy * box.maxHeight)
-                                .clamp(0.0, math.max(0.0, box.maxHeight - 78)),
-                            child: GestureDetector(
-                              onPanUpdate: (d) {
-                                setState(() {
-                                  _pipPos = Offset(
-                                    ((_pipPos.dx * box.maxWidth + d.delta.dx) /
-                                            math.max(1.0, box.maxWidth))
-                                        .clamp(0.0, 0.8),
-                                    ((_pipPos.dy * box.maxHeight + d.delta.dy) /
-                                            math.max(1.0, box.maxHeight))
-                                        .clamp(0.0, 0.8),
-                                  );
-                                });
-                              },
-                              child: Container(
-                                width: 76,
-                                height: 76,
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                      color: Colors.amber, width: 1.5),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: _pipIsVideo &&
-                                          _pipVideoController != null &&
-                                          _pipVideoController!
-                                              .value.isInitialized
-                                      ? VideoPlayer(_pipVideoController!)
-                                      : Image.file(_pipMediaFile!,
-                                          fit: BoxFit.cover),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: sel
+                                  ? BoxDecoration(
+                                      border: Border.all(
+                                          color: Colors.amber, width: 1.2),
+                                      borderRadius: BorderRadius.circular(4),
+                                    )
+                                  : null,
+                              child: Text(
+                                ov.content,
+                                style: TextStyle(
+                                  color: ov.color,
+                                  fontSize: ov.fontSize,
+                                  fontWeight: FontWeight.w800,
+                                  shadows: const [
+                                    Shadow(blurRadius: 4, color: Colors.black)
+                                  ],
                                 ),
                               ),
                             ),
                           ),
-                        ..._overlays.map((ov) {
-                          final sel = ov.id == _selectedOverlayId;
-                          return Positioned(
-                            left: (ov.normalizedPos.dx * box.maxWidth - 36)
-                                .clamp(0.0, math.max(0.0, box.maxWidth - 70)),
-                            top: (ov.normalizedPos.dy * box.maxHeight - 16)
-                                .clamp(0.0, math.max(0.0, box.maxHeight - 36)),
-                            child: GestureDetector(
-                              onTap: () =>
-                                  setState(() => _selectedOverlayId = ov.id),
-                              onPanUpdate: (d) {
-                                setState(() {
-                                  _selectedOverlayId = ov.id;
-                                  ov.normalizedPos = Offset(
-                                    ((ov.normalizedPos.dx * box.maxWidth +
-                                                d.delta.dx) /
-                                            math.max(1.0, box.maxWidth))
-                                        .clamp(0.05, 0.95),
-                                    ((ov.normalizedPos.dy * box.maxHeight +
-                                                d.delta.dy) /
-                                            math.max(1.0, box.maxHeight))
-                                        .clamp(0.05, 0.95),
-                                  );
-                                });
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                decoration: sel
-                                    ? BoxDecoration(
-                                        border: Border.all(
-                                            color: Colors.amber, width: 1.2),
-                                        borderRadius: BorderRadius.circular(4),
-                                      )
-                                    : null,
-                                child: Text(
-                                  ov.content,
-                                  style: TextStyle(
-                                    color: ov.color,
-                                    fontSize: ov.fontSize,
-                                    fontWeight: FontWeight.w800,
-                                    shadows: const [
-                                      Shadow(
-                                          blurRadius: 4, color: Colors.black)
-                                    ],
-                                  ),
-                                ),
+                        );
+                      }),
+                      if (_showCenterPlayIndicator)
+                        Center(
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.55),
+                                shape: BoxShape.circle,
                               ),
-                            ),
-                          );
-                        }),
-                        if (_showCenterPlayIndicator)
-                          Center(
-                            child: IgnorePointer(
-                              child: Container(
-                                width: 52,
-                                height: 52,
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.55),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  isPlaying ? Icons.pause : Icons.play_arrow,
-                                  color: Colors.white,
-                                  size: 30,
-                                ),
+                              child: Icon(
+                                isPlaying ? Icons.pause : Icons.play_arrow,
+                                color: Colors.white,
+                                size: 30,
                               ),
                             ),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 ),
               );
@@ -2450,40 +1850,27 @@ class _HomeScreenState extends State<HomeScreen> {
     Widget panelBody;
     if (_activeAudioSubTool == 'Volume') {
       final currentVol = track?.volumePercent ?? _bgMusicVolumePercent;
-      panelBody = Column(
-        mainAxisSize: MainAxisSize.min,
+      panelBody = Row(
         children: [
-          const Text('Volume',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600)),
-          Row(
-            children: [
-              const Icon(Icons.volume_up, color: Colors.white70, size: 18),
-              Expanded(
-                child: Slider(
-                  value: currentVol.clamp(0.0, 200.0),
-                  min: 0.0,
-                  max: 200.0,
-                  activeColor: Colors.white,
-                  inactiveColor: Colors.white24,
-                  onChanged: (v) async {
-                    _bgMusicVolumePercent = v;
-                    if (track != null) {
-                      _updateSelectedTrack((t) => t.copyWith(volumePercent: v));
-                    }
-                    await _audioPlayer.setVolume((v / 100.0).clamp(0.0, 1.0));
-                  },
-                ),
-              ),
-              Text('${currentVol.round()}',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600)),
-            ],
+          const Icon(Icons.volume_up, color: Colors.white70, size: 18),
+          Expanded(
+            child: Slider(
+              value: currentVol.clamp(0.0, 200.0),
+              min: 0.0,
+              max: 200.0,
+              activeColor: Colors.white,
+              inactiveColor: Colors.white24,
+              onChanged: (v) async {
+                _bgMusicVolumePercent = v;
+                if (track != null) {
+                  _updateSelectedTrack((t) => t.copyWith(volumePercent: v));
+                }
+                await _audioPlayer.setVolume((v / 100.0).clamp(0.0, 1.0));
+              },
+            ),
           ),
+          Text('${currentVol.round()}',
+              style: const TextStyle(color: Colors.white, fontSize: 12)),
         ],
       );
     } else if (_activeAudioSubTool == 'Speed' && track != null) {
@@ -2491,8 +1878,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Text(
             'Speed ${track.speed.toStringAsFixed(1)}x',
-            style: const TextStyle(
-                color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+            style: const TextStyle(color: Colors.white, fontSize: 12),
           ),
           Expanded(
             child: Slider(
@@ -2508,194 +1894,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       );
-    } else if (_activeAudioSubTool == 'EQ' && track != null) {
-      const eqOptions = ['Flat', 'Bass Boost', 'Vocal', 'Treble'];
-      panelBody = SizedBox(
-        height: 34,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: eqOptions
-              .map((eq) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(eq, style: const TextStyle(fontSize: 11)),
-                      selected: track.eqPreset == eq,
-                      selectedColor: Colors.white,
-                      onSelected: (_) =>
-                          _updateSelectedTrack((t) => t.copyWith(eqPreset: eq)),
-                    ),
-                  ))
-              .toList(),
-        ),
-      );
-    } else if (_activeAudioSubTool == 'Voice Effect' && track != null) {
-      const fxOptions = ['Normal', 'Deep', 'Chipmunk', 'Echo', 'Studio'];
-      panelBody = SizedBox(
-        height: 34,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: fxOptions
-              .map((fx) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(fx, style: const TextStyle(fontSize: 11)),
-                      selected: track.voiceEffect == fx,
-                      selectedColor: Colors.white,
-                      onSelected: (_) => _updateSelectedTrack(
-                          (t) => t.copyWith(voiceEffect: fx)),
-                    ),
-                  ))
-              .toList(),
-        ),
-      );
-    } else if (_activeAudioSubTool == 'Voice Enhance' && track != null) {
-      panelBody = Row(
-        children: [
-          const Text('Voice Enhance',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600)),
-          const Spacer(),
-          Switch(
-            value: track.voiceEnhance,
-            activeThumbColor: Colors.white,
-            onChanged: (v) =>
-                _updateSelectedTrack((t) => t.copyWith(voiceEnhance: v)),
-          ),
-        ],
-      );
-    } else if (_activeAudioSubTool == 'Denoise' && track != null) {
-      panelBody = Row(
-        children: [
-          Switch(
-            value: track.denoise,
-            activeThumbColor: Colors.white,
-            onChanged: (v) =>
-                _updateSelectedTrack((t) => t.copyWith(denoise: v)),
-          ),
-          Expanded(
-            child: Slider(
-              value: _denoiseStrength.clamp(0.0, 100.0),
-              min: 0.0,
-              max: 100.0,
-              activeColor: Colors.white,
-              onChanged: (v) => setState(() => _denoiseStrength = v),
-            ),
-          ),
-          Text('${_denoiseStrength.round()}%',
-              style: const TextStyle(color: Colors.white70, fontSize: 11)),
-        ],
-      );
-    } else if (_activeAudioSubTool == 'Beat') {
-      panelBody = Row(
-        children: [
-          Text(
-            'Beats: ${track?.beatOffsetsMs.length ?? 0}',
-            style: const TextStyle(
-                color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(width: 10),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            ),
-            onPressed: _addBeatAtCursor,
-            child: const Text('+ Add Beat', style: TextStyle(fontSize: 11)),
-          ),
-        ],
-      );
-    } else if (_activeAudioSubTool == 'AI Speech') {
-      panelBody = Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _aiSpeechController,
-              style: const TextStyle(color: Colors.white, fontSize: 12),
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: 'AI Speech text likhein...',
-                hintStyle: TextStyle(color: Colors.white54),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            ),
-            onPressed: _createAiSpeechTrack,
-            child: const Text('Generate', style: TextStyle(fontSize: 11)),
-          ),
-        ],
-      );
-    } else if (_activeAudioSubTool == 'Move Here') {
-      panelBody = Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Move track to ${_formatClock(_cursorMs)}',
-              style: const TextStyle(color: Colors.white, fontSize: 12),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            ),
-            onPressed: _moveSelectedTrackToCursor,
-            child: const Text('Move', style: TextStyle(fontSize: 11)),
-          ),
-        ],
-      );
-    } else if (_activeAudioSubTool == 'Edit Tracks' && track != null) {
-      panelBody = Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Track: ${track.title} • EQ:${track.eqPreset} • FX:${track.voiceEffect}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 11.5),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              setState(() => _activeAudioSubTool = '');
-              unawaited(_openAudioScreen(startTab: track.category));
-            },
-            child: const Text('Replace',
-                style: TextStyle(color: Colors.amber, fontSize: 11)),
-          ),
-        ],
-      );
-    } else if (_activeAudioSubTool == 'Edit') {
-      panelBody = Row(
-        children: [
-          ActionChip(
-            label: const Text('Split', style: TextStyle(fontSize: 11)),
-            onPressed: _splitSelectedAudioTrack,
-          ),
-          const SizedBox(width: 6),
-          ActionChip(
-            label: const Text('Copy', style: TextStyle(fontSize: 11)),
-            onPressed: () => _duplicateOrCopySelectedAudioTrack(isCopy: true),
-          ),
-          const SizedBox(width: 6),
-          ActionChip(
-            label: Text(
-              (track?.loop ?? false) ? 'Loop ON' : 'Loop OFF',
-              style: const TextStyle(fontSize: 11),
-            ),
-            onPressed: _toggleLoopSelectedAudioTrack,
-          ),
-        ],
-      );
     } else {
       panelBody = Text(
         'Audio Tool: $_activeAudioSubTool',
@@ -2705,7 +1903,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: const BoxDecoration(
         color: Color(0xFF14161D),
         border: Border(top: BorderSide(color: Colors.white12)),
@@ -2728,9 +1926,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isInAudioMode || !_showToolDrawer) return const SizedBox.shrink();
 
     Widget content;
-    if (_activeTool == 'Canvas' || _activeTool == 'Crop') {
+    if (_activeTool == 'Canvas') {
       content = SizedBox(
-        height: 36,
+        height: 34,
         child: ListView.builder(
           scrollDirection: Axis.horizontal,
           itemCount: _allRatios.length + 1,
@@ -2838,28 +2036,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
         ],
       );
-    } else if (_activeTool == 'Effect') {
-      const fxList = ['None', 'Flash', 'Shake', 'Neon'];
-      content = SizedBox(
-        height: 34,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: fxList
-              .map((fx) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(fx, style: const TextStyle(fontSize: 11)),
-                      selected: _videoEffect == fx,
-                      selectedColor: Colors.amber,
-                      onSelected: (_) => setState(() => _videoEffect = fx),
-                    ),
-                  ))
-              .toList(),
-        ),
-      );
     } else if (_activeTool == 'Filter') {
       content = SizedBox(
-        height: 36,
+        height: 34,
         child: ListView.builder(
           scrollDirection: Axis.horizontal,
           itemCount: _filters.length,
@@ -2875,144 +2054,56 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       );
-    } else if (_activeTool == 'PIP') {
+    } else if (_activeTool == 'Volume') {
       content = Row(
         children: [
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.lightBlueAccent,
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            ),
-            onPressed: () => unawaited(_pickPipMedia()),
-            icon: const Icon(Icons.add_photo_alternate, size: 16),
-            label: Text(
-              _pipMediaFile == null ? 'Add PIP' : 'Change PIP',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+          const Icon(Icons.volume_up, color: Colors.white70, size: 18),
+          Expanded(
+            child: Slider(
+              value: _volumePercent.clamp(0.0, 200.0),
+              min: 0.0,
+              max: 200.0,
+              activeColor: Colors.amber,
+              onChanged: (v) async {
+                setState(() => _volumePercent = v);
+                await _controller?.setVolume(_effectivePlayerGain());
+              },
             ),
           ),
-          if (_pipMediaFile != null) ...[
-            const SizedBox(width: 8),
-            TextButton(
-              onPressed: () => setState(() => _pipMediaFile = null),
-              child: const Text('Remove',
-                  style: TextStyle(color: Colors.redAccent, fontSize: 11)),
-            ),
-          ],
+          Text('${_volumePercent.round()}%',
+              style: const TextStyle(color: Colors.white, fontSize: 12)),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: () => unawaited(_extractAudioFromCurrentVideoClip()),
+            child: const Text('Extract',
+                style: TextStyle(color: Colors.cyanAccent, fontSize: 11)),
+          ),
         ],
       );
-    } else if (_activeTool == 'Volume') {
-      // Main video clip Volume panel: ONLY affects video clip & extracts audio
-      final seg = _currentSegment;
-      final firstFrame =
-          seg != null ? _instantFirstFrameCache[seg.file.path] : null;
-      content = Column(
-        mainAxisSize: MainAxisSize.min,
+    } else if (_activeTool == 'Speed') {
+      content = Row(
         children: [
-          const Text(
-            'Volume',
-            style: TextStyle(
-                color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+          Text(
+            '${_playbackSpeed.toStringAsFixed(1)}x',
+            style: const TextStyle(color: Colors.white, fontSize: 12),
           ),
-          Row(
-            children: [
-              const Icon(Icons.volume_up, color: Colors.white70, size: 18),
-              Expanded(
-                child: Slider(
-                  value: _volumePercent.clamp(0.0, 200.0),
-                  min: 0.0,
-                  max: 200.0,
-                  activeColor: Colors.white,
-                  inactiveColor: Colors.white24,
-                  onChanged: (v) async {
-                    setState(() => _volumePercent = v);
-                    await _controller?.setVolume(_effectivePlayerGain());
-                  },
-                ),
-              ),
-              Text(
-                '${_volumePercent.round()}',
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              if (firstFrame != null && firstFrame.existsSync())
-                Container(
-                  width: 34,
-                  height: 34,
-                  margin: const EdgeInsets.only(right: 10),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.white30),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: Image.file(firstFrame, fit: BoxFit.cover),
-                  ),
-                ),
-              GestureDetector(
-                onTap: () {
-                  setState(() => _enhanceEnabled = !_enhanceEnabled);
-                },
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.noise_aware,
-                      size: 16,
-                      color: _enhanceEnabled ? Colors.amber : Colors.white54,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Denoise',
-                      style: TextStyle(
-                        color: _enhanceEnabled ? Colors.amber : Colors.white54,
-                        fontSize: 11.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              InkWell(
-                onTap: () => unawaited(_extractAudioFromCurrentVideoClip()),
-                borderRadius: BorderRadius.circular(6),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF232734),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.white24),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.music_note, color: Colors.white, size: 14),
-                      SizedBox(width: 4),
-                      Text(
-                        'Extract audio',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+          Expanded(
+            child: Slider(
+              value: _playbackSpeed.clamp(0.25, 4.0),
+              min: 0.25,
+              max: 4.0,
+              activeColor: Colors.amber,
+              onChanged: (v) async {
+                setState(() => _playbackSpeed = v);
+                await _controller?.setPlaybackSpeed(_effectiveSpeed());
+              },
+            ),
           ),
         ],
       );
-    } else if (_activeTool == 'Background') {
+    } else if (_activeTool == 'BG') {
       content = SizedBox(
-        height: 36,
+        height: 34,
         child: ListView.builder(
           scrollDirection: Axis.horizontal,
           itemCount: _backgrounds.length,
@@ -3037,186 +2128,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       );
-    } else if (_activeTool == 'Speed') {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Speed: ${_playbackSpeed.toStringAsFixed(2)}x',
-            style: const TextStyle(
-                color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-          Slider(
-            value: _playbackSpeed.clamp(0.25, 4.0),
-            min: 0.25,
-            max: 4.0,
-            activeColor: Colors.amber,
-            onChanged: (v) async {
-              setState(() => _playbackSpeed = v);
-              await _controller?.setPlaybackSpeed(_effectiveSpeed());
-            },
-          ),
-        ],
-      );
-    } else if (_activeTool == 'Animation') {
-      const anims = ['None', 'Fade', 'Pop', 'Slide'];
-      content = SizedBox(
-        height: 34,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: anims
-              .map((a) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(a, style: const TextStyle(fontSize: 11)),
-                      selected: _animationStyle == a,
-                      selectedColor: Colors.amber,
-                      onSelected: (_) => setState(() => _animationStyle = a),
-                    ),
-                  ))
-              .toList(),
-        ),
-      );
-    } else if (_activeTool == 'AI Cut' || _activeTool == 'Cutout') {
-      final isAi = _activeTool == 'AI Cut';
-      final activeVal = isAi ? _aiCutEnabled : _cutoutEnabled;
-      content = Row(
-        children: [
-          Text(
-            isAi ? 'AI Smart Cut' : 'Background Cutout',
-            style: const TextStyle(
-                color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-          const Spacer(),
-          Switch(
-            value: activeVal,
-            activeThumbColor: Colors.amber,
-            onChanged: (v) => setState(() {
-              if (isAi) {
-                _aiCutEnabled = v;
-              } else {
-                _cutoutEnabled = v;
-              }
-            }),
-          ),
-        ],
-      );
-    } else if (_activeTool == 'Voice FX') {
-      const vfx = ['Normal', 'Deep', 'Chipmunk', 'Echo'];
-      content = SizedBox(
-        height: 34,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: vfx
-              .map((v) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(v, style: const TextStyle(fontSize: 11)),
-                      selected: _voiceFxStyle == v,
-                      selectedColor: Colors.amber,
-                      onSelected: (_) => setState(() => _voiceFxStyle = v),
-                    ),
-                  ))
-              .toList(),
-        ),
-      );
-    } else if (_activeTool == 'Enhance' || _activeTool == 'Stabilizer') {
-      final isEnh = _activeTool == 'Enhance';
-      final activeVal = isEnh ? _enhanceEnabled : _stabilizerEnabled;
-      content = Row(
-        children: [
-          Text(
-            isEnh ? 'HD Clarity Enhance' : 'Anti-Shake Stabilizer',
-            style: const TextStyle(
-                color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-          const Spacer(),
-          Switch(
-            value: activeVal,
-            activeThumbColor: Colors.amber,
-            onChanged: (v) => setState(() {
-              if (isEnh) {
-                _enhanceEnabled = v;
-              } else {
-                _stabilizerEnabled = v;
-              }
-            }),
-          ),
-        ],
-      );
-    } else if (_activeTool == 'Mask') {
-      const masks = ['None', 'Circle', 'Rounded'];
-      content = SizedBox(
-        height: 34,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: masks
-              .map((m) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(m, style: const TextStyle(fontSize: 11)),
-                      selected: _maskStyle == m,
-                      selectedColor: Colors.amber,
-                      onSelected: (_) => setState(() => _maskStyle = m),
-                    ),
-                  ))
-              .toList(),
-        ),
-      );
-    } else if (_activeTool == 'Opacity') {
-      content = Row(
-        children: [
-          Text(
-            'Opacity: ${(_opacityValue * 100).round()}%',
-            style: const TextStyle(
-                color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-          Expanded(
-            child: Slider(
-              value: _opacityValue.clamp(0.1, 1.0),
-              min: 0.1,
-              max: 1.0,
-              activeColor: Colors.amber,
-              onChanged: (v) => setState(() => _opacityValue = v),
-            ),
-          ),
-        ],
-      );
-    } else if (_activeTool == 'Ease') {
-      const eases = ['Linear', 'Ease In', 'Ease Out', 'Ease In-Out'];
-      content = SizedBox(
-        height: 34,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: eases
-              .map((e) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(e, style: const TextStyle(fontSize: 11)),
-                      selected: _easeStyle == e,
-                      selectedColor: Colors.amber,
-                      onSelected: (_) => setState(() => _easeStyle = e),
-                    ),
-                  ))
-              .toList(),
-        ),
-      );
     } else {
-      content = Text(
-        'Tool: $_activeTool',
-        style: const TextStyle(color: Colors.white70, fontSize: 12),
-      );
+      content = const SizedBox.shrink();
     }
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: const BoxDecoration(
         color: Color(0xFF14161D),
         border: Border(top: BorderSide(color: Colors.white12)),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: content),
           IconButton(
@@ -3259,19 +2182,10 @@ class _HomeScreenState extends State<HomeScreen> {
         _deleteSelectedAudioTrack();
         return;
       case 'Duplicate':
-        _duplicateOrCopySelectedAudioTrack(isCopy: false);
-        return;
-      case 'Copy':
-        _duplicateOrCopySelectedAudioTrack(isCopy: true);
+        _duplicateSelectedAudioTrack();
         return;
       case 'Loop':
         _toggleLoopSelectedAudioTrack();
-        return;
-      case 'Pic Voice':
-        setState(() => _activeAudioSubTool = '');
-        unawaited(_extractAudioFromPickedVideo().then((t) {
-          if (t != null) unawaited(_addTrackToTimeline(t, isExtracted: true));
-        }));
         return;
       default:
         setState(() {
@@ -3282,8 +2196,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _handleMainVideoToolTap(String id) {
     switch (id) {
+      case 'Audio':
+        _enterAudioSubMode(initialTab: 'Featured');
+        return;
       case 'Split':
-      case 'Precut':
         setState(() => _showToolDrawer = false);
         unawaited(_splitAtCursor());
         return;
@@ -3291,37 +2207,11 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() => _showToolDrawer = false);
         unawaited(_deleteSelectedSegment());
         return;
-      case 'Audio':
-        _enterAudioSubMode(initialTab: 'Featured');
-        return;
-      case 'Duplicate':
-        setState(() => _showToolDrawer = false);
-        _duplicateSelectedClip();
-        return;
       case 'Rotate':
-        _pushUndoSnapshot();
         setState(() {
           _showToolDrawer = false;
           _quarterTurns = (_quarterTurns + 1) % 4;
         });
-        return;
-      case 'Freeze':
-        setState(() => _showToolDrawer = false);
-        unawaited(_captureOrFreezeFrame(asFreezeClip: true));
-        return;
-      case 'Capture':
-        setState(() => _showToolDrawer = false);
-        unawaited(_captureOrFreezeFrame(asFreezeClip: false));
-        return;
-      case 'Reverse':
-        setState(() {
-          _showToolDrawer = false;
-          _isReversed = !_isReversed;
-        });
-        return;
-      case 'Switch':
-        setState(() => _showToolDrawer = false);
-        _switchClipPosition();
         return;
       default:
         setState(() {
@@ -3338,7 +2228,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildToolsBar() {
     if (_isInAudioMode) {
       return Container(
-        key: const ValueKey('zapcut_audio_mode_tools_bar'),
         height: 54,
         decoration: const BoxDecoration(
           color: Color(0xFF0E1015),
@@ -3360,7 +2249,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   return GestureDetector(
                     onTap: () => _handleAudioModeToolTap(tool.id),
                     child: Container(
-                      width: 62,
+                      width: 60,
                       margin:
                           const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
                       decoration: BoxDecoration(
@@ -3368,8 +2257,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             ? color.withValues(alpha: 0.2)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
-                        border:
-                            active ? Border.all(color: color, width: 1.2) : null,
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -3381,10 +2268,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 9.2,
+                              fontSize: 9.5,
                               color: active ? Colors.amber : Colors.white70,
-                              fontWeight:
-                                  active ? FontWeight.bold : FontWeight.normal,
                             ),
                           ),
                         ],
@@ -3413,7 +2298,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return Container(
-      key: const ValueKey('zapcut_main_video_tools_bar'),
       height: 54,
       decoration: const BoxDecoration(
         color: Color(0xFF0E1015),
@@ -3429,16 +2313,13 @@ class _HomeScreenState extends State<HomeScreen> {
           return GestureDetector(
             onTap: () => _handleMainVideoToolTap(tool.id),
             child: Container(
-              width: 60,
+              width: 58,
               margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
               decoration: BoxDecoration(
                 color: active
                     ? Colors.amber.withValues(alpha: 0.16)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(8),
-                border: active
-                    ? Border.all(color: Colors.amber, width: 1.1)
-                    : null,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -3453,7 +2334,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(
                       fontSize: 9.5,
                       color: active ? Colors.amber : Colors.white70,
-                      fontWeight: active ? FontWeight.bold : FontWeight.normal,
                     ),
                   ),
                 ],
@@ -3529,9 +2409,8 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: _toggleMuteCurrentClip,
       child: Container(
         width: 46,
-        height: 42,
+        height: 40,
         margin: const EdgeInsets.only(right: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         decoration: BoxDecoration(
           color: _isCurrentClipMuted
               ? Colors.amber.withValues(alpha: 0.14)
@@ -3539,7 +2418,6 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(5),
           border: Border.all(
             color: _isCurrentClipMuted ? Colors.amber : Colors.white24,
-            width: 1.0,
           ),
         ),
         child: Column(
@@ -3550,15 +2428,12 @@ class _HomeScreenState extends State<HomeScreen> {
               color: _isCurrentClipMuted ? Colors.amber : Colors.white70,
               size: 14,
             ),
-            const SizedBox(height: 1),
             Text(
               'Mute Clip',
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: _isCurrentClipMuted ? Colors.amber : Colors.white70,
                 fontSize: 8,
-                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -3567,31 +2442,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildAudioWaveformBars(int barCount, {double height = 14}) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: List.generate(barCount, (i) {
-        final hFactor = 0.25 + 0.75 * (0.5 + 0.5 * math.sin(i * 0.9));
-        return Container(
-          width: 2,
-          height: (height * hFactor).clamp(4.0, height),
-          margin: const EdgeInsets.only(right: 1.5),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.8),
-            borderRadius: BorderRadius.circular(1),
-          ),
-        );
-      }),
-    );
-  }
-
   Widget _buildTimelineAudioStrip(double pxPerSec) {
     if (_addedAudioTracks.isEmpty) return const SizedBox.shrink();
     final cursorSec = _cursorMs / 1000.0;
 
     return Container(
-      height: 30,
+      height: 28,
       margin: const EdgeInsets.only(bottom: 4),
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
@@ -3609,7 +2465,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 final leftPx = halfWidth + ((startSec - cursorSec) * pxPerSec);
                 final w = math.max(96.0, durSec * pxPerSec);
                 final sel = tr.id == _selectedAudioTrackId;
-                final isExtracted = tr.category == 'Extracted';
 
                 return Positioned(
                   left: leftPx,
@@ -3639,14 +2494,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                     child: Container(
                       width: w,
-                      height: 26,
+                      height: 24,
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       decoration: BoxDecoration(
-                        color: isExtracted
-                            ? const Color(0xFF5D3BC4)
-                            : (sel
-                                ? const Color(0xFF8C52FF)
-                                : const Color(0xFF6B3FD9)),
+                        color: sel
+                            ? const Color(0xFF8C52FF)
+                            : const Color(0xFF6B3FD9),
                         borderRadius: BorderRadius.circular(5),
                         border: Border.all(
                           color: sel ? Colors.white : Colors.white24,
@@ -3670,8 +2523,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          _buildAudioWaveformBars(16, height: 13),
                         ],
                       ),
                     ),
@@ -3703,7 +2554,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Container(
       color: const Color(0xFF0E1015),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -3766,7 +2617,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               unawaited(_controller?.pause());
                             },
                             child: Container(
-                              height: 64,
+                              height: 60,
                               clipBehavior: Clip.hardEdge,
                               decoration: BoxDecoration(
                                 color: const Color(0xFF141720),
@@ -3776,14 +2627,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 children: [
                                   Positioned(
                                     left: trackLeft,
-                                    top: 3,
+                                    top: 2,
                                     bottom: 2,
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
                                         SizedBox(
-                                          height: 40,
+                                          height: 38,
                                           child: Row(
                                             children: [
                                               _buildMovingMuteClipBadge(),
@@ -3863,16 +2714,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           if (_segments.isNotEmpty) ...[
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   _formatClock(clampedCursor),
-                  style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600),
+                  style: const TextStyle(color: Colors.white70, fontSize: 10),
                 ),
                 Text(
                   _formatClock(totalMs),
@@ -3891,76 +2739,73 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0B0E),
-      appBar: _isInAudioMode
-          ? null
-          : AppBar(
-              backgroundColor: const Color(0xFF12141A),
-              elevation: 0,
-              leading: IconButton(
-                icon: const Icon(Icons.home_outlined, color: Colors.white),
-                onPressed: () => setState(() => _mode = _StudioMode.hub),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF12141A),
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.home_outlined, color: Colors.white),
+          onPressed: () => setState(() => _mode = _StudioMode.hub),
+        ),
+        title: const Row(
+          children: [
+            Icon(Icons.flash_on, color: Colors.amber, size: 18),
+            SizedBox(width: 4),
+            Text(
+              'ZapCut',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
               ),
-              title: const Row(
-                children: [
-                  Icon(Icons.flash_on, color: Colors.amber, size: 18),
-                  SizedBox(width: 4),
-                  Text(
-                    'ZapCut',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
+            ),
+          ],
+        ),
+        actions: [
+          DropdownButton<String>(
+            value: _selectedExportRes,
+            dropdownColor: const Color(0xFF1C202B),
+            underline: const SizedBox.shrink(),
+            style: const TextStyle(
+              color: Colors.cyanAccent,
+              fontSize: 11.5,
+              fontWeight: FontWeight.bold,
+            ),
+            items: const [
+              DropdownMenuItem(value: '720p', child: Text('720p')),
+              DropdownMenuItem(value: '1080p', child: Text('1080p')),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _selectedExportRes = v);
+            },
+          ),
+          TextButton(
+            onPressed: _isSaving ? null : _exportVideo,
+            child: _isSaving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.amber),
+                  )
+                : Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Colors.amber,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      'Export',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
-                ],
-              ),
-              actions: [
-                DropdownButton<String>(
-                  value: _selectedExportRes,
-                  dropdownColor: const Color(0xFF1C202B),
-                  underline: const SizedBox.shrink(),
-                  style: const TextStyle(
-                    color: Colors.cyanAccent,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: '720p', child: Text('720p')),
-                    DropdownMenuItem(value: '1080p', child: Text('1080p')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setState(() => _selectedExportRes = v);
-                  },
-                ),
-                const SizedBox(width: 4),
-                TextButton(
-                  onPressed: _isSaving ? null : _exportVideo,
-                  child: _isSaving
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.amber),
-                        )
-                      : Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: Colors.amber,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Text(
-                            'Export',
-                            style: TextStyle(
-                              color: Colors.black,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                ),
-              ],
-            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -3975,177 +2820,30 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: const TextStyle(color: Colors.amber, fontSize: 11),
                 ),
               ),
-            SizedBox(
-              height: _isFullscreenPreview ? 320 : 250,
+            Expanded(
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: _buildPreviewCanvas(),
               ),
             ),
-            // Middle control bar matching video_2.mp4 & video_3.mp4
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              color: const Color(0xFF0A0B0E),
-              child: _isInAudioMode
-                  ? Row(
-                      children: [
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: _undoStack.isEmpty ? null : _undoEdit,
-                          icon: Icon(
-                            Icons.undo,
-                            color: _undoStack.isEmpty
-                                ? Colors.white24
-                                : Colors.white70,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: _redoStack.isEmpty ? null : _redoEdit,
-                          icon: Icon(
-                            Icons.redo,
-                            color: _redoStack.isEmpty
-                                ? Colors.white24
-                                : Colors.white70,
-                            size: 20,
-                          ),
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: _togglePlayPauseVideo,
-                          icon: Icon(
-                            isPlaying ? Icons.pause : Icons.play_arrow,
-                            color: Colors.white,
-                            size: 26,
-                          ),
-                        ),
-                        const Spacer(),
-                        const Icon(Icons.link, color: Colors.white54, size: 19),
-                        const SizedBox(width: 14),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: () =>
-                              setState(() => _activeAudioSubTool = ''),
-                          icon: const Icon(Icons.close,
-                              color: Colors.white54, size: 18),
-                        ),
-                        const SizedBox(width: 10),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: _confirmAndExitAudioSubMode,
-                          icon: const Icon(Icons.check,
-                              color: Colors.white, size: 22),
-                        ),
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: _undoStack.isEmpty ? null : _undoEdit,
-                          icon: Icon(
-                            Icons.undo,
-                            color: _undoStack.isEmpty
-                                ? Colors.white24
-                                : Colors.white70,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: _redoStack.isEmpty ? null : _redoEdit,
-                          icon: Icon(
-                            Icons.redo,
-                            color: _redoStack.isEmpty
-                                ? Colors.white24
-                                : Colors.white70,
-                            size: 20,
-                          ),
-                        ),
-                        const Spacer(),
-                        InkWell(
-                          onTap: () => unawaited(_splitAtCursor()),
-                          borderRadius: BorderRadius.circular(6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1A1E29),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: Colors.white24),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.content_cut,
-                                    size: 14, color: Colors.white70),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Cut',
-                                  style: TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 18),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: _togglePlayPauseVideo,
-                          icon: Icon(
-                            isPlaying ? Icons.pause : Icons.play_arrow,
-                            color: Colors.amber,
-                            size: 26,
-                          ),
-                        ),
-                        const SizedBox(width: 18),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: _segments.isEmpty
-                              ? null
-                              : () => unawaited(_deleteSelectedSegment()),
-                          icon: Icon(
-                            Icons.delete_outline,
-                            color: _segments.isEmpty
-                                ? Colors.white24
-                                : Colors.white70,
-                            size: 20,
-                          ),
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          onPressed: () => setState(() =>
-                              _isFullscreenPreview = !_isFullscreenPreview),
-                          icon: const Icon(Icons.fullscreen,
-                              color: Colors.white70, size: 22),
-                        ),
-                      ],
-                    ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: _togglePlayPauseVideo,
+                icon: Icon(
+                  isPlaying ? Icons.pause : Icons.play_arrow,
+                  color: Colors.white,
+                  size: 28,
+                ),
+              ),
             ),
             _buildAudioSubToolPanel(),
             _buildMainToolDrawer(),
             _buildToolsBar(),
-            Expanded(child: _buildBottomTimelineRow()),
+            _buildBottomTimelineRow(),
           ],
         ),
       ),
@@ -4359,7 +3057,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 14),
             _HubCard(
               title: 'Video Edit',
-              subtitle: '29 Main Tools, 20 Audio Tools, Split & Export',
+              subtitle: 'Simple Timeline, Audio Track & Export',
               icon: Icons.video_call,
               color: Colors.amber,
               onTap: _addVideoClip,
@@ -4485,7 +3183,7 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
             .toList();
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.84,
+      height: MediaQuery.of(context).size.height * 0.88,
       color: const Color(0xFF141519),
       child: Column(
         children: [
@@ -4496,7 +3194,6 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
             decoration: BoxDecoration(
                 color: Colors.white24, borderRadius: BorderRadius.circular(4)),
           ),
-          // Top tabs matching video_3.mp4: Featured | My Music | Effects | Search | Close
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
@@ -4558,7 +3255,6 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
                 ),
               ),
             ),
-          // "Extract audio from video" bar matching video_3.mp4
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             child: InkWell(
@@ -4628,11 +3324,6 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: Row(
                 children: [
-                  const Icon(Icons.favorite_border,
-                      color: Colors.white70, size: 18),
-                  const SizedBox(width: 14),
-                  const Icon(Icons.history, color: Colors.white70, size: 18),
-                  const SizedBox(width: 14),
                   ...['All', 'Recording', 'Ringtone'].map((sub) {
                     final sel = _myMusicSubFilter == sub;
                     return Padding(
@@ -4659,21 +3350,13 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
                         Navigator.pop(context, picked);
                       }
                     },
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'OPEN FROM',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(width: 3),
-                        Icon(Icons.arrow_drop_down,
-                            color: Colors.white70, size: 18),
-                      ],
+                    child: const Text(
+                      'OPEN FROM',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
