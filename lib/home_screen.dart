@@ -311,15 +311,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final Map<String, File> _instantFirstFrameCache = {};
   final Set<String> _extractingFirstFramePaths = {};
-  final Map<String, List<File>> _clipThumbnailsCache = {};
+  final Map<String, dynamic> _clipThumbnailsCache = {};
   final Set<String> _extractingThumbPaths = {};
 
   final List<_ClipSegment> _segments = [];
   int _selectedSegmentIndex = 0;
   double _cursorMs = 0.0;
 
-  final List> _undoStack = [];
-  final List> _redoStack = [];
+  final List<dynamic> _undoStack = [];
+  final List<dynamic> _redoStack = [];
 
   String _selectedExportRes = '1080p';
   final int _selectedExportFps = 30;
@@ -711,7 +711,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'selectedBgIndex': _selectedBgIndex,
       'fitMode': _fitMode,
     });
-    _applySnapshot(_undoStack.removeLast());
+    _applySnapshot(_undoStack.removeLast() as Map<String, dynamic>);
   }
 
   void _redo() {
@@ -731,7 +731,7 @@ class _HomeScreenState extends State<HomeScreen> {
       'selectedBgIndex': _selectedBgIndex,
       'fitMode': _fitMode,
     });
-    _applySnapshot(_redoStack.removeLast());
+    _applySnapshot(_redoStack.removeLast() as Map<String, dynamic>);
   }
 
   _ClipSegment? get _currentSegment {
@@ -2992,7 +2992,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSegmentFrameStrip(_ClipSegment seg, double width) {
-    final thumbs = _clipThumbnailsCache[seg.file.path];
+    final rawThumbs = _clipThumbnailsCache[seg.file.path];
+    final List<File>? thumbs =
+        rawThumbs is List ? rawThumbs.whereType<File>().toList() : null;
     final firstFrame = _instantFirstFrameCache[seg.file.path];
     if ((thumbs == null || thumbs.isEmpty) && firstFrame == null) {
       unawaited(_extractFirstFrameInstant(seg.file));
