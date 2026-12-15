@@ -318,7 +318,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedSegmentIndex = 0;
   double _cursorMs = 0.0;
 
-  // Undo / Redo snapshot stacks
   final List> _undoStack = [];
   final List> _redoStack = [];
 
@@ -338,7 +337,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<_ZapCutAudioTrack> _addedAudioTracks = [];
   String? _selectedAudioTrackId;
 
-  // Extra video states for full tool coverage
   double _volumePercent = 100.0;
   double _playbackSpeed = 1.0;
   int _selectedBgIndex = 0;
@@ -347,9 +345,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _fitMode = true;
   bool _flipHorizontal = false;
   bool _flipVertical = false;
-  double _brightnessOffset = 0.0;
-  double _contrastFactor = 1.0;
-  double _saturationFactor = 1.0;
   String _animationPreset = 'None';
   String _maskMode = 'None';
   String _cutoutMode = 'None';
@@ -527,7 +522,6 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
-  // ALL Main Video Tools (no tool missed)
   static const List<_ToolButtonSpec> _mainVideoTools = [
     _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio),
     _ToolButtonSpec(id: 'Audio', label: 'Audio', icon: Icons.music_note),
@@ -567,7 +561,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Mask', label: 'Mask', icon: Icons.gradient),
   ];
 
-  // ALL Audio Mode Tools (no tool missed)
   static const List<_ToolButtonSpec> _audioModeTools = [
     _ToolButtonSpec(
       id: 'Music',
@@ -1557,7 +1550,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final f = File(picked.path);
       final ctrl = VideoPlayerController.file(f);
       await ctrl.initialize();
-      final durMs = ctrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
+      final durMs =
+          ctrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
       await ctrl.dispose();
 
       setState(() {
@@ -1597,7 +1591,8 @@ class _HomeScreenState extends State<HomeScreen> {
       file: seg.file,
       sourceDurationMs: seg.sourceDurationMs,
       startMs: loc.localMs,
-      endMs: (loc.localMs + 1500.0).clamp(loc.localMs + 200.0, seg.sourceDurationMs),
+      endMs: (loc.localMs + 1500.0)
+          .clamp(loc.localMs + 200.0, seg.sourceDurationMs),
       isMuted: true,
       isFrozen: true,
     );
@@ -2597,10 +2592,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
                       label: Text(m, style: const TextStyle(fontSize: 11)),
-                      selected: (_activeTool == 'Mask'
-                              ? _maskMode
-                              : _cutoutMode) ==
-                          m,
+                      selected:
+                          (_activeTool == 'Mask' ? _maskMode : _cutoutMode) ==
+                              m,
                       selectedColor: Colors.cyanAccent,
                       onSelected: (_) => setState(() {
                         if (_activeTool == 'Mask') {
@@ -2883,8 +2877,7 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
-            onPressed: () =>
-                setState(() => _fitMode = !_fitMode),
+            onPressed: () => setState(() => _fitMode = !_fitMode),
             icon: Icon(
               _fitMode ? Icons.fullscreen_exit : Icons.fullscreen,
               color: Colors.white70,
