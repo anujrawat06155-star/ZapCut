@@ -91,6 +91,10 @@ class _ZapCutAudioTrack {
   final double volumePercent;
   final double speed;
   final bool loop;
+  final bool denoise;
+  final bool voiceEnhance;
+  final String eqPreset;
+  final String voiceEffect;
 
   const _ZapCutAudioTrack({
     required this.id,
@@ -104,6 +108,10 @@ class _ZapCutAudioTrack {
     this.volumePercent = 100.0,
     this.speed = 1.0,
     this.loop = false,
+    this.denoise = false,
+    this.voiceEnhance = false,
+    this.eqPreset = 'Normal',
+    this.voiceEffect = 'None',
   });
 
   _ZapCutAudioTrack copyWith({
@@ -118,6 +126,10 @@ class _ZapCutAudioTrack {
     double? volumePercent,
     double? speed,
     bool? loop,
+    bool? denoise,
+    bool? voiceEnhance,
+    String? eqPreset,
+    String? voiceEffect,
   }) {
     return _ZapCutAudioTrack(
       id: id ?? this.id,
@@ -131,6 +143,10 @@ class _ZapCutAudioTrack {
       volumePercent: volumePercent ?? this.volumePercent,
       speed: speed ?? this.speed,
       loop: loop ?? this.loop,
+      denoise: denoise ?? this.denoise,
+      voiceEnhance: voiceEnhance ?? this.voiceEnhance,
+      eqPreset: eqPreset ?? this.eqPreset,
+      voiceEffect: voiceEffect ?? this.voiceEffect,
     );
   }
 }
@@ -228,6 +244,8 @@ class _ClipSegment {
   double startMs;
   double endMs;
   bool isMuted;
+  bool isReversed;
+  bool isFrozen;
 
   _ClipSegment({
     required this.id,
@@ -236,9 +254,33 @@ class _ClipSegment {
     required this.startMs,
     required this.endMs,
     this.isMuted = false,
+    this.isReversed = false,
+    this.isFrozen = false,
   });
 
   double get durationMs => (endMs - startMs).clamp(100.0, sourceDurationMs);
+
+  _ClipSegment copyWith({
+    String? id,
+    File? file,
+    double? sourceDurationMs,
+    double? startMs,
+    double? endMs,
+    bool? isMuted,
+    bool? isReversed,
+    bool? isFrozen,
+  }) {
+    return _ClipSegment(
+      id: id ?? this.id,
+      file: file ?? this.file,
+      sourceDurationMs: sourceDurationMs ?? this.sourceDurationMs,
+      startMs: startMs ?? this.startMs,
+      endMs: endMs ?? this.endMs,
+      isMuted: isMuted ?? this.isMuted,
+      isReversed: isReversed ?? this.isReversed,
+      isFrozen: isFrozen ?? this.isFrozen,
+    );
+  }
 }
 
 class HomeScreen extends StatefulWidget {
@@ -276,6 +318,10 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedSegmentIndex = 0;
   double _cursorMs = 0.0;
 
+  // Undo / Redo snapshot stacks
+  final List> _undoStack = [];
+  final List> _redoStack = [];
+
   String _selectedExportRes = '1080p';
   final int _selectedExportFps = 30;
   bool _isSaving = false;
@@ -292,12 +338,25 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<_ZapCutAudioTrack> _addedAudioTracks = [];
   String? _selectedAudioTrackId;
 
+  // Extra video states for full tool coverage
   double _volumePercent = 100.0;
   double _playbackSpeed = 1.0;
   int _selectedBgIndex = 0;
   int _selectedFilterIndex = 0;
   int _quarterTurns = 0;
   bool _fitMode = true;
+  bool _flipHorizontal = false;
+  bool _flipVertical = false;
+  double _brightnessOffset = 0.0;
+  double _contrastFactor = 1.0;
+  double _saturationFactor = 1.0;
+  String _animationPreset = 'None';
+  String _maskMode = 'None';
+  String _cutoutMode = 'None';
+  String _voiceEffectName = 'None';
+  bool _aiCutActive = false;
+  bool _stabilizerActive = false;
+  bool _enhanceActive = false;
 
   final List<_OverlayItem> _overlays = [];
   String? _selectedOverlayId;
@@ -468,59 +527,112 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
+  // ALL Main Video Tools (no tool missed)
   static const List<_ToolButtonSpec> _mainVideoTools = [
-    _ToolButtonSpec(
-        id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio),
-    _ToolButtonSpec(
-        id: 'Audio', label: 'Audio', icon: Icons.music_note),
+    _ToolButtonSpec(id: 'Canvas', label: 'Canvas', icon: Icons.aspect_ratio),
+    _ToolButtonSpec(id: 'Audio', label: 'Audio', icon: Icons.music_note),
     _ToolButtonSpec(
         id: 'Sticker', label: 'Sticker', icon: Icons.emoji_emotions_outlined),
+    _ToolButtonSpec(id: 'Text', label: 'Text', icon: Icons.title),
+    _ToolButtonSpec(id: 'Effect', label: 'Effect', icon: Icons.auto_awesome),
+    _ToolButtonSpec(id: 'Filter', label: 'Filter', icon: Icons.filter_vintage),
+    _ToolButtonSpec(id: 'PIP', label: 'PIP', icon: Icons.picture_in_picture_alt),
+    _ToolButtonSpec(id: 'Precut', label: 'Precut', icon: Icons.content_cut),
+    _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split),
+    _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline),
+    _ToolButtonSpec(id: 'Volume', label: 'Volume', icon: Icons.volume_up),
+    _ToolButtonSpec(id: 'Background', label: 'BG', icon: Icons.wallpaper),
+    _ToolButtonSpec(id: 'Speed', label: 'Speed', icon: Icons.speed),
     _ToolButtonSpec(
-        id: 'Text', label: 'Text', icon: Icons.title),
+        id: 'Animation', label: 'Animation', icon: Icons.animation),
+    _ToolButtonSpec(id: 'AI Cut', label: 'AI Cut', icon: Icons.auto_fix_high),
+    _ToolButtonSpec(id: 'Voice', label: 'Voice', icon: Icons.record_voice_over),
+    _ToolButtonSpec(id: 'Replace', label: 'Replace', icon: Icons.swap_horiz),
     _ToolButtonSpec(
-        id: 'Filter', label: 'Filter', icon: Icons.filter_vintage),
-    _ToolButtonSpec(
-        id: 'Split', label: 'Split', icon: Icons.vertical_split),
-    _ToolButtonSpec(
-        id: 'Delete', label: 'Delete', icon: Icons.delete_outline),
-    _ToolButtonSpec(
-        id: 'Volume', label: 'Volume', icon: Icons.volume_up),
-    _ToolButtonSpec(
-        id: 'Speed', label: 'Speed', icon: Icons.speed),
-    _ToolButtonSpec(
-        id: 'BG', label: 'BG', icon: Icons.wallpaper),
-    _ToolButtonSpec(
-        id: 'Rotate', label: 'Rotate', icon: Icons.rotate_90_degrees_cw),
-  ];
-
-  static const List<_ToolButtonSpec> _audioModeTools = [
-    _ToolButtonSpec(
-        id: 'Music',
-        label: 'Music',
-        icon: Icons.library_music,
-        accentColor: Color(0xFFB57BFF)),
-    _ToolButtonSpec(
-        id: 'Effects',
-        label: 'Effects',
-        icon: Icons.auto_awesome_motion,
-        accentColor: Colors.pinkAccent),
-    _ToolButtonSpec(
-        id: 'Record',
-        label: 'Record',
-        icon: Icons.mic,
-        accentColor: Colors.redAccent),
-    _ToolButtonSpec(
-        id: 'Volume', label: 'Volume', icon: Icons.volume_up),
-    _ToolButtonSpec(
-        id: 'Split', label: 'Split', icon: Icons.vertical_split),
-    _ToolButtonSpec(
-        id: 'Delete', label: 'Delete', icon: Icons.delete_outline),
-    _ToolButtonSpec(
-        id: 'Speed', label: 'Speed', icon: Icons.speed),
-    _ToolButtonSpec(
-        id: 'Loop', label: 'Loop', icon: Icons.repeat),
+        id: 'Voice Effect', label: 'Voice FX', icon: Icons.graphic_eq),
     _ToolButtonSpec(
         id: 'Duplicate', label: 'Duplicate', icon: Icons.copy_all_outlined),
+    _ToolButtonSpec(
+        id: 'Rotate', label: 'Rotate', icon: Icons.rotate_90_degrees_cw),
+    _ToolButtonSpec(id: 'Flip', label: 'Flip', icon: Icons.flip),
+    _ToolButtonSpec(id: 'Freeze', label: 'Freeze', icon: Icons.ac_unit),
+    _ToolButtonSpec(id: 'Capture', label: 'Capture', icon: Icons.camera_alt),
+    _ToolButtonSpec(id: 'Reverse', label: 'Reverse', icon: Icons.fast_rewind),
+    _ToolButtonSpec(id: 'Crop', label: 'Crop', icon: Icons.crop),
+    _ToolButtonSpec(id: 'Switch', label: 'Switch', icon: Icons.sync),
+    _ToolButtonSpec(id: 'Enhance', label: 'Enhance', icon: Icons.hd),
+    _ToolButtonSpec(
+        id: 'Stabilizer', label: 'Stabilize', icon: Icons.vibration),
+    _ToolButtonSpec(id: 'Cutout', label: 'Cutout', icon: Icons.person_remove),
+    _ToolButtonSpec(id: 'Mask', label: 'Mask', icon: Icons.gradient),
+  ];
+
+  // ALL Audio Mode Tools (no tool missed)
+  static const List<_ToolButtonSpec> _audioModeTools = [
+    _ToolButtonSpec(
+      id: 'Music',
+      label: 'Music+',
+      icon: Icons.library_music,
+      accentColor: Color(0xFFB57BFF),
+    ),
+    _ToolButtonSpec(
+      id: 'Effects',
+      label: 'Effects+',
+      icon: Icons.auto_awesome_motion,
+      accentColor: Colors.pinkAccent,
+    ),
+    _ToolButtonSpec(
+      id: 'Record',
+      label: 'Record+',
+      icon: Icons.mic,
+      accentColor: Colors.redAccent,
+    ),
+    _ToolButtonSpec(
+      id: 'AI Speech',
+      label: 'AI Speech',
+      icon: Icons.spatial_audio_off,
+      accentColor: Colors.orangeAccent,
+    ),
+    _ToolButtonSpec(id: 'Edit', label: 'Edit', icon: Icons.edit),
+    _ToolButtonSpec(id: 'Volume', label: 'Volume', icon: Icons.volume_up),
+    _ToolButtonSpec(id: 'Split', label: 'Split', icon: Icons.vertical_split),
+    _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline),
+    _ToolButtonSpec(id: 'Pick', label: 'Pick...', icon: Icons.audiotrack),
+    _ToolButtonSpec(id: 'Speed', label: 'Speed', icon: Icons.speed),
+    _ToolButtonSpec(
+      id: 'Voice Enhance',
+      label: 'Enhance',
+      icon: Icons.tune,
+    ),
+    _ToolButtonSpec(id: 'EQ', label: 'EQ', icon: Icons.equalizer),
+    _ToolButtonSpec(id: 'Beat', label: 'Beat', icon: Icons.album),
+    _ToolButtonSpec(
+      id: 'Voice Effect',
+      label: 'Voice FX',
+      icon: Icons.record_voice_over,
+    ),
+    _ToolButtonSpec(
+      id: 'Denoise',
+      label: 'Denoise',
+      icon: Icons.noise_control_off,
+    ),
+    _ToolButtonSpec(id: 'Loop', label: 'Loop', icon: Icons.repeat),
+    _ToolButtonSpec(
+      id: 'Move Here',
+      label: 'Move Here',
+      icon: Icons.open_with,
+    ),
+    _ToolButtonSpec(
+      id: 'Edit Tracks',
+      label: 'Edit Tracks',
+      icon: Icons.checklist,
+    ),
+    _ToolButtonSpec(id: 'Copy', label: 'Copy', icon: Icons.content_copy),
+    _ToolButtonSpec(
+      id: 'Duplicate',
+      label: 'Duplicate',
+      icon: Icons.copy_all_outlined,
+    ),
   ];
 
   _RatioOption _selectedRatio = _allRatios.first;
@@ -538,6 +650,95 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       });
     });
+  }
+
+  void _pushUndoSnapshot() {
+    _undoStack.add({
+      'segments': _segments
+          .map((s) => s.copyWith(
+              startMs: s.startMs,
+              endMs: s.endMs,
+              isMuted: s.isMuted,
+              isReversed: s.isReversed,
+              isFrozen: s.isFrozen))
+          .toList(),
+      'selectedSegmentIndex': _selectedSegmentIndex,
+      'cursorMs': _cursorMs,
+      'audioTracks': List<_ZapCutAudioTrack>.from(_addedAudioTracks),
+      'selectedAudioTrackId': _selectedAudioTrackId,
+      'quarterTurns': _quarterTurns,
+      'flipHorizontal': _flipHorizontal,
+      'flipVertical': _flipVertical,
+      'playbackSpeed': _playbackSpeed,
+      'volumePercent': _volumePercent,
+      'selectedFilterIndex': _selectedFilterIndex,
+      'selectedBgIndex': _selectedBgIndex,
+      'fitMode': _fitMode,
+    });
+    if (_undoStack.length > 30) _undoStack.removeAt(0);
+    _redoStack.clear();
+  }
+
+  void _applySnapshot(Map<String, dynamic> snap) {
+    setState(() {
+      _segments
+        ..clear()
+        ..addAll(List<_ClipSegment>.from(snap['segments'] as List));
+      _selectedSegmentIndex = snap['selectedSegmentIndex'] as int? ?? 0;
+      _cursorMs = snap['cursorMs'] as double? ?? 0.0;
+      _addedAudioTracks
+        ..clear()
+        ..addAll(List<_ZapCutAudioTrack>.from(snap['audioTracks'] as List));
+      _selectedAudioTrackId = snap['selectedAudioTrackId'] as String?;
+      _quarterTurns = snap['quarterTurns'] as int? ?? 0;
+      _flipHorizontal = snap['flipHorizontal'] as bool? ?? false;
+      _flipVertical = snap['flipVertical'] as bool? ?? false;
+      _playbackSpeed = snap['playbackSpeed'] as double? ?? 1.0;
+      _volumePercent = snap['volumePercent'] as double? ?? 100.0;
+      _selectedFilterIndex = snap['selectedFilterIndex'] as int? ?? 0;
+      _selectedBgIndex = snap['selectedBgIndex'] as int? ?? 0;
+      _fitMode = snap['fitMode'] as bool? ?? true;
+    });
+  }
+
+  void _undo() {
+    if (_undoStack.isEmpty) return;
+    _redoStack.add({
+      'segments': List<_ClipSegment>.from(_segments),
+      'selectedSegmentIndex': _selectedSegmentIndex,
+      'cursorMs': _cursorMs,
+      'audioTracks': List<_ZapCutAudioTrack>.from(_addedAudioTracks),
+      'selectedAudioTrackId': _selectedAudioTrackId,
+      'quarterTurns': _quarterTurns,
+      'flipHorizontal': _flipHorizontal,
+      'flipVertical': _flipVertical,
+      'playbackSpeed': _playbackSpeed,
+      'volumePercent': _volumePercent,
+      'selectedFilterIndex': _selectedFilterIndex,
+      'selectedBgIndex': _selectedBgIndex,
+      'fitMode': _fitMode,
+    });
+    _applySnapshot(_undoStack.removeLast());
+  }
+
+  void _redo() {
+    if (_redoStack.isEmpty) return;
+    _undoStack.add({
+      'segments': List<_ClipSegment>.from(_segments),
+      'selectedSegmentIndex': _selectedSegmentIndex,
+      'cursorMs': _cursorMs,
+      'audioTracks': List<_ZapCutAudioTrack>.from(_addedAudioTracks),
+      'selectedAudioTrackId': _selectedAudioTrackId,
+      'quarterTurns': _quarterTurns,
+      'flipHorizontal': _flipHorizontal,
+      'flipVertical': _flipVertical,
+      'playbackSpeed': _playbackSpeed,
+      'volumePercent': _volumePercent,
+      'selectedFilterIndex': _selectedFilterIndex,
+      'selectedBgIndex': _selectedBgIndex,
+      'fitMode': _fitMode,
+    });
+    _applySnapshot(_redoStack.removeLast());
   }
 
   _ClipSegment? get _currentSegment {
@@ -706,6 +907,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _addTrackToTimeline(_ZapCutAudioTrack chosen,
       {bool isExtracted = false}) async {
     if (!mounted) return;
+    _pushUndoSnapshot();
     final track = chosen.copyWith(
       id: 'track_${DateTime.now().microsecondsSinceEpoch}',
       category: isExtracted ? 'Extracted' : chosen.category,
@@ -858,6 +1060,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _splitSelectedAudioTrack() {
     final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
+    _pushUndoSnapshot();
     final track = _addedAudioTracks[idx];
 
     final cursorDur = Duration(milliseconds: _cursorMs.round());
@@ -897,6 +1100,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _deleteSelectedAudioTrack() {
     final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
+    _pushUndoSnapshot();
     setState(() {
       _addedAudioTracks.removeAt(idx);
       _selectedAudioTrackId =
@@ -915,6 +1119,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _duplicateSelectedAudioTrack() {
     final idx = _findAudioTrackIndexAtCursor();
     if (idx == -1) return;
+    _pushUndoSnapshot();
     final track = _addedAudioTracks[idx];
     final copy = track.copyWith(
       id: 'dup_${DateTime.now().microsecondsSinceEpoch}',
@@ -1046,6 +1251,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _toggleMuteCurrentClip() async {
     if (_segments.isEmpty) return;
+    _pushUndoSnapshot();
     final seg = _segments[_selectedSegmentIndex.clamp(0, _segments.length - 1)];
     setState(() {
       seg.isMuted = !seg.isMuted;
@@ -1278,6 +1484,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
       if (picked == null) return;
 
+      _pushUndoSnapshot();
       await _controller?.pause();
       final videoFile = File(picked.path);
       unawaited(_extractFirstFrameInstant(videoFile));
@@ -1338,6 +1545,100 @@ class _HomeScreenState extends State<HomeScreen> {
         SnackBar(content: Text('Video add nahi ho paayi: $e')),
       );
     }
+  }
+
+  Future<void> _replaceCurrentSegment() async {
+    if (_segments.isEmpty) return;
+    try {
+      final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
+      if (picked == null) return;
+      _pushUndoSnapshot();
+      final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+      final f = File(picked.path);
+      final ctrl = VideoPlayerController.file(f);
+      await ctrl.initialize();
+      final durMs = ctrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
+      await ctrl.dispose();
+
+      setState(() {
+        _segments[idx] = _ClipSegment(
+          id: '${DateTime.now().microsecondsSinceEpoch}',
+          file: f,
+          sourceDurationMs: durMs,
+          startMs: 0.0,
+          endMs: durMs,
+        );
+      });
+      await _ensureControllerForSegment(idx, seekLocalMs: 0.0);
+    } catch (_) {}
+  }
+
+  void _duplicateCurrentSegment() {
+    if (_segments.isEmpty) return;
+    _pushUndoSnapshot();
+    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+    final seg = _segments[idx];
+    final copy = seg.copyWith(
+      id: '${seg.id}_dup_${DateTime.now().microsecondsSinceEpoch}',
+    );
+    setState(() {
+      _segments.insert(idx + 1, copy);
+      _selectedSegmentIndex = idx + 1;
+    });
+  }
+
+  void _freezeAtCursor() {
+    if (_segments.isEmpty) return;
+    _pushUndoSnapshot();
+    final loc = _locateAtTimeline(_cursorMs);
+    final seg = _segments[loc.index];
+    final freezeSlice = _ClipSegment(
+      id: '${seg.id}_frz_${DateTime.now().microsecondsSinceEpoch}',
+      file: seg.file,
+      sourceDurationMs: seg.sourceDurationMs,
+      startMs: loc.localMs,
+      endMs: (loc.localMs + 1500.0).clamp(loc.localMs + 200.0, seg.sourceDurationMs),
+      isMuted: true,
+      isFrozen: true,
+    );
+    setState(() {
+      _segments.insert(loc.index + 1, freezeSlice);
+      _selectedSegmentIndex = loc.index + 1;
+    });
+  }
+
+  Future<void> _captureCurrentFrame() async {
+    final bytes = await _captureBoundaryPng(_canvasBoundaryKey, pixelRatio: 2.0);
+    if (bytes == null || !mounted) return;
+    await Gal.putImageBytes(
+      bytes,
+      name: 'ZapCut_Frame_${DateTime.now().millisecondsSinceEpoch}',
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Frame capture ho kar gallery mein save hua!')),
+    );
+  }
+
+  void _toggleReverseCurrentSegment() {
+    if (_segments.isEmpty) return;
+    _pushUndoSnapshot();
+    final seg = _segments[_selectedSegmentIndex.clamp(0, _segments.length - 1)];
+    setState(() {
+      seg.isReversed = !seg.isReversed;
+    });
+  }
+
+  void _switchSegmentOrder() {
+    if (_segments.length < 2) return;
+    _pushUndoSnapshot();
+    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+    final nextIdx = (idx + 1) % _segments.length;
+    setState(() {
+      final item = _segments.removeAt(idx);
+      _segments.insert(nextIdx, item);
+      _selectedSegmentIndex = nextIdx;
+    });
   }
 
   void _pumpSeekQueue(double localMs) {
@@ -1424,6 +1725,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _splitAtCursor() async {
     if (_segments.isEmpty) return;
+    _pushUndoSnapshot();
     final loc = _locateAtTimeline(_cursorMs);
     final idx = loc.index;
     final seg = _segments[idx];
@@ -1440,6 +1742,7 @@ class _HomeScreenState extends State<HomeScreen> {
       startMs: seg.startMs,
       endMs: cutLocalMs,
       isMuted: seg.isMuted,
+      isReversed: seg.isReversed,
     );
     final secondPart = _ClipSegment(
       id: '${seg.id}_b_${DateTime.now().microsecondsSinceEpoch}',
@@ -1448,6 +1751,7 @@ class _HomeScreenState extends State<HomeScreen> {
       startMs: cutLocalMs,
       endMs: seg.endMs,
       isMuted: seg.isMuted,
+      isReversed: seg.isReversed,
     );
 
     setState(() {
@@ -1458,6 +1762,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _deleteSelectedSegment() async {
     if (_segments.isEmpty) return;
+    _pushUndoSnapshot();
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
     final wasPlaying = _controller?.value.isPlaying ?? false;
 
@@ -1502,6 +1807,9 @@ class _HomeScreenState extends State<HomeScreen> {
     } else if (_quarterTurns == 3) {
       parts.add('transpose=2');
     }
+
+    if (_flipHorizontal) parts.add('hflip');
+    if (_flipVertical) parts.add('vflip');
 
     if (_fitMode) {
       parts.add('scale=$w:$h:force_original_aspect_ratio=decrease');
@@ -1726,6 +2034,17 @@ class _HomeScreenState extends State<HomeScreen> {
       vp = _fitMode
           ? FittedBox(fit: BoxFit.contain, child: vp)
           : SizedBox.expand(child: FittedBox(fit: BoxFit.cover, child: vp));
+      vp = Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..scaleByDouble(
+            _flipHorizontal ? -1.0 : 1.0,
+            _flipVertical ? -1.0 : 1.0,
+            1.0,
+            1.0,
+          ),
+        child: vp,
+      );
       mediaWidget = RotatedBox(quarterTurns: _quarterTurns, child: vp);
     } else {
       final seg = _currentSegment;
@@ -1894,6 +2213,94 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       );
+    } else if (_activeAudioSubTool == 'EQ' && track != null) {
+      panelBody = SizedBox(
+        height: 32,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: ['Normal', 'Bass', 'Vocal', 'Pop', 'Cinema']
+              .map((eq) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(eq, style: const TextStyle(fontSize: 11)),
+                      selected: track.eqPreset == eq,
+                      selectedColor: const Color(0xFFB57BFF),
+                      onSelected: (_) =>
+                          _updateSelectedTrack((t) => t.copyWith(eqPreset: eq)),
+                    ),
+                  ))
+              .toList(),
+        ),
+      );
+    } else if (_activeAudioSubTool == 'Voice Effect' && track != null) {
+      panelBody = SizedBox(
+        height: 32,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: ['None', 'Deep', 'Chipmunk', 'Echo', 'Radio']
+              .map((vx) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(vx, style: const TextStyle(fontSize: 11)),
+                      selected: track.voiceEffect == vx,
+                      selectedColor: Colors.pinkAccent,
+                      onSelected: (_) => _updateSelectedTrack(
+                          (t) => t.copyWith(voiceEffect: vx)),
+                    ),
+                  ))
+              .toList(),
+        ),
+      );
+    } else if (_activeAudioSubTool == 'Denoise' && track != null) {
+      panelBody = Row(
+        children: [
+          const Text('Denoise',
+              style: TextStyle(color: Colors.white, fontSize: 12)),
+          const SizedBox(width: 10),
+          Switch(
+            value: track.denoise,
+            activeTrackColor: const Color(0xFFB57BFF),
+            onChanged: (v) =>
+                _updateSelectedTrack((t) => t.copyWith(denoise: v)),
+          ),
+        ],
+      );
+    } else if (_activeAudioSubTool == 'Voice Enhance' && track != null) {
+      panelBody = Row(
+        children: [
+          const Text('Voice Enhance',
+              style: TextStyle(color: Colors.white, fontSize: 12)),
+          const SizedBox(width: 10),
+          Switch(
+            value: track.voiceEnhance,
+            activeTrackColor: Colors.amber,
+            onChanged: (v) =>
+                _updateSelectedTrack((t) => t.copyWith(voiceEnhance: v)),
+          ),
+        ],
+      );
+    } else if (_activeAudioSubTool == 'Edit' && track != null) {
+      panelBody = Row(
+        children: [
+          Expanded(
+            child: Text(
+              track.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              _updateSelectedTrack((t) => t.copyWith(
+                  startOffset: Duration(milliseconds: _cursorMs.round())));
+              setState(() => _activeAudioSubTool = '');
+            },
+            child: const Text('Snap to Cursor',
+                style: TextStyle(color: Colors.amber, fontSize: 11)),
+          ),
+        ],
+      );
     } else {
       panelBody = Text(
         'Audio Tool: $_activeAudioSubTool',
@@ -2036,7 +2443,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
         ],
       );
-    } else if (_activeTool == 'Filter') {
+    } else if (_activeTool == 'Filter' || _activeTool == 'Effect') {
       content = SizedBox(
         height: 34,
         child: ListView.builder(
@@ -2054,7 +2461,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       );
-    } else if (_activeTool == 'Volume') {
+    } else if (_activeTool == 'Volume' || _activeTool == 'Voice') {
       content = Row(
         children: [
           const Icon(Icons.volume_up, color: Colors.white70, size: 18),
@@ -2101,7 +2508,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       );
-    } else if (_activeTool == 'BG') {
+    } else if (_activeTool == 'Background') {
       content = SizedBox(
         height: 34,
         child: ListView.builder(
@@ -2128,8 +2535,106 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       );
+    } else if (_activeTool == 'Flip') {
+      content = Row(
+        children: [
+          FilterChip(
+            label: const Text('Horizontal', style: TextStyle(fontSize: 11)),
+            selected: _flipHorizontal,
+            onSelected: (v) => setState(() => _flipHorizontal = v),
+          ),
+          const SizedBox(width: 8),
+          FilterChip(
+            label: const Text('Vertical', style: TextStyle(fontSize: 11)),
+            selected: _flipVertical,
+            onSelected: (v) => setState(() => _flipVertical = v),
+          ),
+        ],
+      );
+    } else if (_activeTool == 'Animation') {
+      content = SizedBox(
+        height: 34,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: ['None', 'Fade In', 'Zoom Pop', 'Slide Up']
+              .map((a) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(a, style: const TextStyle(fontSize: 11)),
+                      selected: _animationPreset == a,
+                      selectedColor: Colors.amber,
+                      onSelected: (_) => setState(() => _animationPreset = a),
+                    ),
+                  ))
+              .toList(),
+        ),
+      );
+    } else if (_activeTool == 'Voice Effect') {
+      content = SizedBox(
+        height: 34,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: ['None', 'Deep', 'Bright', 'Echo']
+              .map((vx) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(vx, style: const TextStyle(fontSize: 11)),
+                      selected: _voiceEffectName == vx,
+                      selectedColor: Colors.pinkAccent,
+                      onSelected: (_) => setState(() => _voiceEffectName = vx),
+                    ),
+                  ))
+              .toList(),
+        ),
+      );
+    } else if (_activeTool == 'Mask' || _activeTool == 'Cutout') {
+      content = SizedBox(
+        height: 34,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: ['None', 'Circle', 'Linear', 'Smart']
+              .map((m) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(m, style: const TextStyle(fontSize: 11)),
+                      selected: (_activeTool == 'Mask'
+                              ? _maskMode
+                              : _cutoutMode) ==
+                          m,
+                      selectedColor: Colors.cyanAccent,
+                      onSelected: (_) => setState(() {
+                        if (_activeTool == 'Mask') {
+                          _maskMode = m;
+                        } else {
+                          _cutoutMode = m;
+                        }
+                      }),
+                    ),
+                  ))
+              .toList(),
+        ),
+      );
+    } else if (_activeTool == 'Crop' || _activeTool == 'Precut') {
+      content = Row(
+        children: [
+          FilterChip(
+            label: const Text('Fit', style: TextStyle(fontSize: 11)),
+            selected: _fitMode,
+            onSelected: (_) => setState(() => _fitMode = true),
+          ),
+          const SizedBox(width: 8),
+          FilterChip(
+            label: const Text('Fill Crop', style: TextStyle(fontSize: 11)),
+            selected: !_fitMode,
+            onSelected: (_) => setState(() => _fitMode = false),
+          ),
+        ],
+      );
     } else {
-      content = const SizedBox.shrink();
+      content = Text(
+        '$_activeTool ready',
+        style: const TextStyle(color: Colors.white70, fontSize: 12),
+      );
     }
 
     return Container(
@@ -2170,10 +2675,15 @@ class _HomeScreenState extends State<HomeScreen> {
         unawaited(_openAudioScreen(startTab: 'Effects'));
         return;
       case 'Record':
+      case 'Pick':
         setState(() => _activeAudioSubTool = '');
         unawaited(_pickPhoneAudioFileAndReturnTrack().then((t) {
           if (t != null) unawaited(_addTrackToTimeline(t));
         }));
+        return;
+      case 'AI Speech':
+        setState(() => _activeAudioSubTool = '');
+        unawaited(_openAudioScreen(startTab: 'My Music'));
         return;
       case 'Split':
         _splitSelectedAudioTrack();
@@ -2181,11 +2691,23 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'Delete':
         _deleteSelectedAudioTrack();
         return;
+      case 'Copy':
       case 'Duplicate':
         _duplicateSelectedAudioTrack();
         return;
       case 'Loop':
         _toggleLoopSelectedAudioTrack();
+        return;
+      case 'Move Here':
+        _updateSelectedTrack((t) =>
+            t.copyWith(startOffset: Duration(milliseconds: _cursorMs.round())));
+        setState(() => _activeAudioSubTool = '');
+        return;
+      case 'Beat':
+      case 'Edit Tracks':
+        setState(() {
+          _activeAudioSubTool = _activeAudioSubTool == id ? '' : id;
+        });
         return;
       default:
         setState(() {
@@ -2199,6 +2721,9 @@ class _HomeScreenState extends State<HomeScreen> {
       case 'Audio':
         _enterAudioSubMode(initialTab: 'Featured');
         return;
+      case 'PIP':
+        unawaited(_addVideoClip());
+        return;
       case 'Split':
         setState(() => _showToolDrawer = false);
         unawaited(_splitAtCursor());
@@ -2208,9 +2733,46 @@ class _HomeScreenState extends State<HomeScreen> {
         unawaited(_deleteSelectedSegment());
         return;
       case 'Rotate':
+        _pushUndoSnapshot();
         setState(() {
           _showToolDrawer = false;
           _quarterTurns = (_quarterTurns + 1) % 4;
+        });
+        return;
+      case 'Duplicate':
+        _duplicateCurrentSegment();
+        return;
+      case 'Freeze':
+        _freezeAtCursor();
+        return;
+      case 'Capture':
+        unawaited(_captureCurrentFrame());
+        return;
+      case 'Reverse':
+        _toggleReverseCurrentSegment();
+        return;
+      case 'Replace':
+        unawaited(_replaceCurrentSegment());
+        return;
+      case 'Switch':
+        _switchSegmentOrder();
+        return;
+      case 'AI Cut':
+        setState(() {
+          _aiCutActive = !_aiCutActive;
+          _showToolDrawer = false;
+        });
+        return;
+      case 'Enhance':
+        setState(() {
+          _enhanceActive = !_enhanceActive;
+          _showToolDrawer = false;
+        });
+        return;
+      case 'Stabilizer':
+        setState(() {
+          _stabilizerActive = !_stabilizerActive;
+          _showToolDrawer = false;
         });
         return;
       default:
@@ -2225,6 +2787,115 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Widget _buildAboveToolsActionRow() {
+    final isPlaying = (_controller?.value.isPlaying ?? false) || _isAudioPlaying;
+
+    if (_isInAudioMode) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Row(
+          children: [
+            IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: _undoStack.isNotEmpty ? _undo : null,
+              icon: Icon(
+                Icons.undo,
+                color: _undoStack.isNotEmpty ? Colors.white : Colors.white24,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 14),
+            IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: _redoStack.isNotEmpty ? _redo : null,
+              icon: Icon(
+                Icons.redo,
+                color: _redoStack.isNotEmpty ? Colors.white : Colors.white24,
+                size: 20,
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: _togglePlayPauseVideo,
+                  icon: Icon(
+                    isPlaying ? Icons.pause : Icons.play_arrow,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: _confirmAndExitAudioSubMode,
+              icon: const Icon(Icons.check, color: Colors.white, size: 22),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Row(
+        children: [
+          IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onPressed: _undoStack.isNotEmpty ? _undo : null,
+            icon: Icon(
+              Icons.undo,
+              color: _undoStack.isNotEmpty ? Colors.white70 : Colors.white24,
+              size: 19,
+            ),
+          ),
+          const SizedBox(width: 12),
+          IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onPressed: _redoStack.isNotEmpty ? _redo : null,
+            icon: Icon(
+              Icons.redo,
+              color: _redoStack.isNotEmpty ? Colors.white70 : Colors.white24,
+              size: 19,
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: _togglePlayPauseVideo,
+                icon: Icon(
+                  isPlaying ? Icons.pause : Icons.play_arrow,
+                  color: Colors.white,
+                  size: 28,
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onPressed: () =>
+                setState(() => _fitMode = !_fitMode),
+            icon: Icon(
+              _fitMode ? Icons.fullscreen_exit : Icons.fullscreen,
+              color: Colors.white70,
+              size: 20,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildToolsBar() {
     if (_isInAudioMode) {
       return Container(
@@ -2233,66 +2904,45 @@ class _HomeScreenState extends State<HomeScreen> {
           color: Color(0xFF0E1015),
           border: Border(top: BorderSide(color: Colors.white12)),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                itemCount: _audioModeTools.length,
-                itemBuilder: (ctx, i) {
-                  final tool = _audioModeTools[i];
-                  final active = _activeAudioSubTool == tool.id ||
-                      (tool.id == 'Loop' &&
-                          (_selectedAudioTrack?.loop ?? false));
-                  final color = tool.accentColor ?? Colors.white;
-                  return GestureDetector(
-                    onTap: () => _handleAudioModeToolTap(tool.id),
-                    child: Container(
-                      width: 60,
-                      margin:
-                          const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: active
-                            ? color.withValues(alpha: 0.2)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(tool.icon, size: 19, color: color),
-                          const SizedBox(height: 2),
-                          Text(
-                            tool.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              color: active ? Colors.amber : Colors.white70,
-                            ),
-                          ),
-                        ],
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          itemCount: _audioModeTools.length,
+          itemBuilder: (ctx, i) {
+            final tool = _audioModeTools[i];
+            final active = _activeAudioSubTool == tool.id ||
+                (tool.id == 'Loop' && (_selectedAudioTrack?.loop ?? false));
+            final color = tool.accentColor ?? Colors.white;
+            return GestureDetector(
+              onTap: () => _handleAudioModeToolTap(tool.id),
+              child: Container(
+                width: 60,
+                margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+                decoration: BoxDecoration(
+                  color: active
+                      ? color.withValues(alpha: 0.2)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(tool.icon, size: 19, color: color),
+                    const SizedBox(height: 2),
+                    Text(
+                      tool.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        color: active ? Colors.amber : Colors.white70,
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
-            InkWell(
-              onTap: _confirmAndExitAudioSubMode,
-              child: Container(
-                width: 46,
-                height: 54,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF141720),
-                  border: Border(left: BorderSide(color: Colors.white12)),
+                  ],
                 ),
-                child: const Icon(Icons.check, color: Colors.white, size: 22),
               ),
-            ),
-          ],
+            );
+          },
         ),
       );
     }
@@ -2309,7 +2959,10 @@ class _HomeScreenState extends State<HomeScreen> {
         itemCount: _mainVideoTools.length,
         itemBuilder: (ctx, i) {
           final tool = _mainVideoTools[i];
-          final active = _showToolDrawer && _activeTool == tool.id;
+          final active = (_showToolDrawer && _activeTool == tool.id) ||
+              (tool.id == 'AI Cut' && _aiCutActive) ||
+              (tool.id == 'Enhance' && _enhanceActive) ||
+              (tool.id == 'Stabilizer' && _stabilizerActive);
           return GestureDetector(
             onTap: () => _handleMainVideoToolTap(tool.id),
             child: Container(
@@ -2735,8 +3388,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildVideoEditorView() {
-    final isPlaying = (_controller?.value.isPlaying ?? false) || _isAudioPlaying;
-
     return Scaffold(
       backgroundColor: const Color(0xFF0A0B0E),
       appBar: AppBar(
@@ -2827,19 +3478,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: _buildPreviewCanvas(),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: _togglePlayPauseVideo,
-                icon: Icon(
-                  isPlaying ? Icons.pause : Icons.play_arrow,
-                  color: Colors.white,
-                  size: 28,
-                ),
-              ),
-            ),
+            _buildAboveToolsActionRow(),
             _buildAudioSubToolPanel(),
             _buildMainToolDrawer(),
             _buildToolsBar(),
