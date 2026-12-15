@@ -498,6 +498,44 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
+  static const List<_ZapCutAudioTrack> _hindiSongs = [
+    _ZapCutAudioTrack(
+      id: 'hindi_1',
+      title: 'Dil Dhadakne Do',
+      artist: '3:18 • Hindi Reel',
+      category: 'Hindi Song',
+      duration: Duration(minutes: 3, seconds: 18),
+    ),
+    _ZapCutAudioTrack(
+      id: 'hindi_2',
+      title: 'Kesariya Vibe',
+      artist: '3:04 • Hindi Romantic',
+      category: 'Hindi Song',
+      duration: Duration(minutes: 3, seconds: 4),
+    ),
+    _ZapCutAudioTrack(
+      id: 'hindi_3',
+      title: 'Raat Ki Baatein',
+      artist: '2:45 • Hindi Lofi',
+      category: 'Hindi Song',
+      duration: Duration(minutes: 2, seconds: 45),
+    ),
+    _ZapCutAudioTrack(
+      id: 'hindi_4',
+      title: 'Desi Beat Dhamaka',
+      artist: '2:32 • Hindi Dance',
+      category: 'Hindi Song',
+      duration: Duration(minutes: 2, seconds: 32),
+    ),
+    _ZapCutAudioTrack(
+      id: 'hindi_5',
+      title: 'Safar Zindagi Ka',
+      artist: '3:12 • Hindi Acoustic',
+      category: 'Hindi Song',
+      duration: Duration(minutes: 3, seconds: 12),
+    ),
+  ];
+
   static const List<_ZapCutAudioTrack> _soundEffects = [
     _ZapCutAudioTrack(
       id: 'sfx_1',
@@ -943,6 +981,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (_) => _ZapCutAudioPickerSheet(
         initialTab: startTab ?? _audioTab,
         featuredSongs: _featuredSongs,
+        hindiSongs: _hindiSongs,
         effectsSongs: _soundEffects,
         onPreviewTrack: _toggleTrackPreview,
         onPickFromFiles: _pickPhoneAudioFileAndReturnTrack,
@@ -1135,8 +1174,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _addedAudioTracks[idx] = track.copyWith(loop: nextLoop);
       _activeAudioSubTool = '';
     });
-    unawaited(
-        _audioPlayer.setReleaseMode(nextLoop ? ReleaseMode.loop : ReleaseMode.stop));
+    unawaited(_audioPlayer
+        .setReleaseMode(nextLoop ? ReleaseMode.loop : ReleaseMode.stop));
   }
 
   void _addStickerOverlay(String emoji) {
@@ -1640,7 +1679,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _pendingSeekMs = localMs;
     if (_isSeekingNow) return;
     final now = DateTime.now();
-    if (now.difference(_lastSeekDispatch).inMilliseconds < 45) return;
+    if (now.difference(_lastSeekDispatch).inMilliseconds < 32) return;
     _lastSeekDispatch = now;
     _isSeekingNow = true;
 
@@ -3057,7 +3096,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: _toggleMuteCurrentClip,
       child: Container(
         width: 46,
-        height: 40,
+        height: 38,
         margin: const EdgeInsets.only(right: 6),
         decoration: BoxDecoration(
           color: _isCurrentClipMuted
@@ -3177,14 +3216,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 );
               }),
-              Positioned(
-                left: (halfWidth - 1.25).toDouble(),
-                top: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  child: Container(width: 2.5, color: Colors.white),
-                ),
-              ),
             ],
           );
         },
@@ -3199,6 +3230,7 @@ class _HomeScreenState extends State<HomeScreen> {
     const double pxPerSec = 92.0;
     final double clipsWidth = math.max(40.0, (totalMs / 1000.0) * pxPerSec);
     const double muteBadgeWidth = 52.0;
+    final bool hasAudioStrip = _addedAudioTracks.isNotEmpty;
 
     return Container(
       color: const Color(0xFF0E1015),
@@ -3206,8 +3238,8 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildTimelineAudioStrip(pxPerSec),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               InkWell(
                 onTap: _addVideoClip,
@@ -3264,82 +3296,112 @@ class _HomeScreenState extends State<HomeScreen> {
                               _isDraggingTimeline = false;
                               unawaited(_controller?.pause());
                             },
-                            child: Container(
-                              height: 60,
-                              clipBehavior: Clip.hardEdge,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF141720),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
+                            child: SizedBox(
+                              height: hasAudioStrip ? 92 : 60,
                               child: Stack(
                                 children: [
-                                  Positioned(
-                                    left: trackLeft,
-                                    top: 2,
-                                    bottom: 2,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        SizedBox(
-                                          height: 38,
-                                          child: Row(
-                                            children: [
-                                              _buildMovingMuteClipBadge(),
-                                              ...List.generate(
-                                                  _segments.length, (i) {
-                                                final seg = _segments[i];
-                                                final w = math.max(
-                                                  12.0,
-                                                  (seg.durationMs / 1000.0) *
-                                                      pxPerSec,
-                                                );
-                                                final isSelected =
-                                                    i == _selectedSegmentIndex;
-                                                return GestureDetector(
-                                                  onTap: () =>
-                                                      _selectSegmentAtIndex(i),
-                                                  child: Container(
-                                                    width: w,
-                                                    margin: EdgeInsets.only(
-                                                      right: i <
-                                                              _segments.length -
-                                                                  1
-                                                          ? 4.0
-                                                          : 0.0,
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _buildTimelineAudioStrip(pxPerSec),
+                                      Container(
+                                        height: 60,
+                                        clipBehavior: Clip.hardEdge,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF141720),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Stack(
+                                          children: [
+                                            Positioned(
+                                              left: trackLeft,
+                                              top: 2,
+                                              bottom: 2,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  SizedBox(
+                                                    height: 38,
+                                                    child: Row(
+                                                      children: [
+                                                        _buildMovingMuteClipBadge(),
+                                                        ...List.generate(
+                                                            _segments.length,
+                                                            (i) {
+                                                          final seg =
+                                                              _segments[i];
+                                                          final w = math.max(
+                                                            12.0,
+                                                            (seg.durationMs /
+                                                                    1000.0) *
+                                                                pxPerSec,
+                                                          );
+                                                          final isSelected =
+                                                              i ==
+                                                                  _selectedSegmentIndex;
+                                                          return GestureDetector(
+                                                            onTap: () =>
+                                                                _selectSegmentAtIndex(
+                                                                    i),
+                                                            child: Container(
+                                                              width: w,
+                                                              margin:
+                                                                  EdgeInsets
+                                                                      .only(
+                                                                right: i <
+                                                                        _segments
+                                                                                .length -
+                                                                            1
+                                                                    ? 4.0
+                                                                    : 0.0,
+                                                              ),
+                                                              decoration:
+                                                                  BoxDecoration(
+                                                                color: const Color(
+                                                                    0xFF1E222D),
+                                                                borderRadius:
+                                                                    BorderRadius
+                                                                        .circular(
+                                                                            4),
+                                                                border: Border
+                                                                    .all(
+                                                                  color: isSelected
+                                                                      ? Colors
+                                                                          .amber
+                                                                      : Colors
+                                                                          .white24,
+                                                                  width: isSelected
+                                                                      ? 1.6
+                                                                      : 1.0,
+                                                                ),
+                                                              ),
+                                                              child:
+                                                                  _buildSegmentFrameStrip(
+                                                                      seg, w),
+                                                            ),
+                                                          );
+                                                        }),
+                                                      ],
                                                     ),
-                                                    decoration: BoxDecoration(
-                                                      color: const Color(
-                                                          0xFF1E222D),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              4),
-                                                      border: Border.all(
-                                                        color: isSelected
-                                                            ? Colors.amber
-                                                            : Colors.white24,
-                                                        width: isSelected
-                                                            ? 1.6
-                                                            : 1.0,
-                                                      ),
-                                                    ),
-                                                    child: _buildSegmentFrameStrip(
-                                                        seg, w),
                                                   ),
-                                                );
-                                              }),
-                                            ],
-                                          ),
+                                                  const SizedBox(height: 2),
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                            left:
+                                                                muteBadgeWidth),
+                                                    child: _buildTimeRuler(
+                                                        clipsWidth, pxPerSec),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        const SizedBox(height: 2),
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                              left: muteBadgeWidth),
-                                          child: _buildTimeRuler(
-                                              clipsWidth, pxPerSec),
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                   Positioned(
                                     left: (halfWidth - 1.25).toDouble(),
@@ -3467,9 +3529,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             Expanded(
+              flex: _isInAudioMode ? 4 : 5,
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: _isInAudioMode ? 4 : 6,
+                ),
                 child: _buildPreviewCanvas(),
               ),
             ),
@@ -3736,6 +3801,7 @@ class _HomeScreenState extends State<HomeScreen> {
 class _ZapCutAudioPickerSheet extends StatefulWidget {
   final String initialTab;
   final List<_ZapCutAudioTrack> featuredSongs;
+  final List<_ZapCutAudioTrack> hindiSongs;
   final List<_ZapCutAudioTrack> effectsSongs;
   final Future<void> Function(_ZapCutAudioTrack track) onPreviewTrack;
   final Future<_ZapCutAudioTrack?> Function() onPickFromFiles;
@@ -3744,6 +3810,7 @@ class _ZapCutAudioPickerSheet extends StatefulWidget {
   const _ZapCutAudioPickerSheet({
     required this.initialTab,
     required this.featuredSongs,
+    required this.hindiSongs,
     required this.effectsSongs,
     required this.onPreviewTrack,
     required this.onPickFromFiles,
@@ -3801,6 +3868,8 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
       } else {
         sourceList = _myMusicSongs;
       }
+    } else if (_activeTab == 'Hindi Song') {
+      sourceList = widget.hindiSongs;
     } else if (_activeTab == 'Effects') {
       sourceList = widget.effectsSongs;
     } else {
@@ -3828,7 +3897,8 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
             decoration: BoxDecoration(
                 color: Colors.white24, borderRadius: BorderRadius.circular(4)),
           ),
-          Padding(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
@@ -3837,19 +3907,25 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
                   selected: _activeTab == 'Featured',
                   onTap: () => setState(() => _activeTab = 'Featured'),
                 ),
-                const SizedBox(width: 18),
+                const SizedBox(width: 14),
                 _TabHeaderItem(
                   label: 'My Music',
                   selected: _activeTab == 'My Music',
                   onTap: () => setState(() => _activeTab = 'My Music'),
                 ),
-                const SizedBox(width: 18),
+                const SizedBox(width: 14),
+                _TabHeaderItem(
+                  label: 'Hindi Song',
+                  selected: _activeTab == 'Hindi Song',
+                  onTap: () => setState(() => _activeTab = 'Hindi Song'),
+                ),
+                const SizedBox(width: 14),
                 _TabHeaderItem(
                   label: 'Effects',
                   selected: _activeTab == 'Effects',
                   onTap: () => setState(() => _activeTab = 'Effects'),
                 ),
-                const Spacer(),
+                const SizedBox(width: 12),
                 IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
@@ -3927,7 +4003,7 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
               ),
             ),
           ),
-          if (_activeTab == 'Featured')
+          if (_activeTab == 'Featured' || _activeTab == 'Hindi Song')
             SizedBox(
               height: 36,
               child: ListView(
@@ -4109,7 +4185,7 @@ class _TabHeaderItem extends StatelessWidget {
             label,
             style: TextStyle(
               color: selected ? Colors.white : Colors.white54,
-              fontSize: 15,
+              fontSize: 14.5,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
