@@ -195,7 +195,7 @@ class _ZapCutCatalogGenerator {
     'Chhaya Geet Vibe',
     'Sawan Ki Rimjhim',
     'Dil Se Re Groove',
-    'pyaar Hua Iqrar Hua Vibe',
+    'Pyaar Hua Iqrar Hua Vibe',
   ];
 
   static const List<String> _hindiGenres = [
