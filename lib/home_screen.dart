@@ -447,8 +447,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedSegmentIndex = 0;
   double _cursorMs = 0.0;
 
-  final List> _undoStack = [];
-  final List> _redoStack = [];
+  final List _undoStack = [];
+  final List _redoStack = [];
 
   String _selectedExportRes = '1080p';
   final int _selectedExportFps = 30;
