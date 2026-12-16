@@ -430,17 +430,17 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isPickingVideo = false;
   bool _showCenterPlayIndicator = false;
 
-  final Map<String, File> _instantFirstFrameCache = {};
-  final Set<String> _extractingFirstFramePaths = {};
-  final Map<String, List<File>> _clipThumbnailsCache = {};
-  final Set<String> _extractingThumbPaths = {};
+  final Map _instantFirstFrameCache = {};
+  final Set _extractingFirstFramePaths = {};
+  final Map _clipThumbnailsCache = {};
+  final Set _extractingThumbPaths = {};
 
   final List<_ClipSegment> _segments = [];
   int _selectedSegmentIndex = 0;
   double _cursorMs = 0.0;
 
-  final List> _undoStack = [];
-  final List> _redoStack = [];
+  final List _undoStack = [];
+  final List _redoStack = [];
 
   String _selectedExportRes = '1080p';
   final int _selectedExportFps = 30;
@@ -731,7 +731,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Map<String, dynamic> _captureSnapshot() {
+  Map _captureSnapshot() {
     return {
       'segments': _segments
           .map((s) => s.copyWith(
@@ -763,7 +763,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _redoStack.clear();
   }
 
-  void _applySnapshot(Map<String, dynamic> snap) {
+  void _applySnapshot(Map snap) {
     setState(() {
       _segments
         ..clear()
@@ -788,13 +788,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void _undo() {
     if (_undoStack.isEmpty) return;
     _redoStack.add(_captureSnapshot());
-    _applySnapshot(_undoStack.removeLast());
+    _applySnapshot(_undoStack.removeLast() as Map);
   }
 
   void _redo() {
     if (_redoStack.isEmpty) return;
     _undoStack.add(_captureSnapshot());
-    _applySnapshot(_redoStack.removeLast());
+    _applySnapshot(_redoStack.removeLast() as Map);
   }
 
   _ClipSegment? get _currentSegment {
@@ -2191,8 +2191,9 @@ class _HomeScreenState extends State<HomeScreen> {
       mediaWidget = RotatedBox(quarterTurns: _quarterTurns, child: vp);
     } else {
       final seg = _currentSegment;
-      final firstFrame =
-          seg != null ? _instantFirstFrameCache[seg.file.path] : null;
+      final firstFrame = seg != null
+          ? _instantFirstFrameCache[seg.file.path] as File?
+          : null;
       mediaWidget = firstFrame != null && firstFrame.existsSync()
           ? Image.file(firstFrame, fit: BoxFit.contain, gaplessPlayback: true)
           : const SizedBox.shrink();
@@ -3180,8 +3181,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSegmentFrameStrip(_ClipSegment seg, double width,
       {bool blurred = false}) {
-    final List<File>? thumbs = _clipThumbnailsCache[seg.file.path];
-    final firstFrame = _instantFirstFrameCache[seg.file.path];
+    final List? rawThumbs = _clipThumbnailsCache[seg.file.path] as List?;
+    final List<File>? thumbs = rawThumbs?.cast<File>();
+    final firstFrame = _instantFirstFrameCache[seg.file.path] as File?;
     if ((thumbs == null || thumbs.isEmpty) && firstFrame == null) {
       unawaited(_extractFirstFrameInstant(seg.file));
       unawaited(_extractClipThumbnailsIfNeeded(seg.file));
