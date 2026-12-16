@@ -427,20 +427,20 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isDraggingTimeline = false;
   bool _isSeekingNow = false;
   double? _pendingSeekMs;
-  DateTime _lastSeekDispatch = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _isPickingVideo = false;
   bool _showCenterPlayIndicator = false;
 
   final Map<String, File> _instantFirstFrameCache = {};
   final Set<String> _extractingFirstFramePaths = {};
-  final Map<String, dynamic> _clipThumbnailsCache = {};
+  final Map<String, List<File>> _clipThumbnailsCache = {};
   final Set<String> _extractingThumbPaths = {};
 
   final List<_ClipSegment> _segments = [];
   int _selectedSegmentIndex = 0;
   double _cursorMs = 0.0;
 
-  final List<dynamic> _undoStack = [];
-  final List<dynamic> _redoStack = [];
+  final List> _undoStack = [];
+  final List> _redoStack = [];
 
   String _selectedExportRes = '1080p';
   final int _selectedExportFps = 30;
@@ -731,15 +731,16 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _pushUndoSnapshot() {
-    _undoStack.add({
+  Map<String, dynamic> _captureSnapshot() {
+    return {
       'segments': _segments
           .map((s) => s.copyWith(
-              startMs: s.startMs,
-              endMs: s.endMs,
-              isMuted: s.isMuted,
-              isReversed: s.isReversed,
-              isFrozen: s.isFrozen))
+                startMs: s.startMs,
+                endMs: s.endMs,
+                isMuted: s.isMuted,
+                isReversed: s.isReversed,
+                isFrozen: s.isFrozen,
+              ))
           .toList(),
       'selectedSegmentIndex': _selectedSegmentIndex,
       'cursorMs': _cursorMs,
@@ -753,7 +754,11 @@ class _HomeScreenState extends State<HomeScreen> {
       'selectedFilterIndex': _selectedFilterIndex,
       'selectedBgIndex': _selectedBgIndex,
       'fitMode': _fitMode,
-    });
+    };
+  }
+
+  void _pushUndoSnapshot() {
+    _undoStack.add(_captureSnapshot());
     if (_undoStack.length > 30) _undoStack.removeAt(0);
     _redoStack.clear();
   }
@@ -782,42 +787,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _undo() {
     if (_undoStack.isEmpty) return;
-    _redoStack.add({
-      'segments': List<_ClipSegment>.from(_segments),
-      'selectedSegmentIndex': _selectedSegmentIndex,
-      'cursorMs': _cursorMs,
-      'audioTracks': List<_ZapCutAudioTrack>.from(_addedAudioTracks),
-      'selectedAudioTrackId': _selectedAudioTrackId,
-      'quarterTurns': _quarterTurns,
-      'flipHorizontal': _flipHorizontal,
-      'flipVertical': _flipVertical,
-      'playbackSpeed': _playbackSpeed,
-      'volumePercent': _volumePercent,
-      'selectedFilterIndex': _selectedFilterIndex,
-      'selectedBgIndex': _selectedBgIndex,
-      'fitMode': _fitMode,
-    });
-    _applySnapshot(_undoStack.removeLast() as Map<String, dynamic>);
+    _redoStack.add(_captureSnapshot());
+    _applySnapshot(_undoStack.removeLast());
   }
 
   void _redo() {
     if (_redoStack.isEmpty) return;
-    _undoStack.add({
-      'segments': List<_ClipSegment>.from(_segments),
-      'selectedSegmentIndex': _selectedSegmentIndex,
-      'cursorMs': _cursorMs,
-      'audioTracks': List<_ZapCutAudioTrack>.from(_addedAudioTracks),
-      'selectedAudioTrackId': _selectedAudioTrackId,
-      'quarterTurns': _quarterTurns,
-      'flipHorizontal': _flipHorizontal,
-      'flipVertical': _flipVertical,
-      'playbackSpeed': _playbackSpeed,
-      'volumePercent': _volumePercent,
-      'selectedFilterIndex': _selectedFilterIndex,
-      'selectedBgIndex': _selectedBgIndex,
-      'fitMode': _fitMode,
-    });
-    _applySnapshot(_redoStack.removeLast() as Map<String, dynamic>);
+    _undoStack.add(_captureSnapshot());
+    _applySnapshot(_redoStack.removeLast());
   }
 
   _ClipSegment? get _currentSegment {
@@ -1344,7 +1321,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final tempDir = await getTemporaryDirectory();
       final outPath = '${tempDir.path}/zc_f1_${key.hashCode.abs()}.jpg';
       final cmd =
-          '-y -i ${_escapeFfArg(key)} -vframes 1 -vf "scale=96:112:force_original_aspect_ratio=increase,crop=96:112" -q:v 8 ${_escapeFfArg(outPath)}';
+          '-y -i ${_escapeFfArg(key)} -vframes 1 -vf "scale=88:104:force_original_aspect_ratio=increase,crop=88:104" -q:v 8 ${_escapeFfArg(outPath)}';
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       final outFile = File(outPath);
@@ -1372,7 +1349,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final prefix = 'zc_th_${key.hashCode.abs()}';
       final outPattern = '${tempDir.path}/${prefix}_%02d.jpg';
       final cmd =
-          '-y -i ${_escapeFfArg(key)} -vf "fps=3.0,scale=96:112:force_original_aspect_ratio=increase,crop=96:112" -q:v 7 ${_escapeFfArg(outPattern)}';
+          '-y -i ${_escapeFfArg(key)} -vf "fps=2.0,scale=88:104:force_original_aspect_ratio=increase,crop=88:104" -q:v 8 ${_escapeFfArg(outPattern)}';
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       if (ReturnCode.isSuccess(rc)) {
@@ -1387,7 +1364,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ..sort((a, b) => a.path.compareTo(b.path));
         if (found.isNotEmpty && mounted) {
           setState(() {
-            _clipThumbnailsCache[key] = found.take(40).toList();
+            _clipThumbnailsCache[key] = found.take(28).toList();
           });
         }
       }
@@ -1560,7 +1537,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final posMs = _controller!.value.position.inMilliseconds.toDouble();
     final segStartGlobal = _timelineOffsetOfSegmentStart(idx);
 
-    if (posMs >= seg.endMs - 8.0) {
+    if (posMs >= seg.endMs - 12.0) {
       _advanceToNextSegmentOrStop(idx);
       return;
     }
@@ -1570,7 +1547,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .clamp(0.0, _totalTimelineMs)
             .toDouble();
 
-    if ((currentGlobal - _cursorMs).abs() >= 24.0) {
+    if ((currentGlobal - _cursorMs).abs() >= 30.0) {
       setState(() => _cursorMs = currentGlobal);
     }
   }
@@ -1596,24 +1573,24 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_loadedFilePath == nextSeg.file.path &&
           _controller != null &&
           _controller!.value.isInitialized) {
-        _controller!.setVolume(gain);
-        _controller!.setPlaybackSpeed(_effectiveSpeed());
+        unawaited(_controller!.setVolume(gain));
+        unawaited(_controller!.setPlaybackSpeed(_effectiveSpeed()));
         _controller!
             .seekTo(Duration(milliseconds: nextSeg.startMs.round()))
             .then((_) {
-          if (wasPlaying && mounted) _controller?.play();
+          if (wasPlaying && mounted) unawaited(_controller?.play());
           _isAdvancingSegment = false;
         });
       } else {
         _ensureControllerForSegment(nextIdx, seekLocalMs: nextSeg.startMs)
             .then((_) {
-          if (wasPlaying && mounted) _controller?.play();
+          if (wasPlaying && mounted) unawaited(_controller?.play());
           _isAdvancingSegment = false;
         });
       }
     } else {
-      _controller?.pause();
-      _audioPlayer.pause();
+      unawaited(_controller?.pause());
+      unawaited(_audioPlayer.pause());
       final firstSeg = _segments.first;
       setState(() {
         _selectedSegmentIndex = 0;
@@ -1628,19 +1605,22 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _addVideoClip() async {
+    if (_isPickingVideo) return;
+    _isPickingVideo = true;
     try {
       final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
-      if (picked == null) return;
+      if (picked == null || !mounted) return;
 
       _pushUndoSnapshot();
       await _controller?.pause();
-      final videoFile = File(picked.path);
-      unawaited(_extractFirstFrameInstant(videoFile));
+      await _audioPlayer.pause();
 
+      final videoFile = File(picked.path);
       final ctrl = VideoPlayerController.file(videoFile);
       await ctrl.initialize();
+
       final realDurMs = ctrl.value.duration.inMilliseconds
-          .clamp(1000, 600000)
+          .clamp(1000, 3600000)
           .toDouble();
 
       if (!mounted) {
@@ -1649,7 +1629,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
 
       final newSeg = _ClipSegment(
-        id: '${DateTime.now().microsecondsSinceEpoch}',
+        id: 'seg_${DateTime.now().microsecondsSinceEpoch}',
         file: videoFile,
         sourceDurationMs: realDurMs,
         startMs: 0.0,
@@ -1672,26 +1652,37 @@ class _HomeScreenState extends State<HomeScreen> {
       await ctrl.setPlaybackSpeed(_effectiveSpeed());
       ctrl.addListener(_onPlayerTick);
 
+      if (!mounted) {
+        await ctrl.dispose();
+        return;
+      }
+
+      final targetCursor = _timelineOffsetOfSegmentStart(insertIndex);
+
       setState(() {
         _mode = _StudioMode.video;
         _isInAudioMode = false;
         _segments.insert(insertIndex, newSeg);
         _selectedSegmentIndex = insertIndex;
-        _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
+        _cursorMs = targetCursor;
         _showToolDrawer = false;
+        _isAudioPlaying = false;
+        _playingTrackId = null;
         _controller = ctrl;
         _loadedFilePath = videoFile.path;
       });
 
+      unawaited(_extractFirstFrameInstant(videoFile));
       unawaited(_extractClipThumbnailsIfNeeded(videoFile));
       await ctrl.play();
-      await _syncAudioWithTimeline(shouldPlay: true);
       if (mounted) setState(() {});
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Video add nahi ho paayi: $e')),
       );
+    } finally {
+      _isPickingVideo = false;
     }
   }
 
@@ -1699,25 +1690,28 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_segments.isEmpty) return;
     try {
       final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
-      if (picked == null) return;
+      if (picked == null || !mounted) return;
       _pushUndoSnapshot();
       final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
       final f = File(picked.path);
       final ctrl = VideoPlayerController.file(f);
       await ctrl.initialize();
       final durMs =
-          ctrl.value.duration.inMilliseconds.clamp(1000, 600000).toDouble();
+          ctrl.value.duration.inMilliseconds.clamp(1000, 3600000).toDouble();
       await ctrl.dispose();
+      if (!mounted) return;
 
       setState(() {
         _segments[idx] = _ClipSegment(
-          id: '${DateTime.now().microsecondsSinceEpoch}',
+          id: 'rep_${DateTime.now().microsecondsSinceEpoch}',
           file: f,
           sourceDurationMs: durMs,
           startMs: 0.0,
           endMs: durMs,
         );
       });
+      unawaited(_extractFirstFrameInstant(f));
+      unawaited(_extractClipThumbnailsIfNeeded(f));
       await _ensureControllerForSegment(idx, seekLocalMs: 0.0);
     } catch (_) {}
   }
@@ -1794,9 +1788,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void _pumpSeekQueue(double localMs) {
     _pendingSeekMs = localMs;
     if (_isSeekingNow) return;
-    final now = DateTime.now();
-    if (now.difference(_lastSeekDispatch).inMilliseconds < 10) return;
-    _lastSeekDispatch = now;
     _isSeekingNow = true;
 
     Future<void>(() async {
@@ -3189,16 +3180,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSegmentFrameStrip(_ClipSegment seg, double width,
       {bool blurred = false}) {
-    final rawThumbs = _clipThumbnailsCache[seg.file.path];
-    final List<File>? thumbs =
-        rawThumbs is List ? rawThumbs.whereType<File>().toList() : null;
+    final List<File>? thumbs = _clipThumbnailsCache[seg.file.path];
     final firstFrame = _instantFirstFrameCache[seg.file.path];
     if ((thumbs == null || thumbs.isEmpty) && firstFrame == null) {
       unawaited(_extractFirstFrameInstant(seg.file));
       unawaited(_extractClipThumbnailsIfNeeded(seg.file));
     }
 
-    final int tileCount = math.max(1, math.min(20, (width / 54.0).ceil()));
+    final int tileCount = math.max(1, math.min(18, (width / 56.0).ceil()));
     final strip = Row(
       children: List.generate(tileCount, (tIdx) {
         final hasFullThumbs = thumbs != null && thumbs.isNotEmpty;
@@ -3278,18 +3267,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildMovingMuteClipBadge() {
+  Widget _buildMuteClipBadge() {
     return GestureDetector(
       onTap: _toggleMuteCurrentClip,
       child: Container(
-        width: 46,
+        width: 48,
         height: 38,
-        margin: const EdgeInsets.only(left: 10, right: 6),
         decoration: BoxDecoration(
           color: _isCurrentClipMuted
               ? Colors.amber.withValues(alpha: 0.14)
               : const Color(0xFF1A1E29),
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(
             color: _isCurrentClipMuted ? Colors.amber : Colors.white24,
           ),
@@ -3416,13 +3404,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
-    const double pxPerSec = 48.0;
+    const double pxPerSec = 52.0;
     final double clipsWidth = math.max(40.0, (totalMs / 1000.0) * pxPerSec);
     final bool showMuteAndPlus = !_isInAudioMode;
     final bool blurClipInAudioPickerState =
         _isInAudioMode && _addedAudioTracks.isEmpty;
-    const double muteBadgeWidth = 62.0;
-    final double leftOffsetBeforeClips = showMuteAndPlus ? muteBadgeWidth : 0.0;
     final bool showAudioStripRow = _isInAudioMode && _addedAudioTracks.isNotEmpty;
 
     return Container(
@@ -3449,7 +3435,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: const Icon(Icons.add, color: Colors.white, size: 21),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
+                _buildMuteClipBadge(),
+                const SizedBox(width: 12),
               ],
               Expanded(
                 child: _segments.isEmpty
@@ -3464,9 +3452,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               ? (clampedCursor / totalMs).clamp(0.0, 1.0)
                               : 0.0;
                           final cursorInClipsPx = progress * clipsWidth;
-                          final trackLeft = (halfWidth -
-                                  (leftOffsetBeforeClips + cursorInClipsPx))
-                              .toDouble();
+                          final trackLeft =
+                              (halfWidth - cursorInClipsPx).toDouble();
 
                           return GestureDetector(
                             behavior: HitTestBehavior.opaque,
@@ -3481,11 +3468,12 @@ class _HomeScreenState extends State<HomeScreen> {
                             onHorizontalDragUpdate: (details) {
                               if (totalMs <= 0) return;
                               final deltaMs =
-                                  (-details.delta.dx / pxPerSec) * 1000.0;
-                              _previewCursorDuringDrag(clampedCursor + deltaMs);
+                                  (-details.delta.dx * 1.55 / pxPerSec) *
+                                      1000.0;
+                              _previewCursorDuringDrag(_cursorMs + deltaMs);
                             },
                             onHorizontalDragEnd: (_) async {
-                              await _commitSeekToCursor(clampedCursor,
+                              await _commitSeekToCursor(_cursorMs,
                                   selectSegment: true);
                             },
                             onHorizontalDragCancel: () {
@@ -3521,84 +3509,62 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   SizedBox(
                                                     height: 38,
                                                     child: Row(
-                                                      children: [
-                                                        if (showMuteAndPlus)
-                                                          _buildMovingMuteClipBadge(),
-                                                        ...List.generate(
-                                                            _segments.length,
-                                                            (i) {
-                                                          final seg =
-                                                              _segments[i];
-                                                          final w = math.max(
-                                                            12.0,
-                                                            (seg.durationMs /
-                                                                    1000.0) *
-                                                                pxPerSec,
-                                                          );
-                                                          final isSelected =
-                                                              i ==
-                                                                  _selectedSegmentIndex;
-                                                          return GestureDetector(
-                                                            onTap: () =>
-                                                                _selectSegmentAtIndex(
-                                                                    i),
-                                                            child: Container(
-                                                              width: w,
-                                                              margin:
-                                                                  EdgeInsets
-                                                                      .only(
-                                                                right: i <
-                                                                        _segments
-                                                                                .length -
-                                                                            1
-                                                                    ? 4.0
-                                                                    : 0.0,
-                                                              ),
-                                                              decoration:
-                                                                  BoxDecoration(
-                                                                color: const Color(
-                                                                    0xFF1E222D),
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            4),
-                                                                border: Border
-                                                                    .all(
-                                                                  color: isSelected &&
-                                                                          !blurClipInAudioPickerState
-                                                                      ? Colors
-                                                                          .amber
-                                                                      : Colors
-                                                                          .white24,
-                                                                  width: isSelected &&
-                                                                          !blurClipInAudioPickerState
-                                                                      ? 1.6
-                                                                      : 1.0,
-                                                                ),
-                                                              ),
-                                                              child:
-                                                                  _buildSegmentFrameStrip(
-                                                                seg,
-                                                                w,
-                                                                blurred:
-                                                                    blurClipInAudioPickerState,
+                                                      children: List.generate(
+                                                          _segments.length,
+                                                          (i) {
+                                                        final seg =
+                                                            _segments[i];
+                                                        final w = math.max(
+                                                          12.0,
+                                                          (seg.durationMs /
+                                                                  1000.0) *
+                                                              pxPerSec,
+                                                        );
+                                                        final isSelected = i ==
+                                                            _selectedSegmentIndex;
+                                                        return GestureDetector(
+                                                          onTap: () =>
+                                                              _selectSegmentAtIndex(
+                                                                  i),
+                                                          child: Container(
+                                                            width: w,
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color: const Color(
+                                                                  0xFF1E222D),
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                          4),
+                                                              border: Border
+                                                                  .all(
+                                                                color: isSelected &&
+                                                                        !blurClipInAudioPickerState
+                                                                    ? Colors
+                                                                        .amber
+                                                                    : Colors
+                                                                        .white24,
+                                                                width: isSelected &&
+                                                                        !blurClipInAudioPickerState
+                                                                    ? 1.6
+                                                                    : 1.0,
                                                               ),
                                                             ),
-                                                          );
-                                                        }),
-                                                      ],
+                                                            child:
+                                                                _buildSegmentFrameStrip(
+                                                              seg,
+                                                              w,
+                                                              blurred:
+                                                                  blurClipInAudioPickerState,
+                                                            ),
+                                                          ),
+                                                        );
+                                                      }),
                                                     ),
                                                   ),
                                                   const SizedBox(height: 1),
-                                                  Padding(
-                                                    padding: EdgeInsets.only(
-                                                        left:
-                                                            leftOffsetBeforeClips),
-                                                    child:
-                                                        _buildRulerScrubBarAndTicks(
-                                                            clipsWidth,
-                                                            pxPerSec),
-                                                  ),
+                                                  _buildRulerScrubBarAndTicks(
+                                                      clipsWidth, pxPerSec),
                                                 ],
                                               ),
                                             ),
