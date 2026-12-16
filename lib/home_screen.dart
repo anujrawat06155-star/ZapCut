@@ -190,12 +190,18 @@ class _ZapCutCatalogGenerator {
     'Mehfil-e-Mohabbat',
     'Banjara Safar',
     'Mast Malang',
+    'Purani Yaadein Melody',
+    'Retro Hindi Dil Se',
+    'Chhaya Geet Vibe',
+    'Sawan Ki Rimjhim',
+    'Dil Se Re Groove',
+    'pyaar Hua Iqrar Hua Vibe',
   ];
 
   static const List<String> _hindiGenres = [
     'Hindi Reel',
     'Hindi Romantic',
-    'Hindi Lofi',
+    'Hindi Retro',
     'Hindi Dance',
     'Hindi Acoustic',
     'Hindi Sufi',
@@ -299,6 +305,8 @@ class _ZapCutLocalAudioScanner {
       '/storage/emulated/0/Alarms',
       '/storage/emulated/0/MIUI/sound_recorder',
       '/storage/emulated/0/Sounds',
+      '/storage/emulated/0/Podcasts',
+      '/storage/emulated/0/DCIM',
       '/storage/emulated/0/Android/media',
     ];
 
@@ -430,17 +438,17 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isPickingVideo = false;
   bool _showCenterPlayIndicator = false;
 
-  final Map _instantFirstFrameCache = {};
-  final Set _extractingFirstFramePaths = {};
-  final Map _clipThumbnailsCache = {};
-  final Set _extractingThumbPaths = {};
+  final Map<String, File> _instantFirstFrameCache = {};
+  final Set<String> _extractingFirstFramePaths = {};
+  final Map<String, List<File>> _clipThumbnailsCache = {};
+  final Set<String> _extractingThumbPaths = {};
 
   final List<_ClipSegment> _segments = [];
   int _selectedSegmentIndex = 0;
   double _cursorMs = 0.0;
 
-  final List _undoStack = [];
-  final List _redoStack = [];
+  final List> _undoStack = [];
+  final List> _redoStack = [];
 
   String _selectedExportRes = '1080p';
   final int _selectedExportFps = 30;
@@ -731,7 +739,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Map _captureSnapshot() {
+  Map<String, dynamic> _captureSnapshot() {
     return {
       'segments': _segments
           .map((s) => s.copyWith(
@@ -763,7 +771,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _redoStack.clear();
   }
 
-  void _applySnapshot(Map snap) {
+  void _applySnapshot(Map<String, dynamic> snap) {
     setState(() {
       _segments
         ..clear()
@@ -788,13 +796,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void _undo() {
     if (_undoStack.isEmpty) return;
     _redoStack.add(_captureSnapshot());
-    _applySnapshot(_undoStack.removeLast() as Map);
+    _applySnapshot(_undoStack.removeLast());
   }
 
   void _redo() {
     if (_redoStack.isEmpty) return;
     _undoStack.add(_captureSnapshot());
-    _applySnapshot(_redoStack.removeLast() as Map);
+    _applySnapshot(_redoStack.removeLast());
   }
 
   _ClipSegment? get _currentSegment {
@@ -873,6 +881,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _activeAudioSubTool = '';
       _showToolDrawer = false;
     });
+    if (_segments.isNotEmpty) {
+      unawaited(_togglePlayPauseVideo(showIndicator: false));
+    }
   }
 
   Future<String?> _ensurePlayableAudioFile(_ZapCutAudioTrack track) async {
@@ -885,11 +896,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final tempDir = await getTemporaryDirectory();
-      final bucket = track.title.hashCode.abs() % 12;
-      final toneFile = File('${tempDir.path}/zapcut_melody_$bucket.wav');
+      final seed = track.title.codeUnits.fold<int>(0, (a, b) => a * 31 + b);
+      final bucket = seed.abs() % 24;
+      final toneFile = File('${tempDir.path}/zapcut_melody_v2_$bucket.wav');
       if (!await toneFile.exists() || await toneFile.length() == 0) {
         const int sampleRate = 22050;
-        const int seconds = 6;
+        const int seconds = 7;
         const int numSamples = sampleRate * seconds;
         const int numChannels = 1;
         const int bitsPerSample = 16;
@@ -924,16 +936,33 @@ class _HomeScreenState extends State<HomeScreen> {
         bytes.setUint8(39, 0x61);
         bytes.setUint32(40, dataSize, Endian.little);
 
-        const notes = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
-        final baseFreq = notes[bucket % notes.length];
+        const scales = [
+          [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25],
+          [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99],
+          [220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33],
+          [329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00],
+        ];
+        final scale = scales[bucket % scales.length];
+        const stepDuration = 0.25;
+        final stepsPerSec = (1.0 / stepDuration).round();
+
         for (int i = 0; i < numSamples; i++) {
           final double t = i / sampleRate;
-          final noteFreq =
-              baseFreq * ((i ~/ (sampleRate ~/ 2)) % 2 == 0 ? 1.0 : 1.25);
-          final double env = math.min(1.0, i / (sampleRate * 0.06)) *
-              math.min(1.0, (numSamples - i) / (sampleRate * 0.1));
-          final double sampleVal =
-              math.sin(2 * math.pi * noteFreq * t) * 0.25 * env;
+          final int stepIndex = (t * stepsPerSec).floor();
+          final double stepLocalT = (t * stepsPerSec) - stepIndex;
+          final int noteIdx = (stepIndex * (1 + (bucket % 3)) + bucket) %
+              scale.length;
+          final double freq = scale[noteIdx];
+
+          final double attack = math.min(1.0, stepLocalT / 0.08);
+          final double release = math.min(1.0, (1.0 - stepLocalT) / 0.18);
+          final double env = attack * release;
+
+          final double wave = math.sin(2 * math.pi * freq * t) * 0.72 +
+              math.sin(2 * math.pi * freq * 2.0 * t) * 0.20 +
+              math.sin(2 * math.pi * freq * 0.5 * t) * 0.14;
+
+          final double sampleVal = (wave * 0.26 * env).clamp(-0.9, 0.9);
           final int pcm = (sampleVal * 32767).round().clamp(-32768, 32767);
           bytes.setInt16(44 + i * 2, pcm, Endian.little);
         }
@@ -2191,9 +2220,8 @@ class _HomeScreenState extends State<HomeScreen> {
       mediaWidget = RotatedBox(quarterTurns: _quarterTurns, child: vp);
     } else {
       final seg = _currentSegment;
-      final firstFrame = seg != null
-          ? _instantFirstFrameCache[seg.file.path] as File?
-          : null;
+      final firstFrame =
+          seg != null ? _instantFirstFrameCache[seg.file.path] : null;
       mediaWidget = firstFrame != null && firstFrame.existsSync()
           ? Image.file(firstFrame, fit: BoxFit.contain, gaplessPlayback: true)
           : const SizedBox.shrink();
@@ -3181,9 +3209,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSegmentFrameStrip(_ClipSegment seg, double width,
       {bool blurred = false}) {
-    final List? rawThumbs = _clipThumbnailsCache[seg.file.path] as List?;
-    final List<File>? thumbs = rawThumbs?.cast<File>();
-    final firstFrame = _instantFirstFrameCache[seg.file.path] as File?;
+    final List<File>? thumbs = _clipThumbnailsCache[seg.file.path];
+    final firstFrame = _instantFirstFrameCache[seg.file.path];
     if ((thumbs == null || thumbs.isEmpty) && firstFrame == null) {
       unawaited(_extractFirstFrameInstant(seg.file));
       unawaited(_extractClipThumbnailsIfNeeded(seg.file));
@@ -3470,7 +3497,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             onHorizontalDragUpdate: (details) {
                               if (totalMs <= 0) return;
                               final deltaMs =
-                                  (-details.delta.dx * 1.55 / pxPerSec) *
+                                  (-details.delta.dx * 1.45 / pxPerSec) *
                                       1000.0;
                               _previewCursorDuringDrag(_cursorMs + deltaMs);
                             },
