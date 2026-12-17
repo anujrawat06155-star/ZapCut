@@ -161,6 +161,13 @@ class _ZapCutAudioTrack {
 }
 
 class _ZapCutCatalogGenerator {
+  static const List<String> _sampleUrls = [
+    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
+    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
+    'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3',
+  ];
+
   static const List<String> _englishTitles = [
     'Midnight Lights',
     'City Walk',
@@ -229,6 +236,7 @@ class _ZapCutCatalogGenerator {
         title: title,
         artist: '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')} • $genre',
         category: 'Featured',
+        streamUrl: _sampleUrls[i % _sampleUrls.length],
         duration: Duration(seconds: sec),
       );
     });
@@ -245,6 +253,7 @@ class _ZapCutCatalogGenerator {
         title: title,
         artist: '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')} • $genre',
         category: 'Hindi Song',
+        streamUrl: _sampleUrls[(i + 1) % _sampleUrls.length],
         duration: Duration(seconds: sec),
       );
     });
@@ -259,6 +268,7 @@ class _ZapCutCatalogGenerator {
         title: '$base ${i + 1}',
         artist: '0:0$sec • Effect',
         category: 'Effects',
+        streamUrl: _sampleUrls[(i + 2) % _sampleUrls.length],
         duration: Duration(seconds: sec),
       );
     });
@@ -416,18 +426,19 @@ class _HomeScreenState extends State<HomeScreen> {
   double? _pendingSeekMs;
   bool _isPickingVideo = false;
   bool _showCenterPlayIndicator = false;
+  String _lastActionBanner = '';
 
-  final Map _instantFirstFrameCache = {};
-  final Set _extractingFirstFramePaths = {};
-  final Map _clipThumbnailsCache = {};
-  final Set _extractingThumbPaths = {};
+  final Map<String, File> _instantFirstFrameCache = {};
+  final Set<String> _extractingFirstFramePaths = {};
+  final Map<String, List<File>> _clipThumbnailsCache = {};
+  final Set<String> _extractingThumbPaths = {};
 
   final List<_ClipSegment> _segments = [];
   int _selectedSegmentIndex = 0;
   double _cursorMs = 0.0;
 
-  final List _undoStack = [];
-  final List _redoStack = [];
+  final List> _undoStack = [];
+  final List> _redoStack = [];
 
   String _selectedExportRes = '1080p';
   final int _selectedExportFps = 30;
@@ -718,7 +729,16 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Map _captureSnapshot() {
+  void _showStatusBanner(String msg) {
+    setState(() => _lastActionBanner = msg);
+    Timer(const Duration(seconds: 2), () {
+      if (mounted && _lastActionBanner == msg) {
+        setState(() => _lastActionBanner = '');
+      }
+    });
+  }
+
+  Map<String, dynamic> _captureSnapshot() {
     return {
       'segments': _segments
           .map((s) => s.copyWith(
@@ -750,7 +770,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _redoStack.clear();
   }
 
-  void _applySnapshot(Map snap) {
+  void _applySnapshot(Map<String, dynamic> snap) {
     setState(() {
       _segments
         ..clear()
@@ -775,13 +795,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void _undo() {
     if (_undoStack.isEmpty) return;
     _redoStack.add(_captureSnapshot());
-    _applySnapshot(_undoStack.removeLast() as Map);
+    _applySnapshot(_undoStack.removeLast());
   }
 
   void _redo() {
     if (_redoStack.isEmpty) return;
     _undoStack.add(_captureSnapshot());
-    _applySnapshot(_redoStack.removeLast() as Map);
+    _applySnapshot(_redoStack.removeLast());
   }
 
   _ClipSegment? get _currentSegment {
@@ -982,7 +1002,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-              'Is song ki local/audio file nahi mili. My Music ya Select Audio File se gaana chunein.'),
+              'Audio stream/file nahi chali. My Music ya Select Audio File se gaana chunein.'),
         ),
       );
     }
@@ -1009,6 +1029,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _showToolDrawer = false;
     });
 
+    _showStatusBanner('Audio added: ${track.title}');
     await _startPlaybackFromCurrentState();
   }
 
@@ -1341,6 +1362,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ? 0.0
         : (_volumePercent / 100.0).clamp(0.0, 1.0);
     await _controller?.setVolume(gain);
+    _showStatusBanner(seg.isMuted ? 'Clip Muted' : 'Clip Unmuted');
   }
 
   void _flashPlayIndicator() {
@@ -1671,6 +1693,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _segments.insert(idx + 1, copy);
       _selectedSegmentIndex = idx + 1;
     });
+    _showStatusBanner('Clip Duplicated');
   }
 
   void _freezeAtCursor() {
@@ -1692,6 +1715,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _segments.insert(loc.index + 1, freezeSlice);
       _selectedSegmentIndex = loc.index + 1;
     });
+    _showStatusBanner('Freeze Frame Added');
   }
 
   Future<void> _captureCurrentFrame() async {
@@ -1808,6 +1832,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _splitAtCursor() async {
     if (_segments.isEmpty) return;
+    await _controller?.pause();
+    await _audioPlayer.pause();
+
     _pushUndoSnapshot();
     final loc = _locateAtTimeline(_cursorMs);
     final idx = loc.index;
@@ -1815,6 +1842,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final cutLocalMs = loc.localMs;
 
     if ((cutLocalMs - seg.startMs) < 120 || (seg.endMs - cutLocalMs) < 120) {
+      _showStatusBanner('Cursor ko clip ke beech mein rakhein');
       return;
     }
 
@@ -1837,10 +1865,17 @@ class _HomeScreenState extends State<HomeScreen> {
       isReversed: seg.isReversed,
     );
 
+    final cutGlobalMs = _timelineOffsetOfSegmentStart(idx) + firstPart.durationMs;
+
     setState(() {
       _segments.replaceRange(idx, idx + 1, [firstPart, secondPart]);
       _selectedSegmentIndex = idx + 1;
+      _cursorMs = cutGlobalMs;
+      _isAudioPlaying = false;
     });
+
+    await _ensureControllerForSegment(idx + 1, seekLocalMs: secondPart.startMs);
+    _showStatusBanner('Split Done (${_segments.length} clips)');
   }
 
   Future<void> _deleteSelectedSegment() async {
@@ -1986,8 +2021,10 @@ class _HomeScreenState extends State<HomeScreen> {
         final outWithAudio =
             '${tempDir.path}/ZapCut_Final_${DateTime.now().millisecondsSinceEpoch}.mp4';
         final totalDurSec = (_totalTimelineMs / 1000.0).toStringAsFixed(2);
+        final audioGain =
+            ((activeAudio?.volumePercent ?? 100.0) / 100.0).clamp(0.0, 2.0);
         final muxCmd =
-            '-y -i ${_escapeFfArg(videoOnlyPath)} -i ${_escapeFfArg(audioPath)} -t $totalDurSec -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -shortest ${_escapeFfArg(outWithAudio)}';
+            '-y -i ${_escapeFfArg(videoOnlyPath)} -i ${_escapeFfArg(audioPath)} -t $totalDurSec -map 0:v:0 -map 1:a:0 -filter:a volume=${audioGain.toStringAsFixed(2)} -c:v copy -c:a aac -shortest ${_escapeFfArg(outWithAudio)}';
         final muxSession = await FFmpegKit.execute(muxCmd);
         final muxRc = await muxSession.getReturnCode();
         if (ReturnCode.isSuccess(muxRc) && File(outWithAudio).existsSync()) {
@@ -2132,7 +2169,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       final seg = _currentSegment;
       final firstFrame =
-          seg != null ? _instantFirstFrameCache[seg.file.path] as File? : null;
+          seg != null ? _instantFirstFrameCache[seg.file.path] : null;
       mediaWidget = firstFrame != null && firstFrame.existsSync()
           ? Image.file(firstFrame, fit: BoxFit.contain, gaplessPlayback: true)
           : const SizedBox.shrink();
@@ -2164,6 +2201,32 @@ class _HomeScreenState extends State<HomeScreen> {
                     fit: StackFit.expand,
                     children: [
                       mediaWidget,
+                      if (_lastActionBanner.isNotEmpty)
+                        Positioned(
+                          top: 10,
+                          left: 10,
+                          right: 10,
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                    color: Colors.amber.withValues(alpha: 0.6)),
+                              ),
+                              child: Text(
+                                _lastActionBanner,
+                                style: const TextStyle(
+                                  color: Colors.amber,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ..._overlays.map((ov) {
                         final sel = ov.id == _selectedOverlayId;
                         return Positioned(
@@ -3120,8 +3183,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSegmentFrameStrip(_ClipSegment seg, double width,
       {bool blurred = false}) {
-    final List<File>? thumbs = _clipThumbnailsCache[seg.file.path] as List<File>?;
-    final firstFrame = _instantFirstFrameCache[seg.file.path] as File?;
+    final List<File>? thumbs = _clipThumbnailsCache[seg.file.path];
+    final firstFrame = _instantFirstFrameCache[seg.file.path];
     if ((thumbs == null || thumbs.isEmpty) && firstFrame == null) {
       unawaited(_extractFirstFrameInstant(seg.file));
       unawaited(_extractClipThumbnailsIfNeeded(seg.file));
@@ -3212,7 +3275,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: _toggleMuteCurrentClip,
       child: Container(
         width: 48,
-        height: 42,
+        height: 41,
         decoration: BoxDecoration(
           color: _isCurrentClipMuted
               ? Colors.amber.withValues(alpha: 0.14)
@@ -3245,13 +3308,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildTimelineAudioStrip(double pxPerSec) {
-    if (!_isInAudioMode || _addedAudioTracks.isEmpty) {
+    if (_addedAudioTracks.isEmpty) {
       return const SizedBox.shrink();
     }
     final cursorSec = _cursorMs / 1000.0;
 
     return Container(
-      height: 36,
+      height: 34,
       margin: const EdgeInsets.only(bottom: 3),
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
@@ -3299,7 +3362,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                     child: Container(
                       width: w,
-                      height: 32,
+                      height: 30,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       decoration: BoxDecoration(
                         color: sel
@@ -3322,12 +3385,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  tr.title,
+                                  '${tr.title} (${tr.volumePercent.round()}%)',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontSize: 10,
+                                    fontSize: 9.5,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -3338,9 +3401,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                       child: Container(
                                         margin:
                                             const EdgeInsets.only(right: 1.5),
-                                        height: (4 + ((b * 5) % 8)).toDouble(),
+                                        height: (4 + ((b * 5) % 7)).toDouble(),
                                         color: Colors.white
-                                            .withValues(alpha: 0.6),
+                                            .withValues(alpha: 0.65),
                                       ),
                                     ),
                                   ),
@@ -3367,7 +3430,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
     const double pxPerSec = 60.0;
     final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
-    final bool showAudioStrip = _isInAudioMode && _addedAudioTracks.isNotEmpty;
+    final bool showAudioStrip = _addedAudioTracks.isNotEmpty;
     final bool blurClipInAudioPickerState =
         _isInAudioMode && _addedAudioTracks.isEmpty;
 
@@ -3437,7 +3500,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               unawaited(_controller?.pause());
                             },
                             child: SizedBox(
-                              height: showAudioStrip ? 105 : 66,
+                              height: showAudioStrip ? 103 : 66,
                               child: Stack(
                                 children: [
                                   Column(
@@ -3471,49 +3534,62 @@ class _HomeScreenState extends State<HomeScreen> {
                                                         final seg =
                                                             _segments[i];
                                                         final w = math.max(
-                                                          16.0,
+                                                          20.0,
                                                           (seg.durationMs /
                                                                   1000.0) *
                                                               pxPerSec,
                                                         );
                                                         final isSelected = i ==
                                                             _selectedSegmentIndex;
-                                                        return GestureDetector(
-                                                          onTap: () =>
-                                                              _selectSegmentAtIndex(
-                                                                  i),
-                                                          child: Container(
-                                                            width: w,
-                                                            decoration:
-                                                                BoxDecoration(
-                                                              color: const Color(
-                                                                  0xFF1E222D),
-                                                              borderRadius:
-                                                                  BorderRadius
-                                                                      .circular(
-                                                                          4),
-                                                              border: Border
-                                                                  .all(
-                                                                color: isSelected &&
-                                                                        !blurClipInAudioPickerState
-                                                                    ? Colors
-                                                                        .amber
-                                                                    : Colors
-                                                                        .white24,
-                                                                width: isSelected &&
-                                                                        !blurClipInAudioPickerState
-                                                                    ? 1.6
-                                                                    : 1.0,
+                                                        return Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            if (i > 0)
+                                                              Container(
+                                                                width: 3,
+                                                                height: 41,
+                                                                color:
+                                                                    Colors.amber,
+                                                              ),
+                                                            GestureDetector(
+                                                              onTap: () =>
+                                                                  _selectSegmentAtIndex(
+                                                                      i),
+                                                              child: Container(
+                                                                width: w,
+                                                                decoration:
+                                                                    BoxDecoration(
+                                                                  color: const Color(
+                                                                      0xFF1E222D),
+                                                                  borderRadius:
+                                                                      BorderRadius
+                                                                          .circular(
+                                                                              4),
+                                                                  border: Border
+                                                                      .all(
+                                                                    color: isSelected &&
+                                                                            !blurClipInAudioPickerState
+                                                                        ? Colors
+                                                                            .amber
+                                                                        : Colors
+                                                                            .white24,
+                                                                    width: isSelected &&
+                                                                            !blurClipInAudioPickerState
+                                                                        ? 1.6
+                                                                        : 1.0,
+                                                                  ),
+                                                                ),
+                                                                child:
+                                                                    _buildSegmentFrameStrip(
+                                                                  seg,
+                                                                  w,
+                                                                  blurred:
+                                                                      blurClipInAudioPickerState,
+                                                                ),
                                                               ),
                                                             ),
-                                                            child:
-                                                                _buildSegmentFrameStrip(
-                                                              seg,
-                                                              w,
-                                                              blurred:
-                                                                  blurClipInAudioPickerState,
-                                                            ),
-                                                          ),
+                                                          ],
                                                         );
                                                       }),
                                                     ),
@@ -3559,7 +3635,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: const TextStyle(color: Colors.white70, fontSize: 10),
                 ),
                 Text(
-                  _formatClock(totalMs),
+                  '${_segments.length} clip • ${_formatClock(totalMs)}',
                   style: const TextStyle(color: Colors.white70, fontSize: 10),
                 ),
               ],
