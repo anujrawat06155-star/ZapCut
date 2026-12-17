@@ -116,6 +116,11 @@ class _ZapCutAudioTrack {
     this.voiceEffect = 'None',
   });
 
+  bool get hasPlayableSource =>
+      (filePath != null && filePath!.trim().isNotEmpty) ||
+      (assetPath != null && assetPath!.trim().isNotEmpty) ||
+      (streamUrl != null && streamUrl!.trim().isNotEmpty);
+
   _ZapCutAudioTrack copyWith({
     String? id,
     String? title,
@@ -850,10 +855,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _confirmAndExitAudioSubMode() async {
+    await _audioPlayer.pause();
+    if (!mounted) return;
     setState(() {
       _isInAudioMode = false;
       _activeAudioSubTool = '';
       _showToolDrawer = false;
+      _isAudioPlaying = false;
+      _playingTrackId = null;
     });
     if (_segments.isNotEmpty) {
       await _startPlaybackFromCurrentState();
@@ -862,10 +871,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _startPlaybackFromCurrentState() async {
     if (_segments.isEmpty) return;
-    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
     final loc = _locateAtTimeline(_cursorMs);
     await _ensureControllerForSegment(
-      idx,
+      loc.index,
       seekLocalMs: loc.localMs,
       shouldSeek: true,
     );
@@ -889,7 +897,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     try {
-      if (track.filePath != null && track.filePath!.isNotEmpty) {
+      if (track.filePath != null && track.filePath!.trim().isNotEmpty) {
         final f = File(track.filePath!);
         if (await f.exists() && await f.length() > 0) {
           await _audioPlayer.play(
@@ -899,14 +907,14 @@ class _HomeScreenState extends State<HomeScreen> {
           return true;
         }
       }
-      if (track.assetPath != null && track.assetPath!.isNotEmpty) {
+      if (track.assetPath != null && track.assetPath!.trim().isNotEmpty) {
         await _audioPlayer.play(
           AssetSource(track.assetPath!),
           position: position ?? Duration.zero,
         );
         return true;
       }
-      if (track.streamUrl != null && track.streamUrl!.isNotEmpty) {
+      if (track.streamUrl != null && track.streamUrl!.trim().isNotEmpty) {
         await _audioPlayer.play(
           UrlSource(track.streamUrl!),
           position: position ?? Duration.zero,
@@ -921,6 +929,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final idx = _findTargetAudioTrackIndex();
     if (idx == -1) return;
     final activeTrack = _addedAudioTracks[idx];
+    if (!activeTrack.hasPlayableSource) return;
 
     if (shouldPlay) {
       final offsetMs = (_cursorMs - activeTrack.startOffset.inMilliseconds)
@@ -948,7 +957,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _toggleTrackPreview(_ZapCutAudioTrack track) async {
+  Future<bool> _toggleTrackPreview(_ZapCutAudioTrack track) async {
     if (_playingTrackId == track.id && _isAudioPlaying) {
       await _audioPlayer.pause();
       if (mounted) {
@@ -957,18 +966,27 @@ class _HomeScreenState extends State<HomeScreen> {
           _isAudioPlaying = false;
         });
       }
-      return;
+      return false;
     }
 
     final started = await _playTrackSource(track, position: Duration.zero);
     if (!mounted) {
       if (started) unawaited(_audioPlayer.stop());
-      return;
+      return false;
     }
     setState(() {
       _playingTrackId = started ? track.id : null;
       _isAudioPlaying = started;
     });
+    if (!started && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'Is song ki local/audio file nahi mili. My Music ya Select Audio File se gaana chunein.'),
+        ),
+      );
+    }
+    return started;
   }
 
   Future<void> _addTrackToTimeline(_ZapCutAudioTrack chosen,
@@ -984,7 +1002,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     setState(() {
-      _isInAudioMode = true;
+      _isInAudioMode = false;
       _activeAudioSubTool = '';
       _addedAudioTracks.add(track);
       _selectedAudioTrackId = track.id;
@@ -3227,7 +3245,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildTimelineAudioStrip(double pxPerSec) {
-    if (_addedAudioTracks.isEmpty) {
+    if (!_isInAudioMode || _addedAudioTracks.isEmpty) {
       return const SizedBox.shrink();
     }
     final cursorSec = _cursorMs / 1000.0;
@@ -3349,7 +3367,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
     const double pxPerSec = 60.0;
     final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
-    final bool hasAudioTrackRow = _addedAudioTracks.isNotEmpty;
+    final bool showAudioStrip = _isInAudioMode && _addedAudioTracks.isNotEmpty;
     final bool blurClipInAudioPickerState =
         _isInAudioMode && _addedAudioTracks.isEmpty;
 
@@ -3419,7 +3437,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               unawaited(_controller?.pause());
                             },
                             child: SizedBox(
-                              height: hasAudioTrackRow ? 105 : 66,
+                              height: showAudioStrip ? 105 : 66,
                               child: Stack(
                                 children: [
                                   Column(
@@ -3911,7 +3929,7 @@ class _ZapCutAudioPickerSheet extends StatefulWidget {
   final List<_ZapCutAudioTrack> featuredSongs;
   final List<_ZapCutAudioTrack> hindiSongs;
   final List<_ZapCutAudioTrack> effectsSongs;
-  final Future<void> Function(_ZapCutAudioTrack track) onPreviewTrack;
+  final Future<bool> Function(_ZapCutAudioTrack track) onPreviewTrack;
   final Future<_ZapCutAudioTrack?> Function() onPickFromFiles;
   final Future<_ZapCutAudioTrack?> Function() onExtractFromVideo;
 
@@ -4221,10 +4239,19 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
                                   size: 22,
                                 ),
                                 onPressed: () async {
-                                  setState(() {
-                                    _previewingId = isPlaying ? null : song.id;
-                                  });
-                                  await widget.onPreviewTrack(song);
+                                  if (isPlaying) {
+                                    await widget.onPreviewTrack(song);
+                                    if (mounted) {
+                                      setState(() => _previewingId = null);
+                                    }
+                                    return;
+                                  }
+                                  final started =
+                                      await widget.onPreviewTrack(song);
+                                  if (mounted) {
+                                    setState(() =>
+                                        _previewingId = started ? song.id : null);
+                                  }
                                 },
                               ),
                             ),
