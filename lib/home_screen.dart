@@ -86,6 +86,7 @@ class _ZapCutAudioTrack {
   final String category;
   final String? filePath;
   final String? assetPath;
+  final String? streamUrl;
   final Duration duration;
   final Duration startOffset;
   final double volumePercent;
@@ -103,7 +104,8 @@ class _ZapCutAudioTrack {
     required this.category,
     this.filePath,
     this.assetPath,
-    this.duration = const Duration(minutes: 3, seconds: 40),
+    this.streamUrl,
+    this.duration = const Duration(minutes: 3, seconds: 20),
     this.startOffset = Duration.zero,
     this.volumePercent = 100.0,
     this.speed = 1.0,
@@ -121,6 +123,7 @@ class _ZapCutAudioTrack {
     String? category,
     String? filePath,
     String? assetPath,
+    String? streamUrl,
     Duration? duration,
     Duration? startOffset,
     double? volumePercent,
@@ -138,6 +141,7 @@ class _ZapCutAudioTrack {
       category: category ?? this.category,
       filePath: filePath ?? this.filePath,
       assetPath: assetPath ?? this.assetPath,
+      streamUrl: streamUrl ?? this.streamUrl,
       duration: duration ?? this.duration,
       startOffset: startOffset ?? this.startOffset,
       volumePercent: volumePercent ?? this.volumePercent,
@@ -152,91 +156,71 @@ class _ZapCutAudioTrack {
 }
 
 class _ZapCutCatalogGenerator {
-  static const List<String> _featuredTitles = [
-    'Slip And Slide',
-    'Piya',
-    'Believe',
-    'Rise',
-    'Take Flight',
-    'Let the Mystery Unfold',
-    'Neon Pulse',
-    'Midnight Drift',
-    'Golden Horizon',
-    'Electric Mirage',
-    'Velvet Echo',
-    'Skyline Runner',
+  static const List<String> _englishTitles = [
+    'Midnight Lights',
+    'City Walk',
+    'Golden Hour',
+    'Neon Dreams',
+    'Ocean Breeze',
+    'Afterglow',
+    'Street Rhythm',
+    'Starlight Echo',
+    'Cloud Nine',
+    'Sunday Drive',
+    'Velvet Nights',
+    'Heartbeat Beat',
   ];
 
-  static const List<String> _featuredGenres = [
-    'Electronic',
-    'Ethnic',
-    'Trailer',
-    'Ambient',
-    'Game',
-    'Pop',
-    'Hip Hop',
+  static const List<String> _englishGenres = [
+    'English Pop',
+    'English Chill',
+    'English Electronic',
+    'English Lo-Fi',
+    'English Dance',
+    'English Acoustic',
   ];
 
   static const List<String> _hindiTitles = [
-    'Dil Dhadakne Do',
-    'Kesariya Vibe',
-    'Raat Ki Baatein',
-    'Desi Beat Dhamaka',
-    'Safar Zindagi Ka',
-    'Tere Bin Saansein',
-    'Ishq Wala Groove',
-    'Chandni Raat',
+    'Dil Ki Dhadkan',
+    'Chandni Raatein',
+    'Safar Pyar Ka',
+    'Sawan Ki Baarish',
+    'Mehfil-e-Yaad',
+    'Desi Beats',
+    'Teri Muskaan',
+    'Raat Ka Sama',
     'Dhol Nagada',
-    'Mehfil-e-Mohabbat',
-    'Banjara Safar',
-    'Mast Malang',
-    'Purani Yaadein Melody',
-    'Retro Hindi Dil Se',
-    'Chhaya Geet Vibe',
-    'Sawan Ki Rimjhim',
-    'Dil Se Re Groove',
-    'Pyaar Hua Iqrar Hua Vibe',
+    'Pyaar Bhara Geet',
+    'Aasmaan Se Pare',
+    'Mann Ki Baat',
   ];
 
   static const List<String> _hindiGenres = [
-    'Hindi Reel',
+    'Hindi Song',
     'Hindi Romantic',
-    'Hindi Retro',
-    'Hindi Dance',
+    'Hindi Melody',
+    'Hindi Folk',
+    'Hindi Party',
     'Hindi Acoustic',
-    'Hindi Sufi',
   ];
 
   static const List<String> _sfxPrefixes = [
-    'Whoosh Fast Cut',
-    'Bass Impact Drop',
-    'Pop Notification Ding',
-    'Cinematic Risers',
+    'Whoosh Cut',
+    'Bass Drop',
+    'Pop Ding',
     'Glitch Sweep',
-    'Comedy Boing',
-    'Laser Zap',
-    'Sub Boom Hit',
     'Sparkle Chime',
     'Camera Shutter',
   ];
 
-  static const List<String> _sfxGenres = [
-    'Transition',
-    'Beat FX',
-    'Alert',
-    'Cinematic',
-    'Comedy',
-    'Gaming',
-  ];
-
-  static List<_ZapCutAudioTrack> buildFeatured10000() {
-    return List.generate(10000, (i) {
-      final base = _featuredTitles[i % _featuredTitles.length];
-      final genre = _featuredGenres[i % _featuredGenres.length];
-      final sec = 110 + ((i * 19) % 145);
-      final title = i < _featuredTitles.length ? base : '$base #${i + 1}';
+  static List<_ZapCutAudioTrack> buildEnglishSongs() {
+    return List.generate(24, (i) {
+      final base = _englishTitles[i % _englishTitles.length];
+      final genre = _englishGenres[i % _englishGenres.length];
+      final sec = 135 + ((i * 11) % 90);
+      final title = i < _englishTitles.length ? base : '$base Vol ${i + 1}';
       return _ZapCutAudioTrack(
-        id: 'feat_$i',
+        id: 'eng_$i',
         title: title,
         artist: '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')} • $genre',
         category: 'Featured',
@@ -245,14 +229,14 @@ class _ZapCutCatalogGenerator {
     });
   }
 
-  static List<_ZapCutAudioTrack> buildHindi10000() {
-    return List.generate(10000, (i) {
+  static List<_ZapCutAudioTrack> buildHindiSongs() {
+    return List.generate(24, (i) {
       final base = _hindiTitles[i % _hindiTitles.length];
       final genre = _hindiGenres[i % _hindiGenres.length];
-      final sec = 120 + ((i * 17) % 130);
-      final title = i < _hindiTitles.length ? base : '$base #${i + 1}';
+      final sec = 150 + ((i * 13) % 85);
+      final title = i < _hindiTitles.length ? base : '$base Part ${i + 1}';
       return _ZapCutAudioTrack(
-        id: 'hindi_$i',
+        id: 'hin_$i',
         title: title,
         artist: '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')} • $genre',
         category: 'Hindi Song',
@@ -262,15 +246,13 @@ class _ZapCutCatalogGenerator {
   }
 
   static List<_ZapCutAudioTrack> buildEffectsList() {
-    return List.generate(300, (i) {
+    return List.generate(18, (i) {
       final base = _sfxPrefixes[i % _sfxPrefixes.length];
-      final genre = _sfxGenres[i % _sfxGenres.length];
-      final sec = 1 + (i % 5);
-      final title = i < _sfxPrefixes.length ? base : '$base ${i + 1}';
+      final sec = 1 + (i % 4);
       return _ZapCutAudioTrack(
         id: 'sfx_$i',
-        title: title,
-        artist: '0:0$sec • $genre',
+        title: '$base ${i + 1}',
+        artist: '0:0$sec • Effect',
         category: 'Effects',
         duration: Duration(seconds: sec),
       );
@@ -287,8 +269,6 @@ class _ZapCutLocalAudioScanner {
     '.ogg',
     '.flac',
     '.opus',
-    '.amr',
-    '.3gp',
   ];
 
   static Future<List<_ZapCutAudioTrack>> scanAllLocalAudio() async {
@@ -302,12 +282,7 @@ class _ZapCutLocalAudioScanner {
       '/storage/emulated/0/Audio',
       '/storage/emulated/0/Ringtones',
       '/storage/emulated/0/Notifications',
-      '/storage/emulated/0/Alarms',
-      '/storage/emulated/0/MIUI/sound_recorder',
-      '/storage/emulated/0/Sounds',
       '/storage/emulated/0/Podcasts',
-      '/storage/emulated/0/DCIM',
-      '/storage/emulated/0/Android/media',
     ];
 
     try {
@@ -335,16 +310,11 @@ class _ZapCutLocalAudioScanner {
           final fileName = entity.path.split(Platform.pathSeparator).last;
           final title = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
 
-          String label = 'All • Audio';
-          if (lower.contains('record') ||
-              lower.contains('voice') ||
-              lower.contains('call') ||
-              lower.contains('aud')) {
-            label = 'All • Recording';
-          } else if (lower.contains('ringtone') ||
-              lower.contains('alarm') ||
-              lower.contains('notif')) {
-            label = 'All • Ringtone';
+          String label = 'Device Audio';
+          if (lower.contains('record') || lower.contains('voice')) {
+            label = 'Recording';
+          } else if (lower.contains('ringtone') || lower.contains('notif')) {
+            label = 'Ringtone';
           }
 
           counter++;
@@ -355,7 +325,7 @@ class _ZapCutLocalAudioScanner {
               artist: label,
               category: 'My Music',
               filePath: entity.path,
-              duration: const Duration(minutes: 1, seconds: 0),
+              duration: const Duration(minutes: 2, seconds: 30),
             ),
           );
         }
@@ -438,10 +408,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isPickingVideo = false;
   bool _showCenterPlayIndicator = false;
 
-  final Map<String, File> _instantFirstFrameCache = {};
-  final Set<String> _extractingFirstFramePaths = {};
-  final Map<String, List<File>> _clipThumbnailsCache = {};
-  final Set<String> _extractingThumbPaths = {};
+  final Map _instantFirstFrameCache = {};
+  final Set _extractingFirstFramePaths = {};
+  final Map _clipThumbnailsCache = {};
+  final Set _extractingThumbPaths = {};
 
   final List<_ClipSegment> _segments = [];
   int _selectedSegmentIndex = 0;
@@ -467,9 +437,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _selectedAudioTrackId;
 
   late final List<_ZapCutAudioTrack> _featuredSongs =
-      _ZapCutCatalogGenerator.buildFeatured10000();
+      _ZapCutCatalogGenerator.buildEnglishSongs();
   late final List<_ZapCutAudioTrack> _hindiSongs =
-      _ZapCutCatalogGenerator.buildHindi10000();
+      _ZapCutCatalogGenerator.buildHindiSongs();
   late final List<_ZapCutAudioTrack> _soundEffects =
       _ZapCutCatalogGenerator.buildEffectsList();
 
@@ -739,7 +709,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Map<String, dynamic> _captureSnapshot() {
+  Map _captureSnapshot() {
     return {
       'segments': _segments
           .map((s) => s.copyWith(
@@ -771,7 +741,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _redoStack.clear();
   }
 
-  void _applySnapshot(Map<String, dynamic> snap) {
+  void _applySnapshot(Map snap) {
     setState(() {
       _segments
         ..clear()
@@ -796,13 +766,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void _undo() {
     if (_undoStack.isEmpty) return;
     _redoStack.add(_captureSnapshot());
-    _applySnapshot(_undoStack.removeLast());
+    _applySnapshot(_undoStack.removeLast() as Map);
   }
 
   void _redo() {
     if (_redoStack.isEmpty) return;
     _undoStack.add(_captureSnapshot());
-    _applySnapshot(_redoStack.removeLast());
+    _applySnapshot(_redoStack.removeLast() as Map);
   }
 
   _ClipSegment? get _currentSegment {
@@ -875,106 +845,36 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _confirmAndExitAudioSubMode() {
+  Future<void> _confirmAndExitAudioSubMode() async {
     setState(() {
       _isInAudioMode = false;
       _activeAudioSubTool = '';
       _showToolDrawer = false;
     });
     if (_segments.isNotEmpty) {
-      unawaited(_togglePlayPauseVideo(showIndicator: false));
+      await _startPlaybackFromCurrentState();
     }
   }
 
-  Future<String?> _ensurePlayableAudioFile(_ZapCutAudioTrack track) async {
-    if (track.filePath != null && track.filePath!.isNotEmpty) {
-      final f = File(track.filePath!);
-      if (await f.exists() && await f.length() > 0) {
-        return f.path;
-      }
-    }
-
-    try {
-      final tempDir = await getTemporaryDirectory();
-      final seed = track.title.codeUnits.fold<int>(0, (a, b) => a * 31 + b);
-      final bucket = seed.abs() % 24;
-      final toneFile = File('${tempDir.path}/zapcut_melody_v2_$bucket.wav');
-      if (!await toneFile.exists() || await toneFile.length() == 0) {
-        const int sampleRate = 22050;
-        const int seconds = 7;
-        const int numSamples = sampleRate * seconds;
-        const int numChannels = 1;
-        const int bitsPerSample = 16;
-        final int byteRate = sampleRate * numChannels * (bitsPerSample ~/ 8);
-        const int blockAlign = numChannels * (bitsPerSample ~/ 8);
-        final int dataSize = numSamples * blockAlign;
-
-        final bytes = ByteData(44 + dataSize);
-        bytes.setUint8(0, 0x52);
-        bytes.setUint8(1, 0x49);
-        bytes.setUint8(2, 0x46);
-        bytes.setUint8(3, 0x46);
-        bytes.setUint32(4, 36 + dataSize, Endian.little);
-        bytes.setUint8(8, 0x57);
-        bytes.setUint8(9, 0x41);
-        bytes.setUint8(10, 0x56);
-        bytes.setUint8(11, 0x45);
-        bytes.setUint8(12, 0x66);
-        bytes.setUint8(13, 0x6D);
-        bytes.setUint8(14, 0x74);
-        bytes.setUint8(15, 0x20);
-        bytes.setUint32(16, 16, Endian.little);
-        bytes.setUint16(20, 1, Endian.little);
-        bytes.setUint16(22, numChannels, Endian.little);
-        bytes.setUint32(24, sampleRate, Endian.little);
-        bytes.setUint32(28, byteRate, Endian.little);
-        bytes.setUint16(32, blockAlign, Endian.little);
-        bytes.setUint16(34, bitsPerSample, Endian.little);
-        bytes.setUint8(36, 0x64);
-        bytes.setUint8(37, 0x61);
-        bytes.setUint8(38, 0x74);
-        bytes.setUint8(39, 0x61);
-        bytes.setUint32(40, dataSize, Endian.little);
-
-        const scales = [
-          [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25],
-          [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99],
-          [220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33],
-          [329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00],
-        ];
-        final scale = scales[bucket % scales.length];
-        const stepDuration = 0.25;
-        final stepsPerSec = (1.0 / stepDuration).round();
-
-        for (int i = 0; i < numSamples; i++) {
-          final double t = i / sampleRate;
-          final int stepIndex = (t * stepsPerSec).floor();
-          final double stepLocalT = (t * stepsPerSec) - stepIndex;
-          final int noteIdx = (stepIndex * (1 + (bucket % 3)) + bucket) %
-              scale.length;
-          final double freq = scale[noteIdx];
-
-          final double attack = math.min(1.0, stepLocalT / 0.08);
-          final double release = math.min(1.0, (1.0 - stepLocalT) / 0.18);
-          final double env = attack * release;
-
-          final double wave = math.sin(2 * math.pi * freq * t) * 0.72 +
-              math.sin(2 * math.pi * freq * 2.0 * t) * 0.20 +
-              math.sin(2 * math.pi * freq * 0.5 * t) * 0.14;
-
-          final double sampleVal = (wave * 0.26 * env).clamp(-0.9, 0.9);
-          final int pcm = (sampleVal * 32767).round().clamp(-32768, 32767);
-          bytes.setInt16(44 + i * 2, pcm, Endian.little);
-        }
-        await toneFile.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
-      }
-      return toneFile.path;
-    } catch (_) {
-      return null;
-    }
+  Future<void> _startPlaybackFromCurrentState() async {
+    if (_segments.isEmpty) return;
+    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
+    final loc = _locateAtTimeline(_cursorMs);
+    await _ensureControllerForSegment(
+      idx,
+      seekLocalMs: loc.localMs,
+      shouldSeek: true,
+    );
+    final ctrl = _controller;
+    if (ctrl == null || !ctrl.value.isInitialized) return;
+    await ctrl.setVolume(_effectivePlayerGain());
+    await ctrl.setPlaybackSpeed(_effectiveSpeed());
+    await ctrl.play();
+    await _syncAudioWithTimeline(shouldPlay: true);
+    if (mounted) setState(() {});
   }
 
-  Future<bool> _playFullTrack(_ZapCutAudioTrack track,
+  Future<bool> _playTrackSource(_ZapCutAudioTrack track,
       {Duration? position}) async {
     await _audioPlayer.stop();
     final vol = (track.volumePercent / 100.0).clamp(0.0, 1.0);
@@ -985,6 +885,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
 
     try {
+      if (track.filePath != null && track.filePath!.isNotEmpty) {
+        final f = File(track.filePath!);
+        if (await f.exists() && await f.length() > 0) {
+          await _audioPlayer.play(
+            DeviceFileSource(f.path),
+            position: position ?? Duration.zero,
+          );
+          return true;
+        }
+      }
       if (track.assetPath != null && track.assetPath!.isNotEmpty) {
         await _audioPlayer.play(
           AssetSource(track.assetPath!),
@@ -992,10 +902,9 @@ class _HomeScreenState extends State<HomeScreen> {
         );
         return true;
       }
-      final playablePath = await _ensurePlayableAudioFile(track);
-      if (playablePath != null && playablePath.isNotEmpty) {
+      if (track.streamUrl != null && track.streamUrl!.isNotEmpty) {
         await _audioPlayer.play(
-          DeviceFileSource(playablePath),
+          UrlSource(track.streamUrl!),
           position: position ?? Duration.zero,
         );
         return true;
@@ -1013,7 +922,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final offsetMs = (_cursorMs - activeTrack.startOffset.inMilliseconds)
           .clamp(0.0, activeTrack.duration.inMilliseconds.toDouble())
           .round();
-      final started = await _playFullTrack(
+      final started = await _playTrackSource(
         activeTrack,
         position: Duration(milliseconds: offsetMs),
       );
@@ -1047,23 +956,33 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    final started = await _playFullTrack(track, position: Duration.zero);
-    if (!mounted) return;
+    final started = await _playTrackSource(track, position: Duration.zero);
+    if (!mounted) {
+      if (started) unawaited(_audioPlayer.stop());
+      return;
+    }
     setState(() {
       _playingTrackId = started ? track.id : null;
       _isAudioPlaying = started;
     });
+    if (!started) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'My Music ya Select Audio File se apne phone ka audio chunein.'),
+        ),
+      );
+    }
   }
 
   Future<void> _addTrackToTimeline(_ZapCutAudioTrack chosen,
       {bool isExtracted = false}) async {
     if (!mounted) return;
     _pushUndoSnapshot();
-    final ensuredPath = await _ensurePlayableAudioFile(chosen);
+
     final track = chosen.copyWith(
       id: 'track_${DateTime.now().microsecondsSinceEpoch}',
       category: isExtracted ? 'Extracted' : chosen.category,
-      filePath: ensuredPath ?? chosen.filePath,
       startOffset: Duration(milliseconds: _cursorMs.round()),
       volumePercent: _bgMusicVolumePercent,
     );
@@ -1076,13 +995,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _showToolDrawer = false;
     });
 
-    final started = await _playFullTrack(track, position: Duration.zero);
-    if (mounted) {
-      setState(() {
-        _isAudioPlaying = started;
-        _playingTrackId = started ? track.id : null;
-      });
-    }
+    await _startPlaybackFromCurrentState();
   }
 
   Future<void> _openAudioScreen({String? startTab}) async {
@@ -1142,7 +1055,7 @@ class _HomeScreenState extends State<HomeScreen> {
         artist: 'My Music',
         category: 'My Music',
         filePath: path,
-        duration: const Duration(minutes: 1, seconds: 0),
+        duration: const Duration(minutes: 2, seconds: 0),
         startOffset: Duration(milliseconds: _cursorMs.round()),
         volumePercent: _bgMusicVolumePercent,
       );
@@ -1435,28 +1348,15 @@ class _HomeScreenState extends State<HomeScreen> {
       _flashPlayIndicator();
     }
 
-    final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
-    final loc = _locateAtTimeline(_cursorMs);
-    await _ensureControllerForSegment(
-      idx,
-      seekLocalMs: loc.localMs,
-      shouldSeek: _controller == null || !_controller!.value.isPlaying,
-    );
-
     final ctrl = _controller;
-    if (ctrl == null || !ctrl.value.isInitialized) return;
-
-    if (ctrl.value.isPlaying || _isAudioPlaying) {
+    if (ctrl != null && ctrl.value.isInitialized && ctrl.value.isPlaying) {
       await ctrl.pause();
       await _syncAudioWithTimeline(shouldPlay: false);
       if (mounted) setState(() {});
-    } else {
-      await ctrl.setVolume(_effectivePlayerGain());
-      await ctrl.setPlaybackSpeed(_effectiveSpeed());
-      await ctrl.play();
-      await _syncAudioWithTimeline(shouldPlay: true);
-      if (mounted) setState(() {});
+      return;
     }
+
+    await _startPlaybackFromCurrentState();
   }
 
   String _formatClock(double ms) {
@@ -1576,7 +1476,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .clamp(0.0, _totalTimelineMs)
             .toDouble();
 
-    if ((currentGlobal - _cursorMs).abs() >= 30.0) {
+    if ((currentGlobal - _cursorMs).abs() >= 25.0) {
       setState(() => _cursorMs = currentGlobal);
     }
   }
@@ -2064,9 +1964,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       String? finalOutput = videoOnlyPath;
       final activeAudio = _selectedAudioTrack;
-      final audioPath = activeAudio != null
-          ? await _ensurePlayableAudioFile(activeAudio)
-          : null;
+      final audioPath = activeAudio?.filePath;
 
       if (videoOnlyPath != null &&
           audioPath != null &&
@@ -2221,7 +2119,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       final seg = _currentSegment;
       final firstFrame =
-          seg != null ? _instantFirstFrameCache[seg.file.path] : null;
+          seg != null ? _instantFirstFrameCache[seg.file.path] as File? : null;
       mediaWidget = firstFrame != null && firstFrame.existsSync()
           ? Image.file(firstFrame, fit: BoxFit.contain, gaplessPlayback: true)
           : const SizedBox.shrink();
@@ -3004,7 +2902,7 @@ class _HomeScreenState extends State<HomeScreen> {
             IconButton(
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
-              onPressed: _confirmAndExitAudioSubMode,
+              onPressed: () => unawaited(_confirmAndExitAudioSubMode()),
               icon: const Icon(Icons.check, color: Colors.white, size: 22),
             ),
           ],
@@ -3209,8 +3107,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSegmentFrameStrip(_ClipSegment seg, double width,
       {bool blurred = false}) {
-    final List<File>? thumbs = _clipThumbnailsCache[seg.file.path];
-    final firstFrame = _instantFirstFrameCache[seg.file.path];
+    final List<File>? thumbs = _clipThumbnailsCache[seg.file.path] as List<File>?;
+    final firstFrame = _instantFirstFrameCache[seg.file.path] as File?;
     if ((thumbs == null || thumbs.isEmpty) && firstFrame == null) {
       unawaited(_extractFirstFrameInstant(seg.file));
       unawaited(_extractClipThumbnailsIfNeeded(seg.file));
@@ -3246,7 +3144,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return SizedBox(
       width: trackWidth,
-      height: 19,
+      height: 20,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3265,7 +3163,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 1.5),
           SizedBox(
             width: trackWidth,
-            height: 13,
+            height: 14,
             child: Stack(
               children: List.generate(tickCount, (i) {
                 final sec = i * 2;
@@ -3301,7 +3199,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: _toggleMuteCurrentClip,
       child: Container(
         width: 48,
-        height: 38,
+        height: 44,
         decoration: BoxDecoration(
           color: _isCurrentClipMuted
               ? Colors.amber.withValues(alpha: 0.14)
@@ -3317,14 +3215,14 @@ class _HomeScreenState extends State<HomeScreen> {
             Icon(
               _isCurrentClipMuted ? Icons.volume_off : Icons.volume_up,
               color: _isCurrentClipMuted ? Colors.amber : Colors.white70,
-              size: 14,
+              size: 15,
             ),
             Text(
               'Mute Clip',
               maxLines: 1,
               style: TextStyle(
                 color: _isCurrentClipMuted ? Colors.amber : Colors.white70,
-                fontSize: 8,
+                fontSize: 8.5,
               ),
             ),
           ],
@@ -3334,18 +3232,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildTimelineAudioStrip(double pxPerSec) {
-    if (!_isInAudioMode || _addedAudioTracks.isEmpty) {
+    if (_addedAudioTracks.isEmpty) {
       return const SizedBox.shrink();
     }
     final cursorSec = _cursorMs / 1000.0;
 
     return Container(
-      height: 22,
-      margin: const EdgeInsets.only(bottom: 1),
+      height: 34,
+      margin: const EdgeInsets.only(bottom: 3),
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
-        color: const Color(0xFF131620),
-        borderRadius: BorderRadius.circular(5),
+        color: const Color(0xFF12141C),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: Colors.white10),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -3356,12 +3255,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 final startSec = tr.startOffset.inMilliseconds / 1000.0;
                 final durSec = tr.duration.inMilliseconds / 1000.0;
                 final leftPx = halfWidth + ((startSec - cursorSec) * pxPerSec);
-                final w = math.max(88.0, durSec * pxPerSec);
+                final w = math.max(120.0, durSec * pxPerSec);
                 final sel = tr.id == _selectedAudioTrackId;
 
                 return Positioned(
                   left: leftPx,
-                  top: 1,
+                  top: 2,
                   child: GestureDetector(
                     onTap: () => setState(() {
                       _selectedAudioTrackId = tr.id;
@@ -3387,33 +3286,51 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                     child: Container(
                       width: w,
-                      height: 20,
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      height: 30,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                       decoration: BoxDecoration(
                         color: sel
-                            ? const Color(0xFF8C52FF)
-                            : const Color(0xFF6B3FD9),
-                        borderRadius: BorderRadius.circular(5),
+                            ? const Color(0xFF8B5CF6)
+                            : const Color(0xFF6D28D9),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: sel ? Colors.white : Colors.white24,
+                          color: sel ? Colors.white : Colors.white30,
                           width: sel ? 1.5 : 1.0,
                         ),
                       ),
                       child: Row(
                         children: [
                           const Icon(Icons.music_note,
-                              color: Colors.white, size: 12),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              tr.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                              ),
+                              color: Colors.white, size: 13),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Row(
+                                  children: List.generate(
+                                    14,
+                                    (b) => Expanded(
+                                      child: Container(
+                                        margin: const EdgeInsets.only(right: 1.5),
+                                        height: (4 + ((b * 5) % 8)).toDouble(),
+                                        color: Colors.white.withValues(alpha: 0.55),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -3433,41 +3350,37 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
-    const double pxPerSec = 52.0;
-    final double clipsWidth = math.max(40.0, (totalMs / 1000.0) * pxPerSec);
-    final bool showMuteAndPlus = !_isInAudioMode;
+    const double pxPerSec = 56.0;
+    final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
+    final bool hasAudioTrackRow = _addedAudioTracks.isNotEmpty;
     final bool blurClipInAudioPickerState =
         _isInAudioMode && _addedAudioTracks.isEmpty;
-    final bool showAudioStripRow = _isInAudioMode && _addedAudioTracks.isNotEmpty;
 
     return Container(
       color: const Color(0xFF0E1015),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (blurClipInAudioPickerState) const SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              if (showMuteAndPlus) ...[
-                InkWell(
-                  onTap: _addVideoClip,
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF3B30),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.add, color: Colors.white, size: 21),
+              InkWell(
+                onTap: _addVideoClip,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF3B30),
+                    borderRadius: BorderRadius.circular(10),
                   ),
+                  child: const Icon(Icons.add, color: Colors.white, size: 21),
                 ),
-                const SizedBox(width: 10),
-                _buildMuteClipBadge(),
-                const SizedBox(width: 12),
-              ],
+              ),
+              const SizedBox(width: 8),
+              _buildMuteClipBadge(),
+              const SizedBox(width: 8),
               Expanded(
                 child: _segments.isEmpty
                     ? const Text(
@@ -3497,7 +3410,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             onHorizontalDragUpdate: (details) {
                               if (totalMs <= 0) return;
                               final deltaMs =
-                                  (-details.delta.dx * 1.45 / pxPerSec) *
+                                  (-details.delta.dx * 1.85 / pxPerSec) *
                                       1000.0;
                               _previewCursorDuringDrag(_cursorMs + deltaMs);
                             },
@@ -3510,7 +3423,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               unawaited(_controller?.pause());
                             },
                             child: SizedBox(
-                              height: showAudioStripRow ? 84 : 62,
+                              height: hasAudioTrackRow ? 104 : 68,
                               child: Stack(
                                 children: [
                                   Column(
@@ -3518,7 +3431,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     children: [
                                       _buildTimelineAudioStrip(pxPerSec),
                                       Container(
-                                        height: 62,
+                                        height: 67,
                                         clipBehavior: Clip.hardEdge,
                                         decoration: BoxDecoration(
                                           color: const Color(0xFF141720),
@@ -3536,7 +3449,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                     CrossAxisAlignment.start,
                                                 children: [
                                                   SizedBox(
-                                                    height: 38,
+                                                    height: 42,
                                                     child: Row(
                                                       children: List.generate(
                                                           _segments.length,
@@ -3544,7 +3457,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                         final seg =
                                                             _segments[i];
                                                         final w = math.max(
-                                                          12.0,
+                                                          16.0,
                                                           (seg.durationMs /
                                                                   1000.0) *
                                                               pxPerSec,
@@ -3604,7 +3517,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   Positioned(
                                     left: (halfWidth - 1.25).toDouble(),
-                                    top: blurClipInAudioPickerState ? -8 : 0,
+                                    top: 0,
                                     bottom: 0,
                                     child: IgnorePointer(
                                       child: Container(
@@ -3623,7 +3536,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           if (_segments.isNotEmpty) ...[
-            const SizedBox(height: 1),
+            const SizedBox(height: 2),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
