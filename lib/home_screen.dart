@@ -269,6 +269,8 @@ class _ZapCutLocalAudioScanner {
     '.ogg',
     '.flac',
     '.opus',
+    '.3gp',
+    '.amr',
   ];
 
   static Future<List<_ZapCutAudioTrack>> scanAllLocalAudio() async {
@@ -283,6 +285,8 @@ class _ZapCutLocalAudioScanner {
       '/storage/emulated/0/Ringtones',
       '/storage/emulated/0/Notifications',
       '/storage/emulated/0/Podcasts',
+      '/storage/emulated/0/DCIM',
+      '/storage/emulated/0/Android/media',
     ];
 
     try {
@@ -965,14 +969,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _playingTrackId = started ? track.id : null;
       _isAudioPlaying = started;
     });
-    if (!started) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'My Music ya Select Audio File se apne phone ka audio chunein.'),
-        ),
-      );
-    }
   }
 
   Future<void> _addTrackToTimeline(_ZapCutAudioTrack chosen,
@@ -1726,7 +1722,6 @@ class _HomeScreenState extends State<HomeScreen> {
         final ctrl = _controller;
         if (ctrl != null && ctrl.value.isInitialized) {
           try {
-            if (ctrl.value.isPlaying) await ctrl.pause();
             await ctrl.seekTo(Duration(milliseconds: target.round()));
           } catch (_) {}
         }
@@ -3144,13 +3139,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return SizedBox(
       width: trackWidth,
-      height: 20,
+      height: 19,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: trackWidth,
-            height: 4.5,
+            height: 4,
             decoration: BoxDecoration(
               color: const Color(0xFF2B2E36),
               borderRadius: BorderRadius.circular(4),
@@ -3163,7 +3158,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 1.5),
           SizedBox(
             width: trackWidth,
-            height: 14,
+            height: 13.5,
             child: Stack(
               children: List.generate(tickCount, (i) {
                 final sec = i * 2;
@@ -3199,7 +3194,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: _toggleMuteCurrentClip,
       child: Container(
         width: 48,
-        height: 44,
+        height: 42,
         decoration: BoxDecoration(
           color: _isCurrentClipMuted
               ? Colors.amber.withValues(alpha: 0.14)
@@ -3238,13 +3233,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final cursorSec = _cursorMs / 1000.0;
 
     return Container(
-      height: 34,
+      height: 36,
       margin: const EdgeInsets.only(bottom: 3),
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
         color: const Color(0xFF12141C),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: Colors.white12),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -3255,7 +3250,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 final startSec = tr.startOffset.inMilliseconds / 1000.0;
                 final durSec = tr.duration.inMilliseconds / 1000.0;
                 final leftPx = halfWidth + ((startSec - cursorSec) * pxPerSec);
-                final w = math.max(120.0, durSec * pxPerSec);
+                final w = math.max(130.0, durSec * pxPerSec);
                 final sel = tr.id == _selectedAudioTrackId;
 
                 return Positioned(
@@ -3286,7 +3281,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                     child: Container(
                       width: w,
-                      height: 30,
+                      height: 32,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       decoration: BoxDecoration(
                         color: sel
@@ -3320,12 +3315,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 Row(
                                   children: List.generate(
-                                    14,
+                                    16,
                                     (b) => Expanded(
                                       child: Container(
-                                        margin: const EdgeInsets.only(right: 1.5),
+                                        margin:
+                                            const EdgeInsets.only(right: 1.5),
                                         height: (4 + ((b * 5) % 8)).toDouble(),
-                                        color: Colors.white.withValues(alpha: 0.55),
+                                        color: Colors.white
+                                            .withValues(alpha: 0.6),
                                       ),
                                     ),
                                   ),
@@ -3350,7 +3347,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
-    const double pxPerSec = 56.0;
+    const double pxPerSec = 60.0;
     final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
     final bool hasAudioTrackRow = _addedAudioTracks.isNotEmpty;
     final bool blurClipInAudioPickerState =
@@ -3410,8 +3407,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             onHorizontalDragUpdate: (details) {
                               if (totalMs <= 0) return;
                               final deltaMs =
-                                  (-details.delta.dx * 1.85 / pxPerSec) *
-                                      1000.0;
+                                  (-details.delta.dx * 2.2 / pxPerSec) * 1000.0;
                               _previewCursorDuringDrag(_cursorMs + deltaMs);
                             },
                             onHorizontalDragEnd: (_) async {
@@ -3423,7 +3419,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               unawaited(_controller?.pause());
                             },
                             child: SizedBox(
-                              height: hasAudioTrackRow ? 104 : 68,
+                              height: hasAudioTrackRow ? 105 : 66,
                               child: Stack(
                                 children: [
                                   Column(
@@ -3431,7 +3427,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     children: [
                                       _buildTimelineAudioStrip(pxPerSec),
                                       Container(
-                                        height: 67,
+                                        height: 65,
                                         clipBehavior: Clip.hardEdge,
                                         decoration: BoxDecoration(
                                           color: const Color(0xFF141720),
@@ -3449,7 +3445,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                     CrossAxisAlignment.start,
                                                 children: [
                                                   SizedBox(
-                                                    height: 42,
+                                                    height: 41,
                                                     child: Row(
                                                       children: List.generate(
                                                           _segments.length,
