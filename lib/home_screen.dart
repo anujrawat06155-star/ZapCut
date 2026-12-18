@@ -1444,7 +1444,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    if (_totalTimelineMs > 0 && _cursorMs >= _totalTimelineMs - 30.0) {
+    if (_totalTimelineMs > 0 && _cursorMs >= _totalTimelineMs - 40.0) {
       _cursorMs = 0.0;
       _selectedSegmentIndex = 0;
     }
@@ -1562,7 +1562,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final posMs = _controller!.value.position.inMilliseconds.toDouble();
     final segStartGlobal = _timelineOffsetOfSegmentStart(idx);
 
-    if (posMs >= seg.endMs - 20.0) {
+    if (posMs >= seg.endMs - 25.0) {
       _advanceToNextSegmentOrStop(idx);
       return;
     }
@@ -1611,10 +1611,12 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       }
     } else {
+      // Stop cleanly at end without bouncing cursor back
       unawaited(_controller?.pause());
       unawaited(_audioPlayer.pause());
       setState(() {
         _cursorMs = _totalTimelineMs;
+        _isDraggingTimeline = false;
         _isAudioPlaying = false;
         _playingTrackId = null;
       });
@@ -1835,6 +1837,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final loc = _locateAtTimeline(clamped);
 
     setState(() {
+      _isDraggingTimeline = true;
       _cursorMs = clamped;
       _selectedSegmentIndex = loc.index;
       _isAudioPlaying = false;
@@ -3323,36 +3326,63 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildMuteClipButton() {
-    return GestureDetector(
-      onTap: _toggleMuteCurrentClip,
-      child: Container(
-        width: 48,
-        height: 42,
-        decoration: BoxDecoration(
-          color: _isCurrentClipMuted
-              ? Colors.amber.withValues(alpha: 0.14)
-              : const Color(0xFF161922),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              _isCurrentClipMuted ? Icons.volume_off : Icons.volume_up,
-              color: _isCurrentClipMuted ? Colors.amber : Colors.white60,
-              size: 16,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Mute Clip',
-              maxLines: 1,
-              style: TextStyle(
-                color: _isCurrentClipMuted ? Colors.amber : Colors.white60,
-                fontSize: 8.5,
-              ),
-            ),
-          ],
+  Widget _buildMuteClipButton({required bool visible}) {
+    return ClipRect(
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.centerLeft,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 160),
+          opacity: visible ? 1.0 : 0.0,
+          child: AnimatedSlide(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            offset: visible ? Offset.zero : const Offset(-0.45, 0.0),
+            child: visible
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 14),
+                    child: GestureDetector(
+                      onTap: _toggleMuteCurrentClip,
+                      child: Container(
+                        width: 48,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: _isCurrentClipMuted
+                              ? Colors.amber.withValues(alpha: 0.14)
+                              : const Color(0xFF161922),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              _isCurrentClipMuted
+                                  ? Icons.volume_off
+                                  : Icons.volume_up,
+                              color: _isCurrentClipMuted
+                                  ? Colors.amber
+                                  : Colors.white60,
+                              size: 16,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Mute Clip',
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: _isCurrentClipMuted
+                                    ? Colors.amber
+                                    : Colors.white60,
+                                fontSize: 8.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ),
       ),
     );
@@ -3478,6 +3508,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
+    final isPlaying = (_controller?.value.isPlaying ?? false) || _isAudioPlaying;
+    final showMuteClip = !_isDraggingTimeline && !isPlaying;
+
     const double pxPerSec = 60.0;
     final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
     final bool showAudioStrip = _addedAudioTracks.isNotEmpty;
@@ -3505,7 +3538,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   return GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onHorizontalDragStart: (_) {
-                      _isDraggingTimeline = true;
+                      setState(() => _isDraggingTimeline = true);
                       if ((_controller?.value.isPlaying ?? false) ||
                           _isAudioPlaying) {
                         unawaited(_controller?.pause());
@@ -3619,10 +3652,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: const Icon(Icons.add, color: Colors.white, size: 21),
                   ),
                 ),
-                const SizedBox(width: 14),
-                // Mute Clip separated with clean gap like InShot
-                _buildMuteClipButton(),
-                const SizedBox(width: 14),
+                // Mute Clip slides/fades left on play or drag like InShot
+                _buildMuteClipButton(visible: showMuteClip),
+                SizedBox(width: showMuteClip ? 14 : 8),
                 // Video clip + time ruler scroll together
                 Expanded(
                   child: _segments.isEmpty
@@ -3643,7 +3675,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onHorizontalDragStart: (_) {
-                                _isDraggingTimeline = true;
+                                setState(() => _isDraggingTimeline = true);
                                 if ((_controller?.value.isPlaying ?? false) ||
                                     _isAudioPlaying) {
                                   unawaited(_controller?.pause());
@@ -3662,7 +3694,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     selectSegment: true);
                               },
                               onHorizontalDragCancel: () {
-                                _isDraggingTimeline = false;
+                                setState(() => _isDraggingTimeline = false);
                                 unawaited(_controller?.pause());
                               },
                               child: SizedBox(
