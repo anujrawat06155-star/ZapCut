@@ -1643,11 +1643,21 @@ class _HomeScreenState extends State<HomeScreen> {
       final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
       if (picked == null || !mounted) return;
 
+      final videoFile = File(picked.path);
+      if (!await videoFile.exists()) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text('Selected video file accessible nahi hai.')),
+          );
+        }
+        return;
+      }
+
       _pushUndoSnapshot();
       await _controller?.pause();
       await _audioPlayer.pause();
 
-      final videoFile = File(picked.path);
       final ctrl = VideoPlayerController.file(videoFile);
       await ctrl.initialize();
 
@@ -2224,19 +2234,21 @@ class _HomeScreenState extends State<HomeScreen> {
       final h = _controller!.value.size.height > 0
           ? _controller!.value.size.height
           : 1920.0;
+
       Widget vp = SizedBox(width: w, height: h, child: VideoPlayer(_controller!));
       vp = _fitMode
           ? FittedBox(fit: BoxFit.contain, child: vp)
           : SizedBox.expand(child: FittedBox(fit: BoxFit.cover, child: vp));
+
+      final flipMatrix = Matrix4.identity()
+        ..scale(
+          _flipHorizontal ? -1.0 : 1.0,
+          _flipVertical ? -1.0 : 1.0,
+          1.0,
+        );
       vp = Transform(
         alignment: Alignment.center,
-        transform: Matrix4.identity()
-          ..scaleByDouble(
-            _flipHorizontal ? -1.0 : 1.0,
-            _flipVertical ? -1.0 : 1.0,
-            1.0,
-            1.0,
-          ),
+        transform: flipMatrix,
         child: vp,
       );
       mediaWidget = RotatedBox(quarterTurns: _quarterTurns, child: vp);
@@ -2244,9 +2256,22 @@ class _HomeScreenState extends State<HomeScreen> {
       final seg = _currentSegment;
       final firstFrame =
           seg != null ? _instantFirstFrameCache[seg.file.path] : null;
-      mediaWidget = firstFrame != null && firstFrame.existsSync()
+      mediaWidget = (firstFrame != null && firstFrame.existsSync())
           ? Image.file(firstFrame, fit: BoxFit.contain, gaplessPlayback: true)
-          : const SizedBox.shrink();
+          : const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(
+                      color: Colors.amber, strokeWidth: 2),
+                  SizedBox(height: 8),
+                  Text(
+                    'Loading preview...',
+                    style: TextStyle(color: Colors.white54, fontSize: 11),
+                  ),
+                ],
+              ),
+            );
     }
 
     if (filter.matrix != null) {
@@ -2256,124 +2281,127 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    return Center(
-      child: AspectRatio(
-        aspectRatio: _selectedRatio.ratio,
-        child: RepaintBoundary(
-          key: _canvasBoundaryKey,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () =>
-                    unawaited(_togglePlayPauseVideo(showIndicator: true)),
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: bg.colors),
-                  ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      mediaWidget,
-                      if (_lastActionBanner.isNotEmpty)
-                        Positioned(
-                          top: 10,
-                          left: 10,
-                          right: 10,
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.72),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                    color: Colors.amber.withValues(alpha: 0.6)),
-                              ),
-                              child: Text(
-                                _lastActionBanner,
-                                style: const TextStyle(
-                                  color: Colors.amber,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+    return SizedBox.expand(
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: _selectedRatio.ratio,
+          child: RepaintBoundary(
+            key: _canvasBoundaryKey,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () =>
+                      unawaited(_togglePlayPauseVideo(showIndicator: true)),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: bg.colors),
+                    ),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        mediaWidget,
+                        if (_lastActionBanner.isNotEmpty)
+                          Positioned(
+                            top: 10,
+                            left: 10,
+                            right: 10,
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.72),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                      color:
+                                          Colors.amber.withValues(alpha: 0.6)),
+                                ),
+                                child: Text(
+                                  _lastActionBanner,
+                                  style: const TextStyle(
+                                    color: Colors.amber,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ..._overlays.map((ov) {
-                        final sel = ov.id == _selectedOverlayId;
-                        return Positioned(
-                          left: (ov.normalizedPos.dx * box.maxWidth - 36)
-                              .clamp(0.0, math.max(0.0, box.maxWidth - 70)),
-                          top: (ov.normalizedPos.dy * box.maxHeight - 16)
-                              .clamp(0.0, math.max(0.0, box.maxHeight - 36)),
-                          child: GestureDetector(
-                            onTap: () =>
-                                setState(() => _selectedOverlayId = ov.id),
-                            onPanUpdate: (d) {
-                              setState(() {
-                                _selectedOverlayId = ov.id;
-                                ov.normalizedPos = Offset(
-                                  ((ov.normalizedPos.dx * box.maxWidth +
-                                              d.delta.dx) /
-                                          math.max(1.0, box.maxWidth))
-                                      .clamp(0.05, 0.95),
-                                  ((ov.normalizedPos.dy * box.maxHeight +
-                                              d.delta.dy) /
-                                          math.max(1.0, box.maxHeight))
-                                      .clamp(0.05, 0.95),
-                                );
-                              });
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: sel
-                                  ? BoxDecoration(
-                                      border: Border.all(
-                                          color: Colors.amber, width: 1.2),
-                                      borderRadius: BorderRadius.circular(4),
-                                    )
-                                  : null,
-                              child: Text(
-                                ov.content,
-                                style: TextStyle(
-                                  color: ov.color,
-                                  fontSize: ov.fontSize,
-                                  fontWeight: FontWeight.w800,
-                                  shadows: const [
-                                    Shadow(blurRadius: 4, color: Colors.black)
-                                  ],
+                        ..._overlays.map((ov) {
+                          final sel = ov.id == _selectedOverlayId;
+                          return Positioned(
+                            left: (ov.normalizedPos.dx * box.maxWidth - 36)
+                                .clamp(0.0, math.max(0.0, box.maxWidth - 70)),
+                            top: (ov.normalizedPos.dy * box.maxHeight - 16)
+                                .clamp(0.0, math.max(0.0, box.maxHeight - 36)),
+                            child: GestureDetector(
+                              onTap: () =>
+                                  setState(() => _selectedOverlayId = ov.id),
+                              onPanUpdate: (d) {
+                                setState(() {
+                                  _selectedOverlayId = ov.id;
+                                  ov.normalizedPos = Offset(
+                                    ((ov.normalizedPos.dx * box.maxWidth +
+                                                d.delta.dx) /
+                                            math.max(1.0, box.maxWidth))
+                                        .clamp(0.05, 0.95),
+                                    ((ov.normalizedPos.dy * box.maxHeight +
+                                                d.delta.dy) /
+                                            math.max(1.0, box.maxHeight))
+                                        .clamp(0.05, 0.95),
+                                  );
+                                });
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: sel
+                                    ? BoxDecoration(
+                                        border: Border.all(
+                                            color: Colors.amber, width: 1.2),
+                                        borderRadius: BorderRadius.circular(4),
+                                      )
+                                    : null,
+                                child: Text(
+                                  ov.content,
+                                  style: TextStyle(
+                                    color: ov.color,
+                                    fontSize: ov.fontSize,
+                                    fontWeight: FontWeight.w800,
+                                    shadows: const [
+                                      Shadow(blurRadius: 4, color: Colors.black)
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                        if (_showCenterPlayIndicator)
+                          Center(
+                            child: IgnorePointer(
+                              child: Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.55),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  isPlaying ? Icons.pause : Icons.play_arrow,
+                                  color: Colors.white,
+                                  size: 30,
                                 ),
                               ),
                             ),
                           ),
-                        );
-                      }),
-                      if (_showCenterPlayIndicator)
-                        Center(
-                          child: IgnorePointer(
-                            child: Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.55),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                isPlaying ? Icons.pause : Icons.play_arrow,
-                                color: Colors.white,
-                                size: 30,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -3545,162 +3573,57 @@ class _HomeScreenState extends State<HomeScreen> {
     const double pxPerSec = 60.0;
     final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
     final bool showAudioStrip = _addedAudioTracks.isNotEmpty;
-    final bool inAudioEmptySpaceState =
-        _isInAudioMode && _addedAudioTracks.isEmpty;
+    final double stripHeight = showAudioStrip ? 94.0 : 66.0;
 
     return Container(
       color: const Color(0xFF0E1015),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (inAudioEmptySpaceState)
-            SizedBox(
-              height: showAudioStrip ? 96 : 68,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final halfWidth = constraints.maxWidth / 2;
-                  final progress = totalMs > 0
-                      ? (clampedCursor / totalMs).clamp(0.0, 1.0)
-                      : 0.0;
-                  final clipLeft =
-                      (halfWidth - (progress * clipsWidth)).toDouble();
-
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onHorizontalDragStart: (_) {
-                      setState(() {
-                        _isDraggingTimeline = true;
-                        _isPlayingUi = false;
-                      });
-                      if ((_controller?.value.isPlaying ?? false) ||
-                          _isAudioPlaying) {
-                        unawaited(_controller?.pause());
-                        unawaited(_audioPlayer.pause());
-                      }
-                    },
-                    onHorizontalDragUpdate: (details) {
-                      if (totalMs <= 0) return;
-                      final deltaMs = (-details.delta.dx / pxPerSec) * 1000.0;
-                      _previewCursorDuringDrag(_cursorMs + deltaMs);
-                    },
-                    onHorizontalDragEnd: (_) async {
-                      await _commitSeekToCursor(_cursorMs,
-                          selectSegment: true);
-                    },
-                    child: Stack(
-                      children: [
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _buildTimelineAudioStrip(pxPerSec),
-                            Container(
-                              height: 64,
-                              clipBehavior: Clip.hardEdge,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF141720),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Stack(
-                                children: [
-                                  Positioned(
-                                    left: clipLeft,
-                                    top: 2,
-                                    bottom: 2,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        SizedBox(
-                                          height: 41,
-                                          child: Row(
-                                            children: List.generate(
-                                                _segments.length, (i) {
-                                              final seg = _segments[i];
-                                              final w = math.max(
-                                                20.0,
-                                                (seg.durationMs / 1000.0) *
-                                                    pxPerSec,
-                                              );
-                                              return GestureDetector(
-                                                onTap: () =>
-                                                    _selectSegmentAtIndex(i),
-                                                child: Container(
-                                                  width: w,
-                                                  decoration: BoxDecoration(
-                                                    color:
-                                                        const Color(0xFF1E222D),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            4),
-                                                  ),
-                                                  child: _buildSegmentFrameStrip(
-                                                      seg, w,
-                                                      blurred: true),
-                                                ),
-                                              );
-                                            }),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 1),
-                                        _buildRulerScrubBarAndTicks(
-                                            clipsWidth, pxPerSec),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        Positioned(
-                          left: (halfWidth - 1.25).toDouble(),
-                          top: 0,
-                          bottom: 0,
-                          child: IgnorePointer(
-                            child: Container(width: 2.5, color: Colors.white),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            )
-          else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                InkWell(
-                  onTap: _addVideoClip,
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF3B30),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(Icons.add, color: Colors.white, size: 21),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              InkWell(
+                onTap: _addVideoClip,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF3B30),
+                    borderRadius: BorderRadius.circular(10),
                   ),
+                  child: const Icon(Icons.add, color: Colors.white, size: 21),
                 ),
-                _buildMuteClipButton(visible: showMuteClip),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _segments.isEmpty
-                      ? const Text(
+              ),
+              _buildMuteClipButton(visible: showMuteClip),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _segments.isEmpty
+                    ? Container(
+                        height: 44,
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF141720),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
                           'Tap + to add video clip',
                           style: TextStyle(color: Colors.white54, fontSize: 11),
-                        )
-                      : LayoutBuilder(
+                        ),
+                      )
+                    : SizedBox(
+                        height: stripHeight,
+                        child: LayoutBuilder(
                           builder: (context, constraints) {
                             final halfWidth = constraints.maxWidth / 2;
                             final progress = totalMs > 0
                                 ? (clampedCursor / totalMs).clamp(0.0, 1.0)
                                 : 0.0;
-                            final cursorInClipsPx = progress * clipsWidth;
                             final clipLeft =
-                                (halfWidth - cursorInClipsPx).toDouble();
+                                (halfWidth - (progress * clipsWidth)).toDouble();
 
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
@@ -3732,11 +3655,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                 });
                                 unawaited(_controller?.pause());
                               },
-                              child: SizedBox(
-                                height: showAudioStrip ? 96 : 66,
-                                child: Stack(
-                                  children: [
-                                    Column(
+                              child: Stack(
+                                children: [
+                                  SingleChildScrollView(
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         _buildTimelineAudioStrip(pxPerSec),
@@ -3820,26 +3744,27 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ],
                                     ),
-                                    Positioned(
-                                      left: (halfWidth - 1.25).toDouble(),
-                                      top: 0,
-                                      bottom: 0,
-                                      child: IgnorePointer(
-                                        child: Container(
-                                          width: 2.5,
-                                          color: Colors.white,
-                                        ),
+                                  ),
+                                  Positioned(
+                                    left: (halfWidth - 1.25).toDouble(),
+                                    top: 0,
+                                    bottom: 0,
+                                    child: IgnorePointer(
+                                      child: Container(
+                                        width: 2.5,
+                                        color: Colors.white,
                                       ),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             );
                           },
                         ),
-                ),
-              ],
-            ),
+                      ),
+              ),
+            ],
+          ),
           if (_segments.isNotEmpty) ...[
             const SizedBox(height: 2),
             Row(
@@ -3986,8 +3911,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     img = Transform(
       alignment: Alignment.center,
-      transform: Matrix4.identity()
-        ..scaleByDouble(_photoFlipH ? -1.0 : 1.0, 1.0, 1.0, 1.0),
+      transform: Matrix4.identity()..scale(_photoFlipH ? -1.0 : 1.0, 1.0, 1.0),
       child: RotatedBox(quarterTurns: _photoQuarterTurns, child: img),
     );
 
