@@ -447,6 +447,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _loadedFilePath;
   bool _isAdvancingSegment = false;
   bool _isDraggingTimeline = false;
+  bool _isPlayingUi = false;
   bool _isSeekingNow = false;
   double? _pendingSeekMs;
   bool _isPickingVideo = false;
@@ -886,6 +887,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _activeAudioSubTool = '';
       _audioTab = initialTab;
       _showToolDrawer = false;
+      _isPlayingUi = false;
       if (_selectedAudioTrackId == null && _addedAudioTracks.isNotEmpty) {
         _selectedAudioTrackId = _addedAudioTracks.last.id;
       }
@@ -921,7 +923,9 @@ class _HomeScreenState extends State<HomeScreen> {
     await ctrl.setPlaybackSpeed(_effectiveSpeed());
     await ctrl.play();
     await _syncAudioWithTimeline(shouldPlay: true);
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() => _isPlayingUi = true);
+    }
   }
 
   Future<String?> _getOrCreateFallbackTonePath() async {
@@ -1440,7 +1444,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (ctrl != null && ctrl.value.isInitialized && ctrl.value.isPlaying) {
       await ctrl.pause();
       await _syncAudioWithTimeline(shouldPlay: false);
-      if (mounted) setState(() {});
+      if (mounted) setState(() => _isPlayingUi = false);
       return;
     }
 
@@ -1557,7 +1561,13 @@ class _HomeScreenState extends State<HomeScreen> {
         !_controller!.value.isInitialized) {
       return;
     }
-    if (_segments.isEmpty || !_controller!.value.isPlaying) return;
+    if (!_controller!.value.isPlaying) {
+      if (_isPlayingUi) {
+        setState(() => _isPlayingUi = false);
+      }
+      return;
+    }
+    if (_segments.isEmpty) return;
 
     final idx = _selectedSegmentIndex.clamp(0, _segments.length - 1);
     final seg = _segments[idx];
@@ -1618,6 +1628,7 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _cursorMs = _totalTimelineMs;
         _isDraggingTimeline = false;
+        _isPlayingUi = false;
         _isAudioPlaying = false;
         _playingTrackId = null;
       });
@@ -1696,7 +1707,7 @@ class _HomeScreenState extends State<HomeScreen> {
       unawaited(_extractFirstFrameInstant(videoFile));
       unawaited(_extractClipThumbnailsIfNeeded(videoFile));
       await ctrl.play();
-      if (mounted) setState(() {});
+      if (mounted) setState(() => _isPlayingUi = true);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1839,6 +1850,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() {
       _isDraggingTimeline = true;
+      _isPlayingUi = false;
       _cursorMs = clamped;
       _selectedSegmentIndex = loc.index;
       _isAudioPlaying = false;
@@ -1860,6 +1872,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final loc = _locateAtTimeline(clamped);
 
     _isDraggingTimeline = false;
+    _isPlayingUi = false;
     setState(() {
       _cursorMs = clamped;
       if (selectSegment) _selectedSegmentIndex = loc.index;
@@ -1868,7 +1881,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs);
     await _controller?.pause();
     await _syncAudioWithTimeline(shouldPlay: false);
-    if (mounted) setState(() {});
+    if (mounted) setState(() => _isPlayingUi = false);
   }
 
   Future<void> _selectSegmentAtIndex(int index) async {
@@ -1882,6 +1895,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _cursorMs = startGlobal;
       _isInAudioMode = false;
       _activeAudioSubTool = '';
+      _isPlayingUi = false;
       _isAudioPlaying = false;
     });
     await _ensureControllerForSegment(index, seekLocalMs: seg.startMs);
@@ -1928,6 +1942,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _segments.replaceRange(idx, idx + 1, [firstPart, secondPart]);
       _selectedSegmentIndex = idx + 1;
       _cursorMs = cutGlobalMs;
+      _isPlayingUi = false;
       _isAudioPlaying = false;
     });
 
@@ -1965,6 +1980,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await _controller?.dispose();
       _controller = null;
       await _audioPlayer.stop();
+      if (mounted) setState(() => _isPlayingUi = false);
     }
   }
 
@@ -2015,6 +2031,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     setState(() {
       _isSaving = true;
+      _isPlayingUi = false;
       _exportStatusText =
           'Exporting ${_selectedRatio.shortTag} ($_selectedExportRes)...';
     });
@@ -2195,7 +2212,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildPreviewCanvas() {
-    final isPlaying = (_controller?.value.isPlaying ?? false) || _isAudioPlaying;
+    final isPlaying = _isPlayingUi || _isAudioPlaying;
     final bg = _backgrounds[_selectedBgIndex.clamp(0, _backgrounds.length - 1)];
     final filter = _filters[_selectedFilterIndex.clamp(0, _filters.length - 1)];
 
@@ -2990,7 +3007,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildAboveToolsActionRow() {
-    final isPlaying = (_controller?.value.isPlaying ?? false) || _isAudioPlaying;
+    final isPlaying = _isPlayingUi || _isAudioPlaying;
 
     if (_isInAudioMode) {
       return Padding(
@@ -3328,13 +3345,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildMuteClipButton({required bool visible}) {
-    return AnimatedSize(
+    return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOutCubic,
+      width: visible ? 50 : 0,
       alignment: Alignment.centerLeft,
-      child: SizedBox(
-        width: visible ? 50 : 0,
-        child: ClipRect(
+      child: ClipRect(
+        child: OverflowBox(
+          minWidth: 0,
+          maxWidth: 50,
+          alignment: Alignment.centerLeft,
           child: IgnorePointer(
             ignoring: !visible,
             child: AnimatedSlide(
@@ -3342,8 +3362,7 @@ class _HomeScreenState extends State<HomeScreen> {
               curve: Curves.easeInOutCubic,
               offset: visible ? Offset.zero : const Offset(-1.0, 0.0),
               child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOut,
+                duration: const Duration(milliseconds: 160),
                 opacity: visible ? 1.0 : 0.0,
                 child: Padding(
                   padding: const EdgeInsets.only(left: 6),
@@ -3520,9 +3539,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
-    final bool playerPlaying = _controller?.value.isPlaying ?? false;
     final bool showMuteClip =
-        !_isDraggingTimeline && !playerPlaying && !_isAudioPlaying;
+        !_isDraggingTimeline && !_isPlayingUi && !_isAudioPlaying;
 
     const double pxPerSec = 60.0;
     final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
@@ -3551,7 +3569,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   return GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onHorizontalDragStart: (_) {
-                      setState(() => _isDraggingTimeline = true);
+                      setState(() {
+                        _isDraggingTimeline = true;
+                        _isPlayingUi = false;
+                      });
                       if ((_controller?.value.isPlaying ?? false) ||
                           _isAudioPlaying) {
                         unawaited(_controller?.pause());
@@ -3684,7 +3705,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onHorizontalDragStart: (_) {
-                                setState(() => _isDraggingTimeline = true);
+                                setState(() {
+                                  _isDraggingTimeline = true;
+                                  _isPlayingUi = false;
+                                });
                                 if ((_controller?.value.isPlaying ?? false) ||
                                     _isAudioPlaying) {
                                   unawaited(_controller?.pause());
@@ -3702,7 +3726,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                     selectSegment: true);
                               },
                               onHorizontalDragCancel: () {
-                                setState(() => _isDraggingTimeline = false);
+                                setState(() {
+                                  _isDraggingTimeline = false;
+                                  _isPlayingUi = false;
+                                });
                                 unawaited(_controller?.pause());
                               },
                               child: SizedBox(
