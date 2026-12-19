@@ -454,6 +454,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isAdvancingSegment = false;
   bool _isDraggingTimeline = false;
   bool _isPlayingUi = false;
+  bool _hideMuteAfterNaturalEnd = false;
   bool _isSeekingNow = false;
   double? _pendingSeekMs;
   bool _isPickingVideo = false;
@@ -905,6 +906,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _startPlaybackFromCurrentState() async {
     if (_segments.isEmpty) return;
+    _hideMuteAfterNaturalEnd = false;
     final loc = _locateAtTimeline(_cursorMs);
     final seg = _segments[loc.index];
 
@@ -1586,7 +1588,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .clamp(0.0, _totalTimelineMs)
             .toDouble();
 
-    if ((currentGlobal - _cursorMs).abs() >= 25.0) {
+    if ((currentGlobal - _cursorMs).abs() >= 40.0) {
       setState(() => _cursorMs = currentGlobal);
     }
   }
@@ -1635,6 +1637,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _cursorMs = _totalTimelineMs;
         _isDraggingTimeline = false;
         _isPlayingUi = false;
+        _hideMuteAfterNaturalEnd = true;
         _isAudioPlaying = false;
         _playingTrackId = null;
       });
@@ -1733,6 +1736,7 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _mode = _StudioMode.video;
         _isInAudioMode = false;
+        _hideMuteAfterNaturalEnd = false;
         _segments.insertAll(insertIndex, newSegments);
         _selectedSegmentIndex = insertIndex;
         _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
@@ -1895,6 +1899,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _isDraggingTimeline = true;
       _isPlayingUi = false;
+      _hideMuteAfterNaturalEnd = false;
       _cursorMs = clamped;
       _selectedSegmentIndex = loc.index;
       _isAudioPlaying = false;
@@ -1919,6 +1924,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     _isDraggingTimeline = false;
     _isPlayingUi = false;
+    _hideMuteAfterNaturalEnd = false;
     setState(() {
       _cursorMs = clamped;
       if (selectSegment) _selectedSegmentIndex = loc.index;
@@ -1939,6 +1945,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _selectedSegmentIndex = index;
       _cursorMs = startGlobal;
+      _hideMuteAfterNaturalEnd = false;
       _isInAudioMode = false;
       _activeAudioSubTool = '';
       _isPlayingUi = false;
@@ -3121,7 +3128,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (_isInAudioMode) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
         child: Row(
           children: [
             IconButton(
@@ -3171,7 +3178,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       child: Row(
         children: [
           IconButton(
@@ -3228,7 +3235,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isInAudioMode) {
       if (_addedAudioTracks.isEmpty) {
         return Container(
-          height: 62,
+          height: 58,
           decoration: const BoxDecoration(
             color: Color(0xFF0E1015),
             border: Border(top: BorderSide(color: Colors.white12)),
@@ -3245,7 +3252,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(tool.icon, size: 22, color: color),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         tool.label,
                         maxLines: 1,
@@ -3266,7 +3273,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
 
       return Container(
-        height: 54,
+        height: 52,
         decoration: const BoxDecoration(
           color: Color(0xFF0E1015),
           border: Border(top: BorderSide(color: Colors.white12)),
@@ -3284,7 +3291,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: () => _handleAudioModeToolTap(tool.id),
               child: Container(
                 width: 60,
-                margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+                margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
                 decoration: BoxDecoration(
                   color: active
                       ? color.withValues(alpha: 0.2)
@@ -3315,7 +3322,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     return Container(
-      height: 54,
+      height: 52,
       decoration: const BoxDecoration(
         color: Color(0xFF0E1015),
         border: Border(top: BorderSide(color: Colors.white12)),
@@ -3334,7 +3341,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: () => _handleMainVideoToolTap(tool.id),
             child: Container(
               width: 58,
-              margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+              margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
               decoration: BoxDecoration(
                 color: active
                     ? Colors.amber.withValues(alpha: 0.16)
@@ -3463,12 +3470,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildMuteClipTile() {
     return SizedBox(
-      width: 46,
-      height: 56,
+      width: 44,
+      height: 54,
       child: GestureDetector(
         onTap: _toggleMuteCurrentClip,
         child: Container(
-          padding: const EdgeInsets.only(left: 2),
+          padding: const EdgeInsets.only(left: 1),
           decoration: BoxDecoration(
             color: _isCurrentClipMuted
                 ? Colors.amber.withValues(alpha: 0.16)
@@ -3503,40 +3510,39 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildRedPlusAndMuteUnderlay({required bool showMuteClip}) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeInOutCubic,
-      width: showMuteClip ? 88 : 42,
-      height: 56,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      width: showMuteClip ? 86 : 42,
+      height: 54,
       child: Stack(
         alignment: Alignment.centerLeft,
         clipBehavior: Clip.hardEdge,
         children: [
           AnimatedPositioned(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeInOutCubic,
-            left: showMuteClip ? 42 : 4,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            left: showMuteClip ? 42 : 0,
             top: 0,
             bottom: 0,
-            child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 150),
-              opacity: showMuteClip ? 1.0 : 0.0,
-              child: IgnorePointer(
-                ignoring: !showMuteClip,
-                child: _buildMuteClipTile(),
-              ),
+            child: IgnorePointer(
+              ignoring: !showMuteClip,
+              child: _buildMuteClipTile(),
             ),
           ),
-          InkWell(
-            onTap: _addVideoClip,
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFF3B30),
-                borderRadius: BorderRadius.circular(12),
+          Positioned(
+            left: 0,
+            child: InkWell(
+              onTap: _addVideoClip,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF3B30),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.add, color: Colors.white, size: 22),
               ),
-              child: const Icon(Icons.add, color: Colors.white, size: 22),
             ),
           ),
         ],
@@ -3664,17 +3670,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
-    final bool showMuteClip =
+    final bool isPaused =
         !_isDraggingTimeline && !_isPlayingUi && !_isAudioPlaying;
+    final bool showMuteClip = isPaused && !_hideMuteAfterNaturalEnd;
 
-    const double pxPerSec = 64.0;
+    const double pxPerSec = 46.0;
     final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
     final bool showAudioStrip = _addedAudioTracks.isNotEmpty;
     final double stripHeight = showAudioStrip ? 92.0 : 64.0;
 
     return Container(
       color: const Color(0xFF0E1015),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -3682,11 +3689,11 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               _buildRedPlusAndMuteUnderlay(showMuteClip: showMuteClip),
-              const SizedBox(width: 2),
+              const SizedBox(width: 1),
               Expanded(
                 child: _segments.isEmpty
                     ? Container(
-                        height: 56,
+                        height: 54,
                         alignment: Alignment.centerLeft,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
@@ -3712,6 +3719,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onHorizontalDragStart: (_) {
+                                _hideMuteAfterNaturalEnd = false;
                                 setState(() {
                                   _isDraggingTimeline = true;
                                   _isPlayingUi = false;
@@ -3725,7 +3733,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               onHorizontalDragUpdate: (details) {
                                 if (totalMs <= 0) return;
                                 final deltaMs =
-                                    (-details.delta.dx / pxPerSec) * 1000.0;
+                                    (-details.delta.dx / pxPerSec) *
+                                        1000.0 *
+                                        1.35;
                                 _previewCursorDuringDrag(_cursorMs + deltaMs);
                               },
                               onHorizontalDragEnd: (_) async {
