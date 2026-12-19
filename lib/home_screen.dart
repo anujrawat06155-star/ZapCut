@@ -1905,7 +1905,6 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _isDraggingTimeline = true;
       _isPlayingUi = false;
-      _hideMuteAfterNaturalEnd = false;
       _cursorMs = clamped;
       _selectedSegmentIndex = loc.index;
       _isAudioPlaying = false;
@@ -3475,7 +3474,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildMuteClipTile() {
     return SizedBox(
-      width: 50,
+      width: 52,
       height: 56,
       child: GestureDetector(
         onTap: _toggleMuteCurrentClip,
@@ -3513,44 +3512,24 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildRedPlusAndMuteUnderlay({required bool showMuteClip}) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      width: showMuteClip ? 94 : 42,
+  Widget _buildRedPlusButton() {
+    return SizedBox(
+      width: 42,
       height: 56,
-      child: Stack(
-        alignment: Alignment.centerLeft,
-        clipBehavior: Clip.hardEdge,
-        children: [
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            left: showMuteClip ? 44 : 0,
-            top: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              ignoring: !showMuteClip,
-              child: _buildMuteClipTile(),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            child: InkWell(
-              onTap: _addVideoClip,
+      child: Center(
+        child: InkWell(
+          onTap: _addVideoClip,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFF3B30),
               borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFF3B30),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.add, color: Colors.white, size: 22),
-              ),
             ),
+            child: const Icon(Icons.add, color: Colors.white, size: 22),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -3693,8 +3672,8 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _buildRedPlusAndMuteUnderlay(showMuteClip: showMuteClip),
-              const SizedBox(width: 6),
+              _buildRedPlusButton(),
+              const SizedBox(width: 4),
               Expanded(
                 child: _segments.isEmpty
                     ? Container(
@@ -3720,6 +3699,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                 : 0.0;
                             final clipLeft =
                                 (halfWidth - (progress * clipsWidth)).toDouble();
+                            const double muteWidth = 52.0;
+                            final double muteLeft = showMuteClip
+                                ? (clipLeft - muteWidth - 4.0)
+                                    .clamp(-muteWidth, halfWidth - muteWidth)
+                                : -muteWidth;
 
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
@@ -3736,7 +3720,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               },
                               onHorizontalDragUpdate: (details) {
                                 if (totalMs <= 0) return;
-                                if (details.delta.dx.abs() > 2.0) {
+                                if (details.delta.dx > 1.5) {
                                   _hideMuteAfterNaturalEnd = false;
                                 }
                                 final deltaMs =
@@ -3759,6 +3743,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 unawaited(_controller?.pause());
                               },
                               child: Stack(
+                                clipBehavior: Clip.hardEdge,
                                 children: [
                                   Column(
                                     mainAxisSize: MainAxisSize.min,
@@ -3841,6 +3826,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ),
                                     ],
+                                  ),
+                                  AnimatedPositioned(
+                                    duration: const Duration(milliseconds: 120),
+                                    curve: Curves.easeOutCubic,
+                                    left: muteLeft,
+                                    top: showAudioStrip ? 30 : 4,
+                                    child: IgnorePointer(
+                                      ignoring: !showMuteClip,
+                                      child: _buildMuteClipTile(),
+                                    ),
                                   ),
                                   Positioned(
                                     left: (halfWidth - 1.25).toDouble(),
