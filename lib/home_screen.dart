@@ -294,7 +294,6 @@ class _ZapCutLocalAudioScanner {
       '/storage/emulated/0/Notifications',
       '/storage/emulated/0/Podcasts',
       '/storage/emulated/0/DCIM',
-      '/storage/emulated/0/Android/media',
     ];
 
     try {
@@ -310,8 +309,10 @@ class _ZapCutLocalAudioScanner {
       if (!await dir.exists()) continue;
 
       try {
+        int dirCount = 0;
         await for (final entity
             in dir.list(recursive: true, followLinks: false)) {
+          if (dirCount > 250) break;
           if (entity is! File) continue;
           if (seenPaths.contains(entity.path)) continue;
 
@@ -319,6 +320,7 @@ class _ZapCutLocalAudioScanner {
           if (!_extensions.any(lower.endsWith)) continue;
 
           seenPaths.add(entity.path);
+          dirCount++;
           final fileName = entity.path.split(Platform.pathSeparator).last;
           final title = fileName.replaceAll(RegExp(r'\.[^.]+$'), '');
 
@@ -350,7 +352,8 @@ class _ZapCutLocalAudioScanner {
 
 class _ClipSegment {
   final String id;
-  final File file;
+  final File? file;
+  final bool isBlank;
   double sourceDurationMs;
   double startMs;
   double endMs;
@@ -360,7 +363,8 @@ class _ClipSegment {
 
   _ClipSegment({
     required this.id,
-    required this.file,
+    this.file,
+    this.isBlank = false,
     required this.sourceDurationMs,
     required this.startMs,
     required this.endMs,
@@ -374,6 +378,7 @@ class _ClipSegment {
   _ClipSegment copyWith({
     String? id,
     File? file,
+    bool? isBlank,
     double? sourceDurationMs,
     double? startMs,
     double? endMs,
@@ -384,6 +389,7 @@ class _ClipSegment {
     return _ClipSegment(
       id: id ?? this.id,
       file: file ?? this.file,
+      isBlank: isBlank ?? this.isBlank,
       sourceDurationMs: sourceDurationMs ?? this.sourceDurationMs,
       startMs: startMs ?? this.startMs,
       endMs: endMs ?? this.endMs,
@@ -703,11 +709,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _ToolButtonSpec(id: 'Delete', label: 'Delete', icon: Icons.delete_outline),
     _ToolButtonSpec(id: 'Pick', label: 'Pick...', icon: Icons.audiotrack),
     _ToolButtonSpec(id: 'Speed', label: 'Speed', icon: Icons.speed),
-    _ToolButtonSpec(
-      id: 'Voice Enhance',
-      label: 'Enhance',
-      icon: Icons.tune,
-    ),
+    _ToolButtonSpec(id: 'Voice Enhance', label: 'Enhance', icon: Icons.tune),
     _ToolButtonSpec(id: 'EQ', label: 'EQ', icon: Icons.equalizer),
     _ToolButtonSpec(id: 'Beat', label: 'Beat', icon: Icons.album),
     _ToolButtonSpec(
@@ -715,17 +717,9 @@ class _HomeScreenState extends State<HomeScreen> {
       label: 'Voice FX',
       icon: Icons.record_voice_over,
     ),
-    _ToolButtonSpec(
-      id: 'Denoise',
-      label: 'Denoise',
-      icon: Icons.noise_control_off,
-    ),
+    _ToolButtonSpec(id: 'Denoise', label: 'Denoise', icon: Icons.noise_control_off),
     _ToolButtonSpec(id: 'Loop', label: 'Loop', icon: Icons.repeat),
-    _ToolButtonSpec(
-      id: 'Move Here',
-      label: 'Move Here',
-      icon: Icons.open_with,
-    ),
+    _ToolButtonSpec(id: 'Move Here', label: 'Move Here', icon: Icons.open_with),
     _ToolButtonSpec(
       id: 'Edit Tracks',
       label: 'Edit Tracks',
@@ -912,6 +906,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _startPlaybackFromCurrentState() async {
     if (_segments.isEmpty) return;
     final loc = _locateAtTimeline(_cursorMs);
+    final seg = _segments[loc.index];
+
+    if (seg.isBlank || seg.file == null) {
+      if (mounted) setState(() => _isPlayingUi = true);
+      await _syncAudioWithTimeline(shouldPlay: true);
+      return;
+    }
+
     await _ensureControllerForSegment(
       loc.index,
       seekLocalMs: loc.localMs,
@@ -923,9 +925,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await ctrl.setPlaybackSpeed(_effectiveSpeed());
     await ctrl.play();
     await _syncAudioWithTimeline(shouldPlay: true);
-    if (mounted) {
-      setState(() => _isPlayingUi = true);
-    }
+    if (mounted) setState(() => _isPlayingUi = true);
   }
 
   Future<String?> _getOrCreateFallbackTonePath() async {
@@ -1186,7 +1186,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _extractAudioFromCurrentVideoClip() async {
     final seg = _currentSegment;
-    if (seg == null) return;
+    if (seg == null || seg.file == null) return;
     try {
       final tempDir = await getTemporaryDirectory();
       _extractCounter++;
@@ -1194,7 +1194,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final outPath =
           '${tempDir.path}/ZapCut_ClipExtract_${DateTime.now().millisecondsSinceEpoch}.m4a';
       final cmd =
-          '-y -i ${_escapeFfArg(seg.file.path)} -vn -c:a aac ${_escapeFfArg(outPath)}';
+          '-y -i ${_escapeFfArg(seg.file!.path)} -vn -c:a aac ${_escapeFfArg(outPath)}';
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       final outFile = File(outPath);
@@ -1504,11 +1504,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }) async {
     if (index < 0 || index >= _segments.length) return;
     final seg = _segments[index];
+    if (seg.isBlank || seg.file == null) return;
+
     final segGain = (seg.isMuted || _volumePercent <= 0.0)
         ? 0.0
         : (_volumePercent / 100.0).clamp(0.0, 1.0);
 
-    if (_loadedFilePath == seg.file.path &&
+    if (_loadedFilePath == seg.file!.path &&
         _controller != null &&
         _controller!.value.isInitialized) {
       await _controller!.setVolume(segGain);
@@ -1529,7 +1531,7 @@ class _HomeScreenState extends State<HomeScreen> {
     oldCtrl?.removeListener(_onPlayerTick);
     unawaited(oldCtrl?.dispose());
 
-    final ctrl = VideoPlayerController.file(seg.file);
+    final ctrl = VideoPlayerController.file(seg.file!);
     await ctrl.initialize();
     ctrl.setLooping(false);
     await ctrl.setVolume(segGain);
@@ -1541,7 +1543,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     _controller = ctrl;
-    _loadedFilePath = seg.file.path;
+    _loadedFilePath = seg.file!.path;
 
     if (shouldSeek) {
       final rawTarget = seekLocalMs ?? seg.startMs;
@@ -1607,20 +1609,24 @@ class _HomeScreenState extends State<HomeScreen> {
         _cursorMs = nextStartGlobal;
       });
 
-      if (_loadedFilePath == nextSeg.file.path &&
+      if (!nextSeg.isBlank &&
+          nextSeg.file != null &&
+          _loadedFilePath == nextSeg.file!.path &&
           _controller != null &&
           _controller!.value.isInitialized) {
         unawaited(_controller!.setVolume(gain));
         unawaited(_controller!.setPlaybackSpeed(_effectiveSpeed()));
         if (wasPlaying && mounted) unawaited(_controller?.play());
         _isAdvancingSegment = false;
-      } else {
+      } else if (!nextSeg.isBlank && nextSeg.file != null) {
         _ensureControllerForSegment(nextIdx,
                 seekLocalMs: nextSeg.startMs, shouldSeek: false)
             .then((_) {
           if (wasPlaying && mounted) unawaited(_controller?.play());
           _isAdvancingSegment = false;
         });
+      } else {
+        _isAdvancingSegment = false;
       }
     } else {
       unawaited(_controller?.pause());
@@ -1640,88 +1646,111 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isPickingVideo) return;
     _isPickingVideo = true;
     try {
-      final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
-      if (picked == null || !mounted) return;
+      final pickedItems = await showModalBottomSheet<List<_PickedMediaItem>>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF141519),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        builder: (_) => _ZapCutMediaPickerSheet(
+          onPickVideoFromGallery: () async {
+            final XFile? v =
+                await _picker.pickVideo(source: ImageSource.gallery);
+            if (v == null) return null;
+            return _PickedMediaItem(file: File(v.path), isVideo: true);
+          },
+          onPickImageFromGallery: () async {
+            final XFile? p =
+                await _picker.pickImage(source: ImageSource.gallery);
+            if (p == null) return null;
+            return _PickedMediaItem(file: File(p.path), isVideo: false);
+          },
+        ),
+      );
 
-      final videoFile = File(picked.path);
-      if (!await videoFile.exists()) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-                content: Text('Selected video file accessible nahi hai.')),
+      if (pickedItems == null || pickedItems.isEmpty || !mounted) return;
+
+      final List<_ClipSegment> newSegments = [];
+      for (final item in pickedItems) {
+        if (item.isBlank) {
+          newSegments.add(
+            _ClipSegment(
+              id: 'blank_${DateTime.now().microsecondsSinceEpoch}_${newSegments.length}',
+              isBlank: true,
+              sourceDurationMs: 3000.0,
+              startMs: 0.0,
+              endMs: 3000.0,
+              isMuted: true,
+            ),
+          );
+          continue;
+        }
+        if (item.file == null || !await item.file!.exists()) continue;
+
+        if (item.isVideo) {
+          final tempCtrl = VideoPlayerController.file(item.file!);
+          await tempCtrl.initialize();
+          final realDurMs = tempCtrl.value.duration.inMilliseconds
+              .clamp(1000, 3600000)
+              .toDouble();
+          await tempCtrl.dispose();
+          newSegments.add(
+            _ClipSegment(
+              id: 'seg_${DateTime.now().microsecondsSinceEpoch}_${newSegments.length}',
+              file: item.file!,
+              sourceDurationMs: realDurMs,
+              startMs: 0.0,
+              endMs: realDurMs,
+            ),
+          );
+          unawaited(_extractFirstFrameInstant(item.file!));
+          unawaited(_extractClipThumbnailsIfNeeded(item.file!));
+        } else {
+          newSegments.add(
+            _ClipSegment(
+              id: 'img_${DateTime.now().microsecondsSinceEpoch}_${newSegments.length}',
+              file: item.file!,
+              sourceDurationMs: 4000.0,
+              startMs: 0.0,
+              endMs: 4000.0,
+              isMuted: true,
+            ),
           );
         }
-        return;
       }
+
+      if (newSegments.isEmpty || !mounted) return;
 
       _pushUndoSnapshot();
       await _controller?.pause();
       await _audioPlayer.pause();
 
-      final ctrl = VideoPlayerController.file(videoFile);
-      await ctrl.initialize();
-
-      final realDurMs = ctrl.value.duration.inMilliseconds
-          .clamp(1000, 3600000)
-          .toDouble();
-
-      if (!mounted) {
-        await ctrl.dispose();
-        return;
-      }
-
-      final newSeg = _ClipSegment(
-        id: 'seg_${DateTime.now().microsecondsSinceEpoch}',
-        file: videoFile,
-        sourceDurationMs: realDurMs,
-        startMs: 0.0,
-        endMs: realDurMs,
-      );
-
       final insertIndex = _segments.isEmpty
           ? 0
           : (_selectedSegmentIndex.clamp(0, _segments.length - 1) + 1);
 
-      final oldCtrl = _controller;
-      _controller = null;
-      _loadedFilePath = null;
-      oldCtrl?.removeListener(_onPlayerTick);
-      unawaited(oldCtrl?.dispose());
-
-      ctrl.setLooping(false);
-      await ctrl.seekTo(Duration.zero);
-      await ctrl.setVolume(_effectivePlayerGain());
-      await ctrl.setPlaybackSpeed(_effectiveSpeed());
-      ctrl.addListener(_onPlayerTick);
-
-      if (!mounted) {
-        await ctrl.dispose();
-        return;
-      }
-
-      final targetCursor = _timelineOffsetOfSegmentStart(insertIndex);
-
       setState(() {
         _mode = _StudioMode.video;
         _isInAudioMode = false;
-        _segments.insert(insertIndex, newSeg);
+        _segments.insertAll(insertIndex, newSegments);
         _selectedSegmentIndex = insertIndex;
-        _cursorMs = targetCursor;
+        _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
         _showToolDrawer = false;
         _isAudioPlaying = false;
         _playingTrackId = null;
-        _controller = ctrl;
-        _loadedFilePath = videoFile.path;
       });
 
-      unawaited(_extractFirstFrameInstant(videoFile));
-      unawaited(_extractClipThumbnailsIfNeeded(videoFile));
-      await ctrl.play();
-      if (mounted) setState(() => _isPlayingUi = true);
+      final firstSeg = _segments[insertIndex];
+      if (!firstSeg.isBlank && firstSeg.file != null && firstSeg.file!.path.toLowerCase().endsWith('.mp4')) {
+        await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
+        await _controller?.play();
+        if (mounted) setState(() => _isPlayingUi = true);
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Video add nahi ho paayi: $e')),
+        SnackBar(content: Text('Media add nahi ho paaya: $e')),
       );
     } finally {
       _isPickingVideo = false;
@@ -1781,6 +1810,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final freezeSlice = _ClipSegment(
       id: '${seg.id}_frz_${DateTime.now().microsecondsSinceEpoch}',
       file: seg.file,
+      isBlank: seg.isBlank,
       sourceDurationMs: seg.sourceDurationMs,
       startMs: loc.localMs,
       endMs: (loc.localMs + 1500.0)
@@ -1815,6 +1845,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       seg.isReversed = !seg.isReversed;
     });
+    _showStatusBanner(seg.isReversed ? 'Reverse ON' : 'Reverse OFF');
   }
 
   void _switchSegmentOrder() {
@@ -1857,6 +1888,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final clamped = globalMs.clamp(0.0, _totalTimelineMs).toDouble();
     final loc = _locateAtTimeline(clamped);
+    final seg = _segments[loc.index];
 
     setState(() {
       _isDraggingTimeline = true;
@@ -1866,12 +1898,14 @@ class _HomeScreenState extends State<HomeScreen> {
       _isAudioPlaying = false;
     });
 
-    if (_loadedFilePath == _segments[loc.index].file.path &&
-        _controller != null &&
-        _controller!.value.isInitialized) {
-      _pumpSeekQueue(loc.localMs);
-    } else {
-      unawaited(_ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs));
+    if (!seg.isBlank && seg.file != null) {
+      if (_loadedFilePath == seg.file!.path &&
+          _controller != null &&
+          _controller!.value.isInitialized) {
+        _pumpSeekQueue(loc.localMs);
+      } else {
+        unawaited(_ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs));
+      }
     }
   }
 
@@ -1930,6 +1964,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final firstPart = _ClipSegment(
       id: '${seg.id}_a_${DateTime.now().microsecondsSinceEpoch}',
       file: seg.file,
+      isBlank: seg.isBlank,
       sourceDurationMs: seg.sourceDurationMs,
       startMs: seg.startMs,
       endMs: cutLocalMs,
@@ -1939,6 +1974,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final secondPart = _ClipSegment(
       id: '${seg.id}_b_${DateTime.now().microsecondsSinceEpoch}',
       file: seg.file,
+      isBlank: seg.isBlank,
       sourceDurationMs: seg.sourceDurationMs,
       startMs: cutLocalMs,
       endMs: seg.endMs,
@@ -1996,7 +2032,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _escapeFfArg(String input) => '"${input.replaceAll('"', '\\"')}"';
 
-  String _buildFfFilterChain() {
+  String _escapeFfDrawText(String input) {
+    return input
+        .replaceAll('\\', '\\\\')
+        .replaceAll(':', '\\:')
+        .replaceAll("'", "\\'")
+        .replaceAll('[', '\\[')
+        .replaceAll(']', '\\]');
+  }
+
+  String _buildFfFilterChain({bool isReversed = false}) {
     final w = _selectedRatio.exportWidth;
     final h = _selectedRatio.exportHeight;
     final parts = <String>[];
@@ -2026,6 +2071,20 @@ class _HomeScreenState extends State<HomeScreen> {
       parts.add('hue=s=0');
     }
 
+    if (isReversed) {
+      parts.add('reverse');
+    }
+
+    for (final ov in _overlays) {
+      if (ov.isSticker) continue;
+      final xExpr = '(w*${ov.normalizedPos.dx.clamp(0.05, 0.85).toStringAsFixed(2)})';
+      final yExpr = '(h*${ov.normalizedPos.dy.clamp(0.08, 0.88).toStringAsFixed(2)})';
+      final safeText = _escapeFfDrawText(ov.content);
+      parts.add(
+        "drawtext=text='$safeText':x=$xExpr:y=$yExpr:fontsize=${(ov.fontSize * 1.4).round()}:fontcolor=yellow:box=1:boxcolor=black@0.5",
+      );
+    }
+
     if ((_playbackSpeed - 1.0).abs() > 0.02) {
       final ptsFactor = (1.0 / _playbackSpeed).clamp(0.25, 4.0);
       parts.add('setpts=${ptsFactor.toStringAsFixed(4)}*PTS');
@@ -2048,22 +2107,34 @@ class _HomeScreenState extends State<HomeScreen> {
 
     try {
       final tempDir = await getTemporaryDirectory();
-      final vf = _buildFfFilterChain();
       final renderedParts = <String>[];
+      final w = _selectedRatio.exportWidth;
+      final h = _selectedRatio.exportHeight;
 
       for (int i = 0; i < _segments.length; i++) {
         final seg = _segments[i];
         final partPath =
             '${tempDir.path}/ZapCut_part_${i}_${DateTime.now().millisecondsSinceEpoch}.mp4';
-        final ssSec = (seg.startMs / 1000.0).toStringAsFixed(2);
         final durSec = (seg.durationMs / 1000.0).toStringAsFixed(2);
-        final segMuted = seg.isMuted || _volumePercent <= 0.0;
-        final gain = (_volumePercent / 100.0).clamp(0.0, 2.0);
-        final audioArg =
-            segMuted ? ' -an' : ' -af volume=${gain.toStringAsFixed(2)}';
 
-        final cmd =
-            '-y -ss $ssSec -t $durSec -i ${_escapeFfArg(seg.file.path)} -vf ${_escapeFfArg(vf)} -r $_selectedExportFps$audioArg -c:v libx264 -preset ultrafast -crf 24 ${_escapeFfArg(partPath)}';
+        String cmd;
+        if (seg.isBlank || seg.file == null) {
+          cmd =
+              '-y -f lavfi -i color=c=black:s=${w}x${h}:r=$_selectedExportFps:d=$durSec -c:v libx264 -preset ultrafast -crf 24 ${_escapeFfArg(partPath)}';
+        } else {
+          final ssSec = (seg.startMs / 1000.0).toStringAsFixed(2);
+          final segMuted = seg.isMuted || _volumePercent <= 0.0;
+          final gain = (_volumePercent / 100.0).clamp(0.0, 2.0);
+          final vf = _buildFfFilterChain(isReversed: seg.isReversed);
+          final audioArg = segMuted
+              ? ' -an'
+              : (seg.isReversed
+                  ? ' -af areverse,volume=${gain.toStringAsFixed(2)}'
+                  : ' -af volume=${gain.toStringAsFixed(2)}');
+          cmd =
+              '-y -ss $ssSec -t $durSec -i ${_escapeFfArg(seg.file!.path)} -vf ${_escapeFfArg(vf)} -r $_selectedExportFps$audioArg -c:v libx264 -preset ultrafast -crf 24 ${_escapeFfArg(partPath)}';
+        }
+
         final session = await FFmpegKit.execute(cmd);
         final rc = await session.getReturnCode();
         if (ReturnCode.isSuccess(rc) && File(partPath).existsSync()) {
@@ -2225,9 +2296,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final isPlaying = _isPlayingUi || _isAudioPlaying;
     final bg = _backgrounds[_selectedBgIndex.clamp(0, _backgrounds.length - 1)];
     final filter = _filters[_selectedFilterIndex.clamp(0, _filters.length - 1)];
+    final seg = _currentSegment;
 
     Widget mediaWidget;
-    if (_controller != null && _controller!.value.isInitialized) {
+    if (seg != null && seg.isBlank) {
+      mediaWidget = Container(color: Colors.black);
+    } else if (_controller != null && _controller!.value.isInitialized) {
       final w = _controller!.value.size.width > 0
           ? _controller!.value.size.width
           : 1080.0;
@@ -2240,12 +2314,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ? FittedBox(fit: BoxFit.contain, child: vp)
           : SizedBox.expand(child: FittedBox(fit: BoxFit.cover, child: vp));
 
-      final flipMatrix = Matrix4.identity()
-        ..scale(
-          _flipHorizontal ? -1.0 : 1.0,
-          _flipVertical ? -1.0 : 1.0,
-          1.0,
-        );
+      final flipMatrix = Matrix4.diagonal3Values(
+        _flipHorizontal ? -1.0 : 1.0,
+        _flipVertical ? -1.0 : 1.0,
+        1.0,
+      );
       vp = Transform(
         alignment: Alignment.center,
         transform: flipMatrix,
@@ -2253,9 +2326,14 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       mediaWidget = RotatedBox(quarterTurns: _quarterTurns, child: vp);
     } else {
-      final seg = _currentSegment;
-      final firstFrame =
-          seg != null ? _instantFirstFrameCache[seg.file.path] : null;
+      final firstFrame = (seg != null && seg.file != null)
+          ? (_instantFirstFrameCache[seg.file!.path] ??
+              (seg.file!.path.toLowerCase().endsWith('.jpg') ||
+                      seg.file!.path.toLowerCase().endsWith('.jpeg') ||
+                      seg.file!.path.toLowerCase().endsWith('.png')
+                  ? seg.file
+                  : null))
+          : null;
       mediaWidget = (firstFrame != null && firstFrame.existsSync())
           ? Image.file(firstFrame, fit: BoxFit.contain, gaplessPlayback: true)
           : const Center(
@@ -3285,11 +3363,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSegmentFrameStrip(_ClipSegment seg, double width,
       {bool blurred = false}) {
-    final List<File>? thumbs = _clipThumbnailsCache[seg.file.path];
-    final firstFrame = _instantFirstFrameCache[seg.file.path];
+    if (seg.isBlank || seg.file == null) {
+      return Container(
+        color: const Color(0xFF141720),
+        alignment: Alignment.center,
+        child: const Text(
+          'BLANK',
+          style: TextStyle(
+              color: Colors.white54, fontSize: 9, fontWeight: FontWeight.bold),
+        ),
+      );
+    }
+
+    final List<File>? thumbs = _clipThumbnailsCache[seg.file!.path];
+    final firstFrame = _instantFirstFrameCache[seg.file!.path];
     if ((thumbs == null || thumbs.isEmpty) && firstFrame == null) {
-      unawaited(_extractFirstFrameInstant(seg.file));
-      unawaited(_extractClipThumbnailsIfNeeded(seg.file));
+      unawaited(_extractFirstFrameInstant(seg.file!));
+      unawaited(_extractClipThumbnailsIfNeeded(seg.file!));
     }
 
     final int tileCount = math.max(1, math.min(18, (width / 56.0).ceil()));
@@ -3300,7 +3390,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ? thumbs[tIdx % thumbs.length]
             : (firstFrame != null && firstFrame.existsSync()
                 ? firstFrame
-                : null);
+                : seg.file);
         return Expanded(
           child: tileFile != null && tileFile.existsSync()
               ? Image.file(tileFile, fit: BoxFit.cover, gaplessPlayback: true)
@@ -3373,72 +3463,48 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildMuteClipButton({required bool visible}) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeInOutCubic,
-      width: visible ? 50 : 0,
-      alignment: Alignment.centerLeft,
-      child: ClipRect(
-        child: OverflowBox(
-          minWidth: 0,
-          maxWidth: 50,
-          alignment: Alignment.centerLeft,
-          child: IgnorePointer(
-            ignoring: !visible,
-            child: AnimatedSlide(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeInOutCubic,
-              offset: visible ? Offset.zero : const Offset(-1.0, 0.0),
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 160),
-                opacity: visible ? 1.0 : 0.0,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: GestureDetector(
-                    onTap: _toggleMuteCurrentClip,
-                    child: Container(
-                      width: 44,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: _isCurrentClipMuted
-                            ? Colors.amber.withValues(alpha: 0.16)
-                            : const Color(0xFF161922),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: _isCurrentClipMuted
-                              ? Colors.amber.withValues(alpha: 0.6)
-                              : Colors.white12,
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            _isCurrentClipMuted
-                                ? Icons.volume_off
-                                : Icons.volume_up,
-                            color: _isCurrentClipMuted
-                                ? Colors.amber
-                                : Colors.white70,
-                            size: 15,
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            'Mute Clip',
-                            maxLines: 1,
-                            overflow: TextOverflow.clip,
-                            style: TextStyle(
-                              color: _isCurrentClipMuted
-                                  ? Colors.amber
-                                  : Colors.white70,
-                              fontSize: 8,
-                            ),
-                          ),
-                        ],
-                      ),
+    return SizedBox(
+      width: 50,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 150),
+        opacity: visible ? 1.0 : 0.25,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: GestureDetector(
+            onTap: _toggleMuteCurrentClip,
+            child: Container(
+              width: 44,
+              height: 40,
+              decoration: BoxDecoration(
+                color: _isCurrentClipMuted
+                    ? Colors.amber.withValues(alpha: 0.16)
+                    : const Color(0xFF161922),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: _isCurrentClipMuted
+                      ? Colors.amber.withValues(alpha: 0.6)
+                      : Colors.white12,
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    _isCurrentClipMuted ? Icons.volume_off : Icons.volume_up,
+                    color: _isCurrentClipMuted ? Colors.amber : Colors.white70,
+                    size: 15,
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    'Mute Clip',
+                    maxLines: 1,
+                    overflow: TextOverflow.clip,
+                    style: TextStyle(
+                      color: _isCurrentClipMuted ? Colors.amber : Colors.white70,
+                      fontSize: 8,
                     ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
@@ -3911,7 +3977,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     img = Transform(
       alignment: Alignment.center,
-      transform: Matrix4.identity()..scale(_photoFlipH ? -1.0 : 1.0, 1.0, 1.0),
+      transform: Matrix4.diagonal3Values(_photoFlipH ? -1.0 : 1.0, 1.0, 1.0),
       child: RotatedBox(quarterTurns: _photoQuarterTurns, child: img),
     );
 
@@ -4097,7 +4163,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 14),
             _HubCard(
               title: 'Video Edit',
-              subtitle: 'Simple Timeline, Audio Track & Export',
+              subtitle: 'InShot-style Picker, Timeline, Audio & Export',
               icon: Icons.video_call,
               color: Colors.amber,
               onTap: _addVideoClip,
@@ -4136,6 +4202,264 @@ class _HomeScreenState extends State<HomeScreen> {
       case _StudioMode.collage:
         return _buildCollageView();
     }
+  }
+}
+
+class _PickedMediaItem {
+  final File? file;
+  final bool isVideo;
+  final bool isBlank;
+
+  const _PickedMediaItem({
+    this.file,
+    this.isVideo = true,
+    this.isBlank = false,
+  });
+}
+
+class _ZapCutMediaPickerSheet extends StatefulWidget {
+  final Future<_PickedMediaItem?> Function() onPickVideoFromGallery;
+  final Future<_PickedMediaItem?> Function() onPickImageFromGallery;
+
+  const _ZapCutMediaPickerSheet({
+    required this.onPickVideoFromGallery,
+    required this.onPickImageFromGallery,
+  });
+
+  @override
+  State<_ZapCutMediaPickerSheet> createState() => _ZapCutMediaPickerSheetState();
+}
+
+class _ZapCutMediaPickerSheetState extends State<_ZapCutMediaPickerSheet> {
+  String _filter = 'ALL';
+  final List<_PickedMediaItem> _tray = [];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.78,
+      padding: const EdgeInsets.all(14),
+      decoration: const BoxDecoration(
+        color: Color(0xFF141519),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Text(
+                'RECENTS',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, color: Colors.white70),
+              ),
+            ],
+          ),
+          Row(
+            children: ['ALL', 'VIDEO', 'PHOTO'].map((tab) {
+              final sel = _filter == tab;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(tab, style: const TextStyle(fontSize: 11.5)),
+                  selected: sel,
+                  selectedColor: Colors.amber,
+                  backgroundColor: const Color(0xFF22252F),
+                  labelStyle: TextStyle(
+                    color: sel ? Colors.black : Colors.white70,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  onSelected: (_) => setState(() => _filter = tab),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: GridView.count(
+              crossAxisCount: 3,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              children: [
+                InkWell(
+                  onTap: () => setState(
+                      () => _tray.add(const _PickedMediaItem(isBlank: true))),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF202430),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.crop_portrait,
+                            color: Colors.white, size: 28),
+                        SizedBox(height: 4),
+                        Text('Blank',
+                            style:
+                                TextStyle(color: Colors.white, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_filter == 'ALL' || _filter == 'VIDEO')
+                  InkWell(
+                    onTap: () async {
+                      final item = await widget.onPickVideoFromGallery();
+                      if (item != null && mounted) {
+                        setState(() => _tray.add(item));
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1D283A),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                            color: Colors.amber.withValues(alpha: 0.5)),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.video_library,
+                              color: Colors.amber, size: 28),
+                          SizedBox(height: 4),
+                          Text('Pick Video',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (_filter == 'ALL' || _filter == 'PHOTO')
+                  InkWell(
+                    onTap: () async {
+                      final item = await widget.onPickImageFromGallery();
+                      if (item != null && mounted) {
+                        setState(() => _tray.add(item));
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1B3038),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                            color: Colors.cyanAccent.withValues(alpha: 0.5)),
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.add_photo_alternate,
+                              color: Colors.cyanAccent, size: 28),
+                          SizedBox(height: 4),
+                          Text('Pick Photo',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.only(top: 10),
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: Colors.white12)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 54,
+                    child: _tray.isEmpty
+                        ? const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Select clips or Blank to add to timeline',
+                              style: TextStyle(
+                                  color: Colors.white54, fontSize: 12),
+                            ),
+                          )
+                        : ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: _tray.length,
+                            itemBuilder: (ctx, i) {
+                              final item = _tray[i];
+                              return Container(
+                                width: 54,
+                                margin: const EdgeInsets.only(right: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF22252F),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: Colors.amber),
+                                ),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Center(
+                                      child: Icon(
+                                        item.isBlank
+                                            ? Icons.crop_portrait
+                                            : (item.isVideo
+                                                ? Icons.videocam
+                                                : Icons.image),
+                                        color: Colors.white70,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 1,
+                                      right: 1,
+                                      child: GestureDetector(
+                                        onTap: () =>
+                                            setState(() => _tray.removeAt(i)),
+                                        child: Container(
+                                          decoration: const BoxDecoration(
+                                            color: Colors.black87,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(Icons.close,
+                                              color: Colors.white, size: 13),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FloatingActionButton.small(
+                  backgroundColor: Colors.amber,
+                  foregroundColor: Colors.black,
+                  onPressed: _tray.isEmpty
+                      ? null
+                      : () => Navigator.pop(context, _tray),
+                  child: const Icon(Icons.check),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -4210,11 +4534,21 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
         sourceList = _myMusicSongs;
       }
     } else if (_activeTab == 'Hindi Song') {
-      sourceList = widget.hindiSongs;
+      sourceList = widget.hindiSongs
+          .where((t) =>
+              _moodFilter == 'Hot' ||
+              t.artist.toLowerCase().contains(_moodFilter.toLowerCase()))
+          .toList();
+      if (sourceList.isEmpty) sourceList = widget.hindiSongs;
     } else if (_activeTab == 'Effects') {
       sourceList = widget.effectsSongs;
     } else {
-      sourceList = widget.featuredSongs;
+      sourceList = widget.featuredSongs
+          .where((t) =>
+              _moodFilter == 'Hot' ||
+              t.artist.toLowerCase().contains(_moodFilter.toLowerCase()))
+          .toList();
+      if (sourceList.isEmpty) sourceList = widget.featuredSongs;
     }
 
     final q = _query.trim().toLowerCase();
