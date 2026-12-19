@@ -1588,7 +1588,7 @@ class _HomeScreenState extends State<HomeScreen> {
             .clamp(0.0, _totalTimelineMs)
             .toDouble();
 
-    if ((currentGlobal - _cursorMs).abs() >= 40.0) {
+    if ((currentGlobal - _cursorMs).abs() >= 16.0) {
       setState(() => _cursorMs = currentGlobal);
     }
   }
@@ -1741,6 +1741,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedSegmentIndex = insertIndex;
         _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
         _showToolDrawer = false;
+        _isPlayingUi = false;
         _isAudioPlaying = false;
         _playingTrackId = null;
       });
@@ -1750,8 +1751,13 @@ class _HomeScreenState extends State<HomeScreen> {
           firstSeg.file != null &&
           firstSeg.file!.path.toLowerCase().endsWith('.mp4')) {
         await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
-        await _controller?.play();
-        if (mounted) setState(() => _isPlayingUi = true);
+        await _controller?.pause();
+        if (mounted) {
+          setState(() {
+            _isPlayingUi = false;
+            _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
+          });
+        }
       }
     } catch (e) {
       if (!mounted) return;
@@ -1924,7 +1930,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     _isDraggingTimeline = false;
     _isPlayingUi = false;
-    _hideMuteAfterNaturalEnd = false;
     setState(() {
       _cursorMs = clamped;
       if (selectSegment) _selectedSegmentIndex = loc.index;
@@ -3470,12 +3475,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildMuteClipTile() {
     return SizedBox(
-      width: 44,
-      height: 54,
+      width: 50,
+      height: 56,
       child: GestureDetector(
         onTap: _toggleMuteCurrentClip,
         child: Container(
-          padding: const EdgeInsets.only(left: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 2),
           decoration: BoxDecoration(
             color: _isCurrentClipMuted
                 ? Colors.amber.withValues(alpha: 0.16)
@@ -3488,7 +3493,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Icon(
                 _isCurrentClipMuted ? Icons.volume_off : Icons.volume_up,
                 color: _isCurrentClipMuted ? Colors.amber : Colors.white,
-                size: 18,
+                size: 19,
               ),
               const SizedBox(height: 2),
               Text(
@@ -3512,8 +3517,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
-      width: showMuteClip ? 86 : 42,
-      height: 54,
+      width: showMuteClip ? 94 : 42,
+      height: 56,
       child: Stack(
         alignment: Alignment.centerLeft,
         clipBehavior: Clip.hardEdge,
@@ -3521,7 +3526,7 @@ class _HomeScreenState extends State<HomeScreen> {
           AnimatedPositioned(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
-            left: showMuteClip ? 42 : 0,
+            left: showMuteClip ? 44 : 0,
             top: 0,
             bottom: 0,
             child: IgnorePointer(
@@ -3689,7 +3694,7 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               _buildRedPlusAndMuteUnderlay(showMuteClip: showMuteClip),
-              const SizedBox(width: 1),
+              const SizedBox(width: 6),
               Expanded(
                 child: _segments.isEmpty
                     ? Container(
@@ -3719,7 +3724,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onHorizontalDragStart: (_) {
-                                _hideMuteAfterNaturalEnd = false;
                                 setState(() {
                                   _isDraggingTimeline = true;
                                   _isPlayingUi = false;
@@ -3732,6 +3736,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               },
                               onHorizontalDragUpdate: (details) {
                                 if (totalMs <= 0) return;
+                                if (details.delta.dx.abs() > 2.0) {
+                                  _hideMuteAfterNaturalEnd = false;
+                                }
                                 final deltaMs =
                                     (-details.delta.dx / pxPerSec) *
                                         1000.0 *
