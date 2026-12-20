@@ -3768,73 +3768,52 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   top: 4,
                                                   child: _buildMuteClipTile(),
                                                 ),
-                                              Positioned(
-                                                left: trackLeft,
-                                                top: 1,
-                                                bottom: 1,
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    SizedBox(
-                                                      height: 43,
-                                                      child: Row(
-                                                        children: List.generate(
-                                                          _segments.length,
-                                                          (i) {
-                                                            final seg =
-                                                                _segments[i];
-                                                            final w = math.max(
-                                                              20.0,
-                                                              (seg.durationMs /
-                                                                      1000.0) *
-                                                                  pxPerSec,
-                                                            );
-                                                            final isSelected = i ==
-                                                                _selectedSegmentIndex;
-                                                            return GestureDetector(
-                                                              onTap: () =>
-                                                                  _selectSegmentAtIndex(
-                                                                      i),
-                                                              child: Container(
-                                                                width: w,
-                                                                decoration:
-                                                                    BoxDecoration(
-                                                                  color: const Color(
-                                                                      0xFF1E222D),
-                                                                  border: Border
-                                                                      .all(
-                                                                    color: isSelected
-                                                                        ? Colors
-                                                                            .white
-                                                                        : Colors
-                                                                            .white24,
-                                                                    width:
-                                                                        isSelected
-                                                                            ? 1.5
-                                                                            : 0.8,
-                                                                  ),
-                                                                ),
-                                                                child:
-                                                                    _buildSegmentFrameStrip(
-                                                                        seg, w),
-                                                            ),
-                                                          );
-                                                        },
-                                                      ),
-                                                    ),
-                                                    _buildRulerScrubBarAndTicks(
-                                                      clipsWidth,
-                                                      pxPerSec,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
+                                                              Positioned(
+                  left: trackLeft,
+                  top: 1,
+                  bottom: 1,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: 43,
+                        child: Row(
+                          children: List.generate(
+                            _segments.length,
+                            (i) {
+                              final seg = _segments[i];
+                              final w = math.max(
+                                20.0,
+                                (seg.durationMs / 1000.0) * pxPerSec,
+                              );
+                              final isSelected = i == _selectedSegmentIndex;
+                              return GestureDetector(
+                                onTap: () => _selectSegmentAtIndex(i),
+                                child: Container(
+                                  width: w,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF1E222D),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? Colors.white
+                                          : Colors.white24,
+                                      width: isSelected ? 1.5 : 0.8,
                                     ),
+                                  ),
+                                  child: _buildSegmentFrameStrip(seg, w),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      _buildRulerScrubBarAndTicks(
+                        clipsWidth,
+                        pxPerSec,
+                      ),
+                    ],
+                  ),
+                ),
                                     Positioned(
                                       left: (halfWidth - 1.25).toDouble(),
                                       top: 0,
