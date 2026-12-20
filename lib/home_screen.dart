@@ -3660,7 +3660,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
     final bool isPaused =
         !_isDraggingTimeline && !_isPlayingUi && !_isAudioPlaying;
-    final bool showMuteClip = isPaused && !_hideMuteAfterNaturalEnd;
+    final bool showMuteClip =
+        isPaused && !_hideMuteAfterNaturalEnd && clampedCursor <= 150.0;
 
     const double pxPerSec = 46.0;
     const double muteWidth = 52.0;
@@ -3816,10 +3817,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                                                 child:
                                                                     _buildSegmentFrameStrip(
                                                                         seg, w),
-                                                              ),
-                                                            );
-                                                          },
-                                                        ),
+                                                            ),
+                                                          );
+                                                        },
                                                       ),
                                                     ),
                                                     _buildRulerScrubBarAndTicks(
