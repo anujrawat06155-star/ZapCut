@@ -461,6 +461,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showCenterPlayIndicator = false;
   String _lastActionBanner = '';
 
+  Timer? _bannerTimer;
+  Timer? _centerPlayTimer;
+  Timer? _scrubSeekDebounce;
+
   final Map<String, File> _instantFirstFrameCache = {};
   final Set<String> _extractingFirstFramePaths = {};
   final Map<String, List<File>> _clipThumbnailsCache = {};
@@ -769,8 +773,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showStatusBanner(String msg) {
+    _bannerTimer?.cancel();
     setState(() => _lastActionBanner = msg);
-    Timer(const Duration(seconds: 2), () {
+    _bannerTimer = Timer(const Duration(seconds: 2), () {
       if (mounted && _lastActionBanner == msg) {
         setState(() => _lastActionBanner = '');
       }
@@ -1373,7 +1378,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final tempDir = await getTemporaryDirectory();
       final outPath = '${tempDir.path}/zc_f1_${key.hashCode.abs()}.jpg';
       final cmd =
-          '-y -i ${_escapeFfArg(key)} -vframes 1 -vf "scale=88:104:force_original_aspect_ratio=increase,crop=88:104" -q:v 8 ${_escapeFfArg(outPath)}';
+          '-y -i ${_escapeFfArg(key)} -vframes 1 -vf "scale=120:140:force_original_aspect_ratio=increase,crop=120:140" -q:v 7 ${_escapeFfArg(outPath)}';
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       final outFile = File(outPath);
@@ -1441,8 +1446,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _flashPlayIndicator() {
+    _centerPlayTimer?.cancel();
     setState(() => _showCenterPlayIndicator = true);
-    Timer(const Duration(milliseconds: 450), () {
+    _centerPlayTimer = Timer(const Duration(milliseconds: 450), () {
       if (mounted) {
         setState(() => _showCenterPlayIndicator = false);
       }
@@ -1483,9 +1489,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _formatRulerSec(double ms) {
-    final sec = (ms / 1000).clamp(0, 359999);
-    final mins = (sec ~/ 60).toString().padLeft(2, '0');
-    final secs = (sec % 60).floor().toString().padLeft(2, '0');
+    final totalSec = (ms / 1000).clamp(0, 359999).floor();
+    final mins = (totalSec ~/ 60).toString().padLeft(2, '0');
+    final secs = (totalSec % 60).toString().padLeft(2, '0');
     return '$mins:$secs';
   }
 
@@ -1709,19 +1715,14 @@ class _HomeScreenState extends State<HomeScreen> {
         if (item.file == null || !await item.file!.exists()) continue;
 
         if (item.isVideo) {
-          final tempCtrl = VideoPlayerController.file(item.file!);
-          await tempCtrl.initialize();
-          final realDurMs = tempCtrl.value.duration.inMilliseconds
-              .clamp(1000, 3600000)
-              .toDouble();
-          await tempCtrl.dispose();
+          // Instant placeholder duration + immediate thumbnail extraction
           newSegments.add(
             _ClipSegment(
               id: 'seg_${DateTime.now().microsecondsSinceEpoch}_${newSegments.length}',
               file: item.file!,
-              sourceDurationMs: realDurMs,
+              sourceDurationMs: 15000.0,
               startMs: 0.0,
-              endMs: realDurMs,
+              endMs: 15000.0,
             ),
           );
           unawaited(_extractFirstFrameInstant(item.file!));
@@ -1750,6 +1751,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ? 0
           : (_selectedSegmentIndex.clamp(0, _segments.length - 1) + 1);
 
+      // Open editor & timeline immediately without blocking on controller init
       setState(() {
         _mode = _StudioMode.video;
         _isInAudioMode = false;
@@ -1763,19 +1765,42 @@ class _HomeScreenState extends State<HomeScreen> {
         _playingTrackId = null;
       });
 
-      final firstSeg = _segments[insertIndex];
-      if (!firstSeg.isBlank &&
-          firstSeg.file != null &&
-          firstSeg.file!.path.toLowerCase().endsWith('.mp4')) {
-        await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
-        await _controller?.pause();
-        if (mounted) {
-          setState(() {
-            _isPlayingUi = false;
-            _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
-          });
+      // Hydrate exact video durations & player in background
+      unawaited(() async {
+        for (int i = 0; i < newSegments.length; i++) {
+          final seg = newSegments[i];
+          if (seg.isBlank || seg.file == null) continue;
+          final lower = seg.file!.path.toLowerCase();
+          if (lower.endsWith('.jpg') ||
+              lower.endsWith('.jpeg') ||
+              lower.endsWith('.png')) {
+            continue;
+          }
+          try {
+            final tempCtrl = VideoPlayerController.file(seg.file!);
+            await tempCtrl.initialize();
+            final realDurMs = tempCtrl.value.duration.inMilliseconds
+                .clamp(1000, 3600000)
+                .toDouble();
+            await tempCtrl.dispose();
+            if (!mounted) return;
+            final segIndex = _segments.indexWhere((s) => s.id == seg.id);
+            if (segIndex != -1) {
+              setState(() {
+                _segments[segIndex].sourceDurationMs = realDurMs;
+                _segments[segIndex].startMs = 0.0;
+                _segments[segIndex].endMs = realDurMs;
+              });
+            }
+          } catch (_) {}
         }
-      }
+        if (!mounted) return;
+        final firstSeg = _segments[insertIndex];
+        if (!firstSeg.isBlank && firstSeg.file != null) {
+          await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
+          await _controller?.pause();
+        }
+      }());
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1909,7 +1934,8 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _previewCursorDuringDrag(double globalMs) {
+  // Fast InShot-like drag: updates cursor immediately & throttles native seek
+  void _previewCursorDuringDragFast(double globalMs) {
     if (_segments.isEmpty) return;
     if (_controller?.value.isPlaying ?? false) {
       unawaited(_controller?.pause());
@@ -1927,19 +1953,25 @@ class _HomeScreenState extends State<HomeScreen> {
       _isAudioPlaying = false;
     });
 
+    _scrubSeekDebounce?.cancel();
     if (!seg.isBlank && seg.file != null) {
-      if (_loadedFilePath == seg.file!.path &&
-          _controller != null &&
-          _controller!.value.isInitialized) {
-        _pumpSeekQueue(loc.localMs);
-      } else {
-        unawaited(_ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs));
-      }
+      _scrubSeekDebounce = Timer(const Duration(milliseconds: 90), () {
+        if (!mounted || !_isDraggingTimeline) return;
+        if (_loadedFilePath == seg.file!.path &&
+            _controller != null &&
+            _controller!.value.isInitialized) {
+          _pumpSeekQueue(loc.localMs);
+        } else {
+          unawaited(
+              _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs));
+        }
+      });
     }
   }
 
   Future<void> _commitSeekToCursor(double globalMs,
       {bool selectSegment = false}) async {
+    _scrubSeekDebounce?.cancel();
     if (_segments.isEmpty) return;
     final clamped = globalMs.clamp(0.0, _totalTimelineMs).toDouble();
     final loc = _locateAtTimeline(clamped);
@@ -2317,6 +2349,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _bannerTimer?.cancel();
+    _centerPlayTimer?.cancel();
+    _scrubSeekDebounce?.cancel();
     _textOverlayController.dispose();
     _controller?.removeListener(_onPlayerTick);
     _controller?.dispose();
@@ -3422,11 +3457,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ? thumbs[tIdx % thumbs.length]
             : (firstFrame != null && firstFrame.existsSync()
                 ? firstFrame
-                : seg.file);
+                : null);
         return Expanded(
-          child: tileFile != null && tileFile.existsSync()
+          child: tileFile != null
               ? Image.file(tileFile, fit: BoxFit.cover, gaplessPlayback: true)
-              : Container(color: const Color(0xFF232836)),
+              : Container(
+                  color: const Color(0xFF232836),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.movie, color: Colors.white38, size: 16),
+                ),
         );
       }),
     );
@@ -3675,7 +3714,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final bool showMuteClip =
         !isPlaying && !_isDraggingTimeline && !_hideMuteAfterNaturalEnd;
 
-    const double pxPerSec = 46.0;
+    const double pxPerSec = 30.0;
     final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
     final bool showAudioStrip = _addedAudioTracks.isNotEmpty;
     final double stripHeight = showAudioStrip ? 92.0 : 64.0;
@@ -3742,11 +3781,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                 if (details.delta.dx > 1.5) {
                                   _hideMuteAfterNaturalEnd = false;
                                 }
-                                final deltaMs =
-                                    (-details.delta.dx / pxPerSec) *
-                                        1000.0 *
-                                        1.35;
-                                _previewCursorDuringDrag(_cursorMs + deltaMs);
+                                final speedBoost =
+                                    details.delta.dx.abs() > 12 ? 4.2 : 2.6;
+                                final deltaMs = (-details.delta.dx / pxPerSec) *
+                                    1000.0 *
+                                    speedBoost;
+                                _previewCursorDuringDragFast(_cursorMs + deltaMs);
                               },
                               onHorizontalDragEnd: (_) async {
                                 await _commitSeekToCursor(
@@ -3755,6 +3795,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 );
                               },
                               onHorizontalDragCancel: () {
+                                _scrubSeekDebounce?.cancel();
                                 setState(() {
                                   _isDraggingTimeline = false;
                                   _isPlayingUi = false;
