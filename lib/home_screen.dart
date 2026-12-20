@@ -1378,7 +1378,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final tempDir = await getTemporaryDirectory();
       final outPath = '${tempDir.path}/zc_f1_${key.hashCode.abs()}.jpg';
       final cmd =
-          '-y -i ${_escapeFfArg(key)} -vframes 1 -vf "scale=120:140:force_original_aspect_ratio=increase,crop=120:140" -q:v 7 ${_escapeFfArg(outPath)}';
+          '-y -noaccurate_seek -ss 0 -i ${_escapeFfArg(key)} -frames:v 1 -vf "scale=96:112:force_original_aspect_ratio=increase,crop=96:112" -q:v 8 ${_escapeFfArg(outPath)}';
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       final outFile = File(outPath);
@@ -1616,11 +1616,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  // Seamless auto-advance across clips without stopping playback
   void _advanceToNextSegmentOrStop(int currentIdx) {
     if (_isAdvancingSegment) return;
     _isAdvancingSegment = true;
 
-    final wasPlaying = _controller?.value.isPlaying ?? false;
+    final bool wasPlaying =
+        _isPlayingUi || (_controller?.value.isPlaying ?? false);
+
     if (currentIdx + 1 < _segments.length) {
       final nextIdx = currentIdx + 1;
       final nextSeg = _segments[nextIdx];
@@ -1632,26 +1635,53 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _selectedSegmentIndex = nextIdx;
         _cursorMs = nextStartGlobal;
+        _hideMuteAfterNaturalEnd = false;
+        _isPlayingUi = wasPlaying;
       });
 
-      if (!nextSeg.isBlank &&
-          nextSeg.file != null &&
-          _loadedFilePath == nextSeg.file!.path &&
+      if (nextSeg.isBlank || nextSeg.file == null) {
+        if (wasPlaying) {
+          unawaited(_syncAudioWithTimeline(shouldPlay: true));
+        }
+        _isAdvancingSegment = false;
+        return;
+      }
+
+      if (_loadedFilePath == nextSeg.file!.path &&
           _controller != null &&
           _controller!.value.isInitialized) {
-        unawaited(_controller!.setVolume(gain));
-        unawaited(_controller!.setPlaybackSpeed(_effectiveSpeed()));
-        if (wasPlaying && mounted) unawaited(_controller?.play());
-        _isAdvancingSegment = false;
-      } else if (!nextSeg.isBlank && nextSeg.file != null) {
-        _ensureControllerForSegment(nextIdx,
-                seekLocalMs: nextSeg.startMs, shouldSeek: false)
-            .then((_) {
-          if (wasPlaying && mounted) unawaited(_controller?.play());
-          _isAdvancingSegment = false;
-        });
+        unawaited(() async {
+          try {
+            await _controller!.setVolume(gain);
+            await _controller!.setPlaybackSpeed(_effectiveSpeed());
+            await _controller!
+                .seekTo(Duration(milliseconds: nextSeg.startMs.round()));
+            if (wasPlaying && mounted) {
+              await _controller!.play();
+              await _syncAudioWithTimeline(shouldPlay: true);
+            }
+          } finally {
+            _isAdvancingSegment = false;
+          }
+        }());
       } else {
-        _isAdvancingSegment = false;
+        unawaited(() async {
+          try {
+            await _ensureControllerForSegment(
+              nextIdx,
+              seekLocalMs: nextSeg.startMs,
+              shouldSeek: true,
+            );
+            if (wasPlaying && mounted && _controller != null) {
+              await _controller!.setVolume(gain);
+              await _controller!.setPlaybackSpeed(_effectiveSpeed());
+              await _controller!.play();
+              await _syncAudioWithTimeline(shouldPlay: true);
+            }
+          } finally {
+            _isAdvancingSegment = false;
+          }
+        }());
       }
     } else {
       unawaited(_controller?.pause());
@@ -1715,7 +1745,6 @@ class _HomeScreenState extends State<HomeScreen> {
         if (item.file == null || !await item.file!.exists()) continue;
 
         if (item.isVideo) {
-          // Instant placeholder duration + immediate thumbnail extraction
           newSegments.add(
             _ClipSegment(
               id: 'seg_${DateTime.now().microsecondsSinceEpoch}_${newSegments.length}',
@@ -1751,7 +1780,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ? 0
           : (_selectedSegmentIndex.clamp(0, _segments.length - 1) + 1);
 
-      // Open editor & timeline immediately without blocking on controller init
+      // Pause stays active when adding a new clip
       setState(() {
         _mode = _StudioMode.video;
         _isInAudioMode = false;
@@ -1765,7 +1794,6 @@ class _HomeScreenState extends State<HomeScreen> {
         _playingTrackId = null;
       });
 
-      // Hydrate exact video durations & player in background
       unawaited(() async {
         for (int i = 0; i < newSegments.length; i++) {
           final seg = newSegments[i];
@@ -1934,7 +1962,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  // Fast InShot-like drag: updates cursor immediately & throttles native seek
   void _previewCursorDuringDragFast(double globalMs) {
     if (_segments.isEmpty) return;
     if (_controller?.value.isPlaying ?? false) {
@@ -3450,6 +3477,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final int tileCount = math.max(1, math.min(18, (width / 56.0).ceil()));
+    final bool hasActivePlayer = _loadedFilePath == seg.file!.path &&
+        _controller != null &&
+        _controller!.value.isInitialized;
+
     final strip = Row(
       children: List.generate(tileCount, (tIdx) {
         final hasFullThumbs = thumbs != null && thumbs.isNotEmpty;
@@ -3458,15 +3489,37 @@ class _HomeScreenState extends State<HomeScreen> {
             : (firstFrame != null && firstFrame.existsSync()
                 ? firstFrame
                 : null);
-        return Expanded(
-          child: tileFile != null
-              ? Image.file(tileFile, fit: BoxFit.cover, gaplessPlayback: true)
-              : Container(
-                  color: const Color(0xFF232836),
-                  alignment: Alignment.center,
-                  child: const Icon(Icons.movie, color: Colors.white38, size: 16),
-                ),
-        );
+
+        Widget tile;
+        if (tileFile != null) {
+          tile = Image.file(tileFile, fit: BoxFit.cover, gaplessPlayback: true);
+        } else if (hasActivePlayer && tIdx == 0) {
+          tile = FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: _controller!.value.size.width > 0
+                  ? _controller!.value.size.width
+                  : 160,
+              height: _controller!.value.size.height > 0
+                  ? _controller!.value.size.height
+                  : 90,
+              child: VideoPlayer(_controller!),
+            ),
+          );
+        } else {
+          tile = Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF2A2F3D), Color(0xFF191D26)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: const Icon(Icons.movie, color: Colors.white54, size: 15),
+          );
+        }
+        return Expanded(child: tile);
       }),
     );
 
