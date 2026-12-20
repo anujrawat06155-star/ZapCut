@@ -3654,9 +3654,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final totalMs = _totalTimelineMs;
     final clampedCursor =
         _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
-    final bool isPlaying =
-        !_isDraggingTimeline && !_isPlayingUi && !_isAudioPlaying;
-    final bool showMuteClip = isPaused && !_hideMuteAfterNaturalEnd;
+    final bool isPlaying = _isPlayingUi || _isAudioPlaying;
+    final bool showMuteClip =
+        !isPlaying && !_isDraggingTimeline && !_hideMuteAfterNaturalEnd;
 
     const double pxPerSec = 46.0;
     final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
