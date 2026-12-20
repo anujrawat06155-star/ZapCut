@@ -736,6 +736,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
   _RatioOption _selectedRatio = _allRatios.first;
 
+  Widget _buildZapCutLogo({double size = 24}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.25),
+      child: Image.asset(
+        'ic_launcher.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Icon(
+          Icons.flash_on,
+          color: Colors.amber,
+          size: size,
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -3897,11 +3914,11 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: const Icon(Icons.home_outlined, color: Colors.white),
           onPressed: () => setState(() => _mode = _StudioMode.hub),
         ),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.flash_on, color: Colors.amber, size: 18),
-            SizedBox(width: 4),
-            Text(
+            _buildZapCutLogo(size: 22),
+            const SizedBox(width: 6),
+            const Text(
               'ZapCut',
               style: TextStyle(
                 color: Colors.white,
@@ -4167,11 +4184,11 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF12141A),
         elevation: 0,
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.flash_on, color: Colors.amber),
-            SizedBox(width: 6),
-            Text(
+            _buildZapCutLogo(size: 26),
+            const SizedBox(width: 8),
+            const Text(
               'ZapCut',
               style: TextStyle(
                 color: Colors.white,
