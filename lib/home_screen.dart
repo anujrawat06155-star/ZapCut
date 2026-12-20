@@ -718,7 +718,8 @@ class _HomeScreenState extends State<HomeScreen> {
       label: 'Voice FX',
       icon: Icons.record_voice_over,
     ),
-    _ToolButtonSpec(id: 'Denoise', label: 'Denoise', icon: Icons.noise_control_off),
+    _ToolButtonSpec(
+        id: 'Denoise', label: 'Denoise', icon: Icons.noise_control_off),
     _ToolButtonSpec(id: 'Loop', label: 'Loop', icon: Icons.repeat),
     _ToolButtonSpec(id: 'Move Here', label: 'Move Here', icon: Icons.open_with),
     _ToolButtonSpec(
