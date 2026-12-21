@@ -10,7 +10,6 @@ import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -1703,79 +1702,22 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isPickingVideo) return;
     _isPickingVideo = true;
     try {
-      final pickedItems = await showModalBottomSheet<List<_PickedMediaItem>>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: const Color(0xFF141519),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-        ),
-        builder: (_) => _ZapCutMediaPickerSheet(
-          onPickVideoFromGallery: () async {
-            final XFile? v =
-                await _picker.pickVideo(source: ImageSource.gallery);
-            if (v == null) return null;
-            return _PickedMediaItem(file: File(v.path), isVideo: true);
-          },
-          onPickImageFromGallery: () async {
-            final XFile? p =
-                await _picker.pickImage(source: ImageSource.gallery);
-            if (p == null) return null;
-            return _PickedMediaItem(file: File(p.path), isVideo: false);
-          },
-        ),
+      final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
+      if (picked == null || !mounted) return;
+
+      final file = File(picked.path);
+      if (!await file.exists()) return;
+
+      final newSeg = _ClipSegment(
+        id: 'seg_${DateTime.now().microsecondsSinceEpoch}',
+        file: file,
+        sourceDurationMs: 15000.0,
+        startMs: 0.0,
+        endMs: 15000.0,
       );
 
-      if (pickedItems == null || pickedItems.isEmpty || !mounted) return;
-
-      final List<_ClipSegment> newSegments = [];
-      for (final item in pickedItems) {
-        if (item.isBlank) {
-          newSegments.add(
-            _ClipSegment(
-              id: 'blank_${DateTime.now().microsecondsSinceEpoch}_${newSegments.length}',
-              isBlank: true,
-              sourceDurationMs: 3000.0,
-              startMs: 0.0,
-              endMs: 3000.0,
-              isMuted: true,
-            ),
-          );
-          continue;
-        }
-        if (item.file == null || !await item.file!.exists()) continue;
-
-        final durMs = (item.durationMs ?? (item.isVideo ? 15000.0 : 4000.0))
-            .clamp(1000.0, 3600000.0)
-            .toDouble();
-
-        if (item.isVideo) {
-          newSegments.add(
-            _ClipSegment(
-              id: 'seg_${DateTime.now().microsecondsSinceEpoch}_${newSegments.length}',
-              file: item.file!,
-              sourceDurationMs: durMs,
-              startMs: 0.0,
-              endMs: durMs,
-            ),
-          );
-          unawaited(_extractFirstFrameInstant(item.file!));
-          unawaited(_extractClipThumbnailsIfNeeded(item.file!));
-        } else {
-          newSegments.add(
-            _ClipSegment(
-              id: 'img_${DateTime.now().microsecondsSinceEpoch}_${newSegments.length}',
-              file: item.file!,
-              sourceDurationMs: durMs,
-              startMs: 0.0,
-              endMs: durMs,
-              isMuted: true,
-            ),
-          );
-        }
-      }
-
-      if (newSegments.isEmpty || !mounted) return;
+      unawaited(_extractFirstFrameInstant(file));
+      unawaited(_extractClipThumbnailsIfNeeded(file));
 
       _pushUndoSnapshot();
       await _controller?.pause();
@@ -1790,7 +1732,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _mode = _StudioMode.video;
         _isInAudioMode = false;
         _hideMuteAfterNaturalEnd = false;
-        _segments.insertAll(insertIndex, newSegments);
+        _segments.insert(insertIndex, newSeg);
         _selectedSegmentIndex = insertIndex;
         _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
         _showToolDrawer = false;
@@ -1799,47 +1741,36 @@ class _HomeScreenState extends State<HomeScreen> {
         _playingTrackId = null;
       });
 
-      _showStatusBanner('Added ${newSegments.length} clip(s)');
+      _showStatusBanner('Video added');
 
       unawaited(() async {
-        for (int i = 0; i < newSegments.length; i++) {
-          final seg = newSegments[i];
-          if (seg.isBlank || seg.file == null) continue;
-          final lower = seg.file!.path.toLowerCase();
-          if (lower.endsWith('.jpg') ||
-              lower.endsWith('.jpeg') ||
-              lower.endsWith('.png')) {
-            continue;
+        try {
+          final tempCtrl = VideoPlayerController.file(file);
+          await tempCtrl.initialize();
+          final realDurMs = tempCtrl.value.duration.inMilliseconds
+              .clamp(1000, 3600000)
+              .toDouble();
+          await tempCtrl.dispose();
+          if (!mounted) return;
+
+          final segIndex = _segments.indexWhere((s) => s.id == newSeg.id);
+          if (segIndex != -1) {
+            setState(() {
+              _segments[segIndex].sourceDurationMs = realDurMs;
+              _segments[segIndex].startMs = 0.0;
+              _segments[segIndex].endMs = realDurMs;
+            });
           }
-          try {
-            final tempCtrl = VideoPlayerController.file(seg.file!);
-            await tempCtrl.initialize();
-            final realDurMs = tempCtrl.value.duration.inMilliseconds
-                .clamp(1000, 3600000)
-                .toDouble();
-            await tempCtrl.dispose();
-            if (!mounted) return;
-            final segIndex = _segments.indexWhere((s) => s.id == seg.id);
-            if (segIndex != -1) {
-              setState(() {
-                _segments[segIndex].sourceDurationMs = realDurMs;
-                _segments[segIndex].startMs = 0.0;
-                _segments[segIndex].endMs = realDurMs;
-              });
-            }
-          } catch (_) {}
-        }
+        } catch (_) {}
+
         if (!mounted) return;
-        final firstSeg = _segments[insertIndex];
-        if (!firstSeg.isBlank && firstSeg.file != null) {
-          await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
-          await _controller?.pause();
-        }
+        await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
+        await _controller?.pause();
       }());
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Media add nahi ho paaya: $e')),
+        SnackBar(content: Text('Video add nahi ho paaya: $e')),
       );
     } finally {
       _isPickingVideo = false;
@@ -4306,7 +4237,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'No Ads • No Watermark • 1-Tap Gallery Grid',
+              'No Ads • No Watermark • Direct Gallery',
               style: TextStyle(
                 color: Colors.cyanAccent,
                 fontSize: 12,
@@ -4316,7 +4247,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 14),
             _HubCard(
               title: 'Video',
-              subtitle: 'Instant Gallery Grid, Timeline, Audio & Export',
+              subtitle: 'Direct Gallery Picker, Timeline, Audio & Export',
               icon: Icons.video_call,
               color: Colors.amber,
               onTap: _addVideoClip,
@@ -4355,535 +4286,6 @@ class _HomeScreenState extends State<HomeScreen> {
       case _StudioMode.collage:
         return _buildCollageView();
     }
-  }
-}
-
-class _PickedMediaItem {
-  final File? file;
-  final bool isVideo;
-  final bool isBlank;
-  final double? durationMs;
-
-  const _PickedMediaItem({
-    this.file,
-    this.isVideo = true,
-    this.isBlank = false,
-    this.durationMs,
-  });
-}
-
-class _ZapCutMediaPickerSheet extends StatefulWidget {
-  final Future<_PickedMediaItem?> Function() onPickVideoFromGallery;
-  final Future<_PickedMediaItem?> Function() onPickImageFromGallery;
-
-  const _ZapCutMediaPickerSheet({
-    required this.onPickVideoFromGallery,
-    required this.onPickImageFromGallery,
-  });
-
-  @override
-  State<_ZapCutMediaPickerSheet> createState() => _ZapCutMediaPickerSheetState();
-}
-
-class _ZapCutMediaPickerSheetState extends State<_ZapCutMediaPickerSheet> {
-  static const MethodChannel _mediaChannel = MethodChannel('zapcut/media_store');
-
-  String _filter = 'ALL';
-  bool _loadingGallery = true;
-  List<_PickedMediaItem> _galleryItems = [];
-  final List<_PickedMediaItem> _tray = [];
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_loadDeviceMedia());
-  }
-
-  Future<void> _loadDeviceMedia() async {
-    final List<_PickedMediaItem> loaded = [];
-    try {
-      final raw = await _mediaChannel.invokeMethod<List<dynamic>>(
-        'getRecentMedia',
-        {'limit': 120},
-      );
-      if (raw != null) {
-        for (final entry in raw) {
-          if (entry is! Map) continue;
-          final path = entry['path'] as String?;
-          if (path == null || path.isEmpty) continue;
-          final f = File(path);
-          if (!f.existsSync()) continue;
-          final isVideo = (entry['isVideo'] as bool?) ?? true;
-          final durMs = (entry['durationMs'] as num?)?.toDouble();
-          loaded.add(
-            _PickedMediaItem(
-              file: f,
-              isVideo: isVideo,
-              durationMs: durMs,
-            ),
-          );
-        }
-      }
-    } catch (_) {}
-
-    if (loaded.isEmpty) {
-      loaded.addAll(await _fallbackScanRecentMedia());
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _galleryItems = loaded;
-      _loadingGallery = false;
-    });
-  }
-
-  Future<List<_PickedMediaItem>> _fallbackScanRecentMedia() async {
-    final List<FileSystemEntity> files = [];
-    final dirs = [
-      '/storage/emulated/0/DCIM/Camera',
-      '/storage/emulated/0/Download',
-      '/storage/emulated/0/Movies',
-      '/storage/emulated/0/Pictures',
-    ];
-    for (final p in dirs) {
-      final d = Directory(p);
-      if (!await d.exists()) continue;
-      try {
-        await for (final entity in d.list(followLinks: false)) {
-          if (entity is File) {
-            final lower = entity.path.toLowerCase();
-            if (lower.endsWith('.mp4') ||
-                lower.endsWith('.mov') ||
-                lower.endsWith('.mkv') ||
-                lower.endsWith('.jpg') ||
-                lower.endsWith('.jpeg') ||
-                lower.endsWith('.png')) {
-              files.add(entity);
-            }
-          }
-        }
-      } catch (_) {}
-    }
-
-    final fileEntities = files.whereType<File>().toList()
-      ..sort((a, b) {
-        try {
-          return b.lastModifiedSync().compareTo(a.lastModifiedSync());
-        } catch (_) {
-          return 0;
-        }
-      });
-
-    return fileEntities.take(80).map((f) {
-      final lower = f.path.toLowerCase();
-      final isVideo = lower.endsWith('.mp4') ||
-          lower.endsWith('.mov') ||
-          lower.endsWith('.mkv');
-      return _PickedMediaItem(
-        file: f,
-        isVideo: isVideo,
-        durationMs: isVideo ? 15000.0 : 4000.0,
-      );
-    }).toList();
-  }
-
-  String _formatBadgeDuration(double? ms) {
-    if (ms == null || ms <= 0) return '';
-    final sec = (ms / 1000).floor();
-    final m = (sec ~/ 60).toString();
-    final s = (sec % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
-  int _selectedIndexOf(_PickedMediaItem item) {
-    if (item.isBlank) return -1;
-    return _tray.indexWhere((t) => !t.isBlank && t.file?.path == item.file?.path);
-  }
-
-  void _toggleItem(_PickedMediaItem item) {
-    final existingIdx = _selectedIndexOf(item);
-    setState(() {
-      if (existingIdx != -1) {
-        _tray.removeAt(existingIdx);
-      } else {
-        _tray.add(item);
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final visibleItems = _galleryItems.where((item) {
-      if (_filter == 'VIDEO') return item.isVideo;
-      if (_filter == 'PHOTO') return !item.isVideo;
-      return true;
-    }).toList();
-
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.86,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-      decoration: const BoxDecoration(
-        color: Color(0xFF141519),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 38,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(
-              color: Colors.white24,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-          Row(
-            children: [
-              const Icon(Icons.flash_on, color: Colors.amber, size: 19),
-              const SizedBox(width: 4),
-              const Text(
-                'ZapCut Gallery',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15.5,
-                ),
-              ),
-              const Spacer(),
-              if (_tray.isNotEmpty)
-                TextButton(
-                  onPressed: () => setState(() => _tray.clear()),
-                  child: const Text(
-                    'Clear',
-                    style: TextStyle(color: Colors.amber, fontSize: 12),
-                  ),
-                ),
-              IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, color: Colors.white70),
-              ),
-            ],
-          ),
-          Row(
-            children: ['ALL', 'VIDEO', 'PHOTO'].map((tab) {
-              final sel = _filter == tab;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(tab, style: const TextStyle(fontSize: 11.5)),
-                  selected: sel,
-                  selectedColor: Colors.amber,
-                  backgroundColor: const Color(0xFF22252F),
-                  labelStyle: TextStyle(
-                    color: sel ? Colors.black : Colors.white70,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  onSelected: (_) => setState(() => _filter = tab),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 10),
-          Expanded(
-            child: _loadingGallery
-                ? const Center(
-                    child: CircularProgressIndicator(color: Colors.amber),
-                  )
-                : GridView.builder(
-                    itemCount: visibleItems.length + 3,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      crossAxisSpacing: 6,
-                      mainAxisSpacing: 6,
-                    ),
-                    itemBuilder: (ctx, i) {
-                      if (i == 0) {
-                        return InkWell(
-                          onTap: () => setState(() =>
-                              _tray.add(const _PickedMediaItem(isBlank: true))),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF202430),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.white24),
-                            ),
-                            child: const Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.crop_portrait,
-                                    color: Colors.white, size: 26),
-                                SizedBox(height: 4),
-                                Text('Blank',
-                                    style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600)),
-                              ],
-                            ),
-                          ),
-                        );
-                      }
-                      if (i == 1) {
-                        return InkWell(
-                          onTap: () async {
-                            final item = await widget.onPickVideoFromGallery();
-                            if (item != null && mounted) {
-                              Navigator.pop(context, [item]);
-                            }
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1D283A),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                  color: Colors.amber.withValues(alpha: 0.6)),
-                            ),
-                            child: const Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.video_library,
-                                    color: Colors.amber, size: 26),
-                                SizedBox(height: 4),
-                                Text('Browse Vid',
-                                    style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600)),
-                              ],
-                            ),
-                          ),
-                        );
-                      }
-                      if (i == 2) {
-                        return InkWell(
-                          onTap: () async {
-                            final item = await widget.onPickImageFromGallery();
-                            if (item != null && mounted) {
-                              Navigator.pop(context, [item]);
-                            }
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1B3038),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                  color:
-                                      Colors.cyanAccent.withValues(alpha: 0.6)),
-                            ),
-                            child: const Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.add_photo_alternate,
-                                    color: Colors.cyanAccent, size: 26),
-                                SizedBox(height: 4),
-                                Text('Browse Pic',
-                                    style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600)),
-                              ],
-                            ),
-                          ),
-                        );
-                      }
-
-                      final item = visibleItems[i - 3];
-                      final selIdx = _selectedIndexOf(item);
-                      final isSelected = selIdx != -1;
-                      final durLabel =
-                          item.isVideo ? _formatBadgeDuration(item.durationMs) : '';
-
-                      return GestureDetector(
-                        onTap: () => _toggleItem(item),
-                        onDoubleTap: () => Navigator.pop(context, [item]),
-                        child: Container(
-                          clipBehavior: Clip.hardEdge,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1D2029),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isSelected
-                                  ? Colors.amber
-                                  : Colors.white12,
-                              width: isSelected ? 2.2 : 1.0,
-                            ),
-                          ),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (!item.isVideo && item.file != null)
-                                Image.file(
-                                  item.file!,
-                                  fit: BoxFit.cover,
-                                  cacheWidth: 240,
-                                )
-                              else
-                                Container(
-                                  color: const Color(0xFF232836),
-                                  alignment: Alignment.center,
-                                  child: const Icon(Icons.play_circle_fill,
-                                      color: Colors.white70, size: 30),
-                                ),
-                              if (durLabel.isNotEmpty)
-                                Positioned(
-                                  left: 5,
-                                  bottom: 5,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 5, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.72),
-                                      borderRadius: BorderRadius.circular(5),
-                                    ),
-                                    child: Text(
-                                      durLabel,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              Positioned(
-                                top: 6,
-                                right: 6,
-                                child: Container(
-                                  width: 22,
-                                  height: 22,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? Colors.amber
-                                        : Colors.black.withValues(alpha: 0.45),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? Colors.amber
-                                          : Colors.white70,
-                                      width: 1.4,
-                                    ),
-                                  ),
-                                  child: isSelected
-                                      ? Text(
-                                          '${selIdx + 1}',
-                                          style: const TextStyle(
-                                            color: Colors.black,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w900,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-          Container(
-            padding: const EdgeInsets.only(top: 10),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Colors.white12)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 54,
-                    child: _tray.isEmpty
-                        ? const Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Tap to select • Double-tap for instant add',
-                              style: TextStyle(
-                                  color: Colors.white54, fontSize: 12),
-                            ),
-                          )
-                        : ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: _tray.length,
-                            itemBuilder: (ctx, i) {
-                              final item = _tray[i];
-                              return Container(
-                                width: 54,
-                                margin: const EdgeInsets.only(right: 6),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF22252F),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: Colors.amber),
-                                ),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    Center(
-                                      child: Icon(
-                                        item.isBlank
-                                            ? Icons.crop_portrait
-                                            : (item.isVideo
-                                                ? Icons.videocam
-                                                : Icons.image),
-                                        color: Colors.white70,
-                                        size: 20,
-                                      ),
-                                    ),
-                                    Positioned(
-                                      top: 1,
-                                      right: 1,
-                                      child: GestureDetector(
-                                        onTap: () =>
-                                            setState(() => _tray.removeAt(i)),
-                                        child: Container(
-                                          decoration: const BoxDecoration(
-                                            color: Colors.black87,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: const Icon(Icons.close,
-                                              color: Colors.white, size: 13),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFF3B30),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 11),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: _tray.isEmpty
-                      ? null
-                      : () => Navigator.pop(context, _tray),
-                  icon: const Icon(Icons.check, size: 18),
-                  label: Text(
-                    _tray.isEmpty ? 'Add' : 'Add (${_tray.length})',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
