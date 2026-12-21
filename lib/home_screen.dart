@@ -1616,7 +1616,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // Seamless auto-advance across clips without stopping playback
   void _advanceToNextSegmentOrStop(int currentIdx) {
     if (_isAdvancingSegment) return;
     _isAdvancingSegment = true;
@@ -1698,83 +1697,115 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _addVideoClip() async {
+  Future<void> _addVideoFileToTimeline(File file) async {
+    if (!mounted || !await file.exists()) return;
+
+    final newSeg = _ClipSegment(
+      id: 'seg_${DateTime.now().microsecondsSinceEpoch}',
+      file: file,
+      sourceDurationMs: 15000.0,
+      startMs: 0.0,
+      endMs: 15000.0,
+    );
+
+    unawaited(_extractFirstFrameInstant(file));
+    unawaited(_extractClipThumbnailsIfNeeded(file));
+
+    _pushUndoSnapshot();
+    await _controller?.pause();
+    await _audioPlayer.pause();
+
+    final insertIndex = _segments.isEmpty
+        ? 0
+        : (_selectedSegmentIndex.clamp(0, _segments.length - 1) + 1);
+
+    setState(() {
+      _mode = _StudioMode.video;
+      _isInAudioMode = false;
+      _hideMuteAfterNaturalEnd = false;
+      _segments.insert(insertIndex, newSeg);
+      _selectedSegmentIndex = insertIndex;
+      _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
+      _showToolDrawer = false;
+      _isPlayingUi = false;
+      _isAudioPlaying = false;
+      _playingTrackId = null;
+    });
+
+    _showStatusBanner('Video added');
+
+    unawaited(() async {
+      try {
+        final tempCtrl = VideoPlayerController.file(file);
+        await tempCtrl.initialize();
+        final realDurMs = tempCtrl.value.duration.inMilliseconds
+            .clamp(1000, 3600000)
+            .toDouble();
+        await tempCtrl.dispose();
+        if (!mounted) return;
+
+        final segIndex = _segments.indexWhere((s) => s.id == newSeg.id);
+        if (segIndex != -1) {
+          setState(() {
+            _segments[segIndex].sourceDurationMs = realDurMs;
+            _segments[segIndex].startMs = 0.0;
+            _segments[segIndex].endMs = realDurMs;
+          });
+        }
+      } catch (_) {}
+
+      if (!mounted) return;
+      await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
+      await _controller?.pause();
+      await _audioPlayer.pause();
+      if (mounted) {
+        setState(() {
+          _isPlayingUi = false;
+          _isAudioPlaying = false;
+          _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
+        });
+      }
+    }());
+  }
+
+  Future<void> _openZapCutGalleryPicker({String initialTab = 'VIDEO'}) async {
     if (_isPickingVideo) return;
     _isPickingVideo = true;
     try {
-      final XFile? picked = await _picker.pickVideo(source: ImageSource.gallery);
-      if (picked == null || !mounted) return;
-
-      final file = File(picked.path);
-      if (!await file.exists()) return;
-
-      final newSeg = _ClipSegment(
-        id: 'seg_${DateTime.now().microsecondsSinceEpoch}',
-        file: file,
-        sourceDurationMs: 15000.0,
-        startMs: 0.0,
-        endMs: 15000.0,
+      final result = await showModalBottomSheet<({String type, File file})>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF17161C),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        ),
+        builder: (_) => _ZapCutMediaTabsSheet(
+          initialTab: initialTab,
+          logoWidget: _buildZapCutLogo(size: 16),
+          onPickVideoFallback: () async {
+            final x = await _picker.pickVideo(source: ImageSource.gallery);
+            return x == null ? null : File(x.path);
+          },
+          onPickPhotoFallback: () async {
+            final x = await _picker.pickImage(source: ImageSource.gallery);
+            return x == null ? null : File(x.path);
+          },
+        ),
       );
+      if (result == null || !mounted) return;
 
-      unawaited(_extractFirstFrameInstant(file));
-      unawaited(_extractClipThumbnailsIfNeeded(file));
+      if (result.type == 'photo') {
+        setState(() {
+          _mode = _StudioMode.photo;
+          _photoFile = result.file;
+          _photoBrightness = 0.0;
+          _photoQuarterTurns = 0;
+          _photoFlipH = false;
+        });
+        return;
+      }
 
-      _pushUndoSnapshot();
-      await _controller?.pause();
-      await _audioPlayer.pause();
-
-      final insertIndex = _segments.isEmpty
-          ? 0
-          : (_selectedSegmentIndex.clamp(0, _segments.length - 1) + 1);
-
-      // Pause stays active when adding a new clip
-      setState(() {
-        _mode = _StudioMode.video;
-        _isInAudioMode = false;
-        _hideMuteAfterNaturalEnd = false;
-        _segments.insert(insertIndex, newSeg);
-        _selectedSegmentIndex = insertIndex;
-        _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
-        _showToolDrawer = false;
-        _isPlayingUi = false;
-        _isAudioPlaying = false;
-        _playingTrackId = null;
-      });
-
-      _showStatusBanner('Video added');
-
-      unawaited(() async {
-        try {
-          final tempCtrl = VideoPlayerController.file(file);
-          await tempCtrl.initialize();
-          final realDurMs = tempCtrl.value.duration.inMilliseconds
-              .clamp(1000, 3600000)
-              .toDouble();
-          await tempCtrl.dispose();
-          if (!mounted) return;
-
-          final segIndex = _segments.indexWhere((s) => s.id == newSeg.id);
-          if (segIndex != -1) {
-            setState(() {
-              _segments[segIndex].sourceDurationMs = realDurMs;
-              _segments[segIndex].startMs = 0.0;
-              _segments[segIndex].endMs = realDurMs;
-            });
-          }
-        } catch (_) {}
-
-        if (!mounted) return;
-        await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
-        await _controller?.pause();
-        await _audioPlayer.pause();
-        if (mounted) {
-          setState(() {
-            _isPlayingUi = false;
-            _isAudioPlaying = false;
-            _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
-          });
-        }
-      }());
+      await _addVideoFileToTimeline(result.file);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1783,6 +1814,10 @@ class _HomeScreenState extends State<HomeScreen> {
     } finally {
       _isPickingVideo = false;
     }
+  }
+
+  Future<void> _addVideoClip() async {
+    await _openZapCutGalleryPicker(initialTab: 'VIDEO');
   }
 
   Future<void> _replaceCurrentSegment() async {
@@ -3573,7 +3608,7 @@ class _HomeScreenState extends State<HomeScreen> {
       height: 56,
       child: Center(
         child: InkWell(
-          onTap: _addVideoClip,
+          onTap: () => unawaited(_openZapCutGalleryPicker(initialTab: 'VIDEO')),
           borderRadius: BorderRadius.circular(12),
           child: Container(
             width: 40,
@@ -4213,61 +4248,81 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHubView() {
+    const zapYellow = Color(0xFFFFC700);
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0B0E),
+      backgroundColor: const Color(0xFF141318),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF12141A),
+        backgroundColor: const Color(0xFF1B1920),
         elevation: 0,
         title: Row(
           children: [
-            _buildZapCutLogo(size: 26),
+            _buildZapCutLogo(size: 28),
             const SizedBox(width: 8),
             const Text(
               'ZapCut',
               style: TextStyle(
-                color: Colors.white,
+                color: zapYellow,
                 fontWeight: FontWeight.w900,
-                fontSize: 20,
+                fontSize: 21,
               ),
             ),
           ],
         ),
       ),
-      body: Padding(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF231F14),
+              Color(0xFF141318),
+              Color(0xFF10131A),
+            ],
+          ),
+        ),
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'No Ads • No Watermark • Direct Gallery',
-              style: TextStyle(
-                color: Colors.cyanAccent,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: zapYellow.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: zapYellow.withValues(alpha: 0.45)),
+              ),
+              child: const Text(
+                'ZapCut Studio • Yellow Edition • No Watermark',
+                style: TextStyle(
+                  color: zapYellow,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             _HubCard(
               title: 'Video',
-              subtitle: 'Direct Gallery Picker, Timeline, Audio & Export',
-              icon: Icons.video_call,
-              color: Colors.amber,
-              onTap: _addVideoClip,
+              subtitle: 'Gallery opens on Video • Switch to Photo or All',
+              icon: Icons.videocam_rounded,
+              color: zapYellow,
+              onTap: () => unawaited(_openZapCutGalleryPicker(initialTab: 'VIDEO')),
             ),
             const SizedBox(height: 12),
             _HubCard(
               title: 'Photo',
               subtitle: 'Brightness, Rotate & Flip',
-              icon: Icons.photo_library,
-              color: Colors.cyanAccent,
+              icon: Icons.photo_library_rounded,
+              color: const Color(0xFF38BDF8),
               onTap: _pickPhotoForEditor,
             ),
             const SizedBox(height: 12),
             _HubCard(
               title: 'Collage',
               subtitle: 'Multi-photo Grid & Spacing',
-              icon: Icons.grid_view,
-              color: Colors.pinkAccent,
+              icon: Icons.grid_view_rounded,
+              color: const Color(0xFFFB7185),
               onTap: _pickPhotosForCollage,
             ),
           ],
@@ -4288,6 +4343,156 @@ class _HomeScreenState extends State<HomeScreen> {
       case _StudioMode.collage:
         return _buildCollageView();
     }
+  }
+}
+
+class _ZapCutMediaTabsSheet extends StatefulWidget {
+  final String initialTab;
+  final Widget logoWidget;
+  final Future<File?> Function() onPickVideoFallback;
+  final Future<File?> Function() onPickPhotoFallback;
+
+  const _ZapCutMediaTabsSheet({
+    required this.initialTab,
+    required this.logoWidget,
+    required this.onPickVideoFallback,
+    required this.onPickPhotoFallback,
+  });
+
+  @override
+  State<_ZapCutMediaTabsSheet> createState() => _ZapCutMediaTabsSheetState();
+}
+
+class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
+  late String _tab;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = widget.initialTab;
+  }
+
+  Widget _buildLogoTab(String label) {
+    final active = _tab == label;
+    const zapYellow = Color(0xFFFFC700);
+    return GestureDetector(
+      onTap: () => setState(() => _tab = label),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: active ? zapYellow : const Color(0xFF24232C),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: active ? zapYellow : Colors.white24,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            widget.logoWidget,
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: active ? Colors.black : Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const zapYellow = Color(0xFFFFC700);
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.48,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  _buildLogoTab('VIDEO'),
+                  const SizedBox(width: 8),
+                  _buildLogoTab('PHOTO'),
+                  const SizedBox(width: 8),
+                  _buildLogoTab('ALL'),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: Colors.white70),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Expanded(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          widget.logoWidget,
+                          const SizedBox(width: 6),
+                          Text(
+                            '$_tab Gallery Ready',
+                            style: const TextStyle(
+                              color: zapYellow,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: zapYellow,
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 22,
+                            vertical: 12,
+                          ),
+                        ),
+                        onPressed: () async {
+                          final File? f = _tab == 'PHOTO'
+                              ? await widget.onPickPhotoFallback()
+                              : await widget.onPickVideoFallback();
+                          if (f != null && context.mounted) {
+                            Navigator.pop(
+                              context,
+                              (type: _tab == 'PHOTO' ? 'photo' : 'video', file: f),
+                            );
+                          }
+                        },
+                        icon: Icon(
+                          _tab == 'PHOTO'
+                              ? Icons.photo_library
+                              : Icons.video_library,
+                        ),
+                        label: Text(
+                          _tab == 'ALL'
+                              ? 'Open All Media'
+                              : 'Open $_tab Gallery',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
