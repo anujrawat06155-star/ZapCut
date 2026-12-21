@@ -451,6 +451,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   VideoPlayerController? _controller;
   String? _loadedFilePath;
+
+  VideoPlayerController? _nextController;
+  String? _nextLoadedPath;
+  int? _nextPreparedIndex;
+
   bool _isAdvancingSegment = false;
   bool _isDraggingTimeline = false;
   bool _isPlayingUi = false;
@@ -948,8 +953,44 @@ class _HomeScreenState extends State<HomeScreen> {
     await ctrl.setVolume(_effectivePlayerGain());
     await ctrl.setPlaybackSpeed(_effectiveSpeed());
     await ctrl.play();
+    unawaited(_preloadNextSegmentController(loc.index));
     await _syncAudioWithTimeline(shouldPlay: true);
     if (mounted) setState(() => _isPlayingUi = true);
+  }
+
+  Future<void> _preloadNextSegmentController(int currentIdx) async {
+    final nextIdx = currentIdx + 1;
+    if (nextIdx >= _segments.length) return;
+    final nextSeg = _segments[nextIdx];
+    if (nextSeg.isBlank || nextSeg.file == null) return;
+    if (_nextLoadedPath == nextSeg.file!.path &&
+        _nextPreparedIndex == nextIdx &&
+        _nextController != null &&
+        _nextController!.value.isInitialized) {
+      return;
+    }
+
+    final oldNext = _nextController;
+    _nextController = null;
+    _nextLoadedPath = null;
+    _nextPreparedIndex = null;
+    unawaited(oldNext?.dispose());
+
+    try {
+      final ctrl = VideoPlayerController.file(nextSeg.file!);
+      await ctrl.initialize();
+      ctrl.setLooping(false);
+      await ctrl.setVolume(0.0);
+      await ctrl.setPlaybackSpeed(_effectiveSpeed());
+      await ctrl.seekTo(Duration(milliseconds: nextSeg.startMs.round()));
+      if (!mounted) {
+        await ctrl.dispose();
+        return;
+      }
+      _nextController = ctrl;
+      _nextLoadedPath = nextSeg.file!.path;
+      _nextPreparedIndex = nextIdx;
+    } catch (_) {}
   }
 
   Future<String?> _getOrCreateFallbackTonePath() async {
@@ -1601,6 +1642,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final posMs = _controller!.value.position.inMilliseconds.toDouble();
     final segStartGlobal = _timelineOffsetOfSegmentStart(idx);
 
+    if (posMs >= seg.endMs - 220.0 && idx + 1 < _segments.length) {
+      unawaited(_preloadNextSegmentController(idx));
+    }
+
     if (posMs >= seg.endMs - 25.0) {
       _advanceToNextSegmentOrStop(idx);
       return;
@@ -1616,6 +1661,78 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _switchToSegmentSeamless(int nextIdx,
+      {required bool wasPlaying}) async {
+    final nextSeg = _segments[nextIdx];
+    final gain = (nextSeg.isMuted || _volumePercent <= 0.0)
+        ? 0.0
+        : (_volumePercent / 100.0).clamp(0.0, 1.0);
+
+    if (nextSeg.isBlank || nextSeg.file == null) {
+      if (wasPlaying) unawaited(_syncAudioWithTimeline(shouldPlay: true));
+      return;
+    }
+
+    // Same source file (split / freeze / duplicate) -> ZERO swap, ZERO pause
+    if (_loadedFilePath == nextSeg.file!.path &&
+        _controller != null &&
+        _controller!.value.isInitialized) {
+      await _controller!.setVolume(gain);
+      await _controller!.setPlaybackSpeed(_effectiveSpeed());
+      if (wasPlaying && mounted) {
+        if (!_controller!.value.isPlaying) await _controller!.play();
+      }
+      unawaited(_preloadNextSegmentController(nextIdx));
+      return;
+    }
+
+    // Different video file -> promote preloaded controller if ready
+    VideoPlayerController? readyCtrl;
+    if (_nextController != null &&
+        _nextController!.value.isInitialized &&
+        _nextLoadedPath == nextSeg.file!.path &&
+        _nextPreparedIndex == nextIdx) {
+      readyCtrl = _nextController;
+      _nextController = null;
+      _nextLoadedPath = null;
+      _nextPreparedIndex = null;
+    } else {
+      final temp = VideoPlayerController.file(nextSeg.file!);
+      await temp.initialize();
+      temp.setLooping(false);
+      await temp.seekTo(Duration(milliseconds: nextSeg.startMs.round()));
+      readyCtrl = temp;
+    }
+
+    if (!mounted) {
+      await readyCtrl.dispose();
+      return;
+    }
+
+    final oldCtrl = _controller;
+    oldCtrl?.removeListener(_onPlayerTick);
+
+    await readyCtrl.setVolume(gain);
+    await readyCtrl.setPlaybackSpeed(_effectiveSpeed());
+    if (wasPlaying) {
+      await readyCtrl.play();
+    }
+
+    _controller = readyCtrl;
+    _loadedFilePath = nextSeg.file!.path;
+    _controller!.addListener(_onPlayerTick);
+    if (mounted) setState(() {});
+
+    if (oldCtrl != null) {
+      unawaited(() async {
+        await oldCtrl.pause();
+        await oldCtrl.dispose();
+      }());
+    }
+
+    unawaited(_preloadNextSegmentController(nextIdx));
+  }
+
   void _advanceToNextSegmentOrStop(int currentIdx) {
     if (_isAdvancingSegment) return;
     _isAdvancingSegment = true;
@@ -1625,11 +1742,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (currentIdx + 1 < _segments.length) {
       final nextIdx = currentIdx + 1;
-      final nextSeg = _segments[nextIdx];
       final nextStartGlobal = _timelineOffsetOfSegmentStart(nextIdx);
-      final gain = (nextSeg.isMuted || _volumePercent <= 0.0)
-          ? 0.0
-          : (_volumePercent / 100.0).clamp(0.0, 1.0);
 
       setState(() {
         _selectedSegmentIndex = nextIdx;
@@ -1638,50 +1751,13 @@ class _HomeScreenState extends State<HomeScreen> {
         _isPlayingUi = wasPlaying;
       });
 
-      if (nextSeg.isBlank || nextSeg.file == null) {
-        if (wasPlaying) {
-          unawaited(_syncAudioWithTimeline(shouldPlay: true));
+      unawaited(() async {
+        try {
+          await _switchToSegmentSeamless(nextIdx, wasPlaying: wasPlaying);
+        } finally {
+          _isAdvancingSegment = false;
         }
-        _isAdvancingSegment = false;
-        return;
-      }
-
-      if (_loadedFilePath == nextSeg.file!.path &&
-          _controller != null &&
-          _controller!.value.isInitialized) {
-        unawaited(() async {
-          try {
-            await _controller!.setVolume(gain);
-            await _controller!.setPlaybackSpeed(_effectiveSpeed());
-            await _controller!
-                .seekTo(Duration(milliseconds: nextSeg.startMs.round()));
-            if (wasPlaying && mounted) {
-              await _controller!.play();
-              await _syncAudioWithTimeline(shouldPlay: true);
-            }
-          } finally {
-            _isAdvancingSegment = false;
-          }
-        }());
-      } else {
-        unawaited(() async {
-          try {
-            await _ensureControllerForSegment(
-              nextIdx,
-              seekLocalMs: nextSeg.startMs,
-              shouldSeek: true,
-            );
-            if (wasPlaying && mounted && _controller != null) {
-              await _controller!.setVolume(gain);
-              await _controller!.setPlaybackSpeed(_effectiveSpeed());
-              await _controller!.play();
-              await _syncAudioWithTimeline(shouldPlay: true);
-            }
-          } finally {
-            _isAdvancingSegment = false;
-          }
-        }());
-      }
+      }());
     } else {
       unawaited(_controller?.pause());
       unawaited(_audioPlayer.pause());
@@ -1764,6 +1840,9 @@ class _HomeScreenState extends State<HomeScreen> {
           _isAudioPlaying = false;
           _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
         });
+      }
+      if (insertIndex > 0) {
+        unawaited(_preloadNextSegmentController(insertIndex - 1));
       }
     }());
   }
@@ -2017,8 +2096,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _splitAtCursor() async {
     if (_segments.isEmpty) return;
-    await _controller?.pause();
-    await _audioPlayer.pause();
+    final bool wasPlaying =
+        _isPlayingUi || (_controller?.value.isPlaying ?? false);
 
     _pushUndoSnapshot();
     final loc = _locateAtTimeline(_cursorMs);
@@ -2058,11 +2137,17 @@ class _HomeScreenState extends State<HomeScreen> {
       _segments.replaceRange(idx, idx + 1, [firstPart, secondPart]);
       _selectedSegmentIndex = idx + 1;
       _cursorMs = cutGlobalMs;
-      _isPlayingUi = false;
-      _isAudioPlaying = false;
+      _isPlayingUi = wasPlaying;
     });
 
-    await _ensureControllerForSegment(idx + 1, seekLocalMs: secondPart.startMs);
+    if (!wasPlaying) {
+      await _controller?.pause();
+      await _audioPlayer.pause();
+      await _ensureControllerForSegment(idx + 1,
+          seekLocalMs: secondPart.startMs);
+    } else {
+      unawaited(_preloadNextSegmentController(idx + 1));
+    }
     _showStatusBanner('Split Done (${_segments.length} clips)');
   }
 
@@ -2363,6 +2448,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _textOverlayController.dispose();
     _controller?.removeListener(_onPlayerTick);
     _controller?.dispose();
+    _nextController?.dispose();
     _audioPlayer.dispose();
     super.dispose();
   }
@@ -2384,7 +2470,10 @@ class _HomeScreenState extends State<HomeScreen> {
           ? _controller!.value.size.height
           : 1920.0;
 
-      Widget vp = SizedBox(width: w, height: h, child: VideoPlayer(_controller!));
+      Widget vp = KeyedSubtree(
+        key: ValueKey<String>(_loadedFilePath ?? 'vp'),
+        child: SizedBox(width: w, height: h, child: VideoPlayer(_controller!)),
+      );
       vp = _fitMode
           ? FittedBox(fit: BoxFit.contain, child: vp)
           : SizedBox.expand(child: FittedBox(fit: BoxFit.cover, child: vp));
