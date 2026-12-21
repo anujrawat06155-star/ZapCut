@@ -1766,6 +1766,14 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!mounted) return;
         await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
         await _controller?.pause();
+        await _audioPlayer.pause();
+        if (mounted) {
+          setState(() {
+            _isPlayingUi = false;
+            _isAudioPlaying = false;
+            _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
+          });
+        }
       }());
     } catch (e) {
       if (!mounted) return;
@@ -3747,12 +3755,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             final clipLeft =
                                 (halfWidth - (progress * clipsWidth)).toDouble();
                             const double muteWidth = 52.0;
-                            final double muteTargetLeft =
-                                clipLeft - muteWidth - 4.0;
-                            final double muteLeft = showMuteClip
-                                ? muteTargetLeft.clamp(
-                                    -muteWidth - 8.0, halfWidth - muteWidth)
-                                : -muteWidth - 16.0;
+                            final double muteLeft =
+                                (clipLeft - muteWidth - 4.0).toDouble();
 
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
@@ -3881,17 +3885,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ],
                                     ),
-                                    AnimatedPositioned(
-                                      duration: Duration(
-                                        milliseconds:
-                                            _isDraggingTimeline ? 0 : 80,
-                                      ),
-                                      curve: Curves.linear,
+                                    Positioned(
                                       left: muteLeft,
-                                      top: showAudioStrip ? 30 : 4,
+                                      top: showAudioStrip ? 31 : 5,
                                       child: IgnorePointer(
                                         ignoring: !showMuteClip,
-                                        child: _buildMuteClipTile(),
+                                        child: Opacity(
+                                          opacity: showMuteClip ? 1.0 : 0.0,
+                                          child: _buildMuteClipTile(),
+                                        ),
                                       ),
                                     ),
                                     Positioned(
