@@ -4887,7 +4887,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                           ],
                         ),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white16),
+                       border: Border.all(color: Colors.white.withValues(alpha: 0.16))
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
