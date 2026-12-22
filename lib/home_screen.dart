@@ -17,6 +17,135 @@ import 'package:video_player/video_player.dart';
 
 enum _StudioMode { hub, video, photo, collage }
 
+enum _MaterialLanguage {
+  all('All India'),
+  hindi('Hindi'),
+  gujarati('Gujarati'),
+  marathi('Marathi'),
+  punjabi('Punjabi'),
+  tamil('Tamil'),
+  telugu('Telugu'),
+  bengali('Bengali'),
+  kannada('Kannada'),
+  malayalam('Malayalam');
+
+  final String label;
+  const _MaterialLanguage(this.label);
+}
+
+class _MaterialClipItem {
+  final String id;
+  final String title;
+  final String category;
+  final _MaterialLanguage language;
+  final String durationLabel;
+  final String? remoteUrl;
+  final Color accentColor;
+
+  const _MaterialClipItem({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.language,
+    required this.durationLabel,
+    this.remoteUrl,
+    this.accentColor = const Color(0xFFFFC700),
+  });
+}
+
+class _ZapCutMaterialCatalog {
+  static const List<_MaterialClipItem> items = [
+    _MaterialClipItem(
+      id: 'com_hi_1',
+      title: 'Sharma Ji Ka Reaction • Comedy',
+      category: 'Comedy',
+      language: _MaterialLanguage.hindi,
+      durationLabel: '0:06',
+      accentColor: Color(0xFFFFC700),
+    ),
+    _MaterialClipItem(
+      id: 'com_gj_1',
+      title: 'Garba Twist Meme • Comedy',
+      category: 'Comedy',
+      language: _MaterialLanguage.gujarati,
+      durationLabel: '0:05',
+      accentColor: Color(0xFFFF7A00),
+    ),
+    _MaterialClipItem(
+      id: 'com_mr_1',
+      title: 'Puneri Katta Punch • Comedy',
+      category: 'Comedy',
+      language: _MaterialLanguage.marathi,
+      durationLabel: '0:07',
+      accentColor: Color(0xFFFF4D6D),
+    ),
+    _MaterialClipItem(
+      id: 'com_pa_1',
+      title: 'Pind Da Swag Cut • Comedy',
+      category: 'Comedy',
+      language: _MaterialLanguage.punjabi,
+      durationLabel: '0:05',
+      accentColor: Color(0xFF38BDF8),
+    ),
+    _MaterialClipItem(
+      id: 'com_ta_1',
+      title: 'Chennai Mass Cut • Comedy',
+      category: 'Comedy',
+      language: _MaterialLanguage.tamil,
+      durationLabel: '0:06',
+      accentColor: Color(0xFFA855F7),
+    ),
+    _MaterialClipItem(
+      id: 'com_te_1',
+      title: 'Hyd Comedy Loop • Comedy',
+      category: 'Comedy',
+      language: _MaterialLanguage.telugu,
+      durationLabel: '0:06',
+      accentColor: Color(0xFF22C55E),
+    ),
+    _MaterialClipItem(
+      id: 'com_bn_1',
+      title: 'Adda Comedy Bite • Comedy',
+      category: 'Comedy',
+      language: _MaterialLanguage.bengali,
+      durationLabel: '0:08',
+      accentColor: Color(0xFFF59E0B),
+    ),
+    _MaterialClipItem(
+      id: 'com_kn_1',
+      title: 'Namma Comedy Cut • Comedy',
+      category: 'Comedy',
+      language: _MaterialLanguage.kannada,
+      durationLabel: '0:05',
+      accentColor: Color(0xFF06B6D4),
+    ),
+    _MaterialClipItem(
+      id: 'com_ml_1',
+      title: 'Kochi Reaction Clip • Comedy',
+      category: 'Comedy',
+      language: _MaterialLanguage.malayalam,
+      durationLabel: '0:06',
+      accentColor: Color(0xFFE11D48),
+    ),
+    _MaterialClipItem(
+      id: 'gs_hi_1',
+      title: 'Breaking News Green Screen',
+      category: 'Green Screen',
+      language: _MaterialLanguage.hindi,
+      durationLabel: '0:08',
+      accentColor: Color(0xFF10B981),
+    ),
+    _MaterialClipItem(
+      id: 'fest_all_1',
+      title: 'Holi / Diwali Reel Intro',
+      category: 'Festival',
+      language: _MaterialLanguage.all,
+      durationLabel: '0:06',
+      accentColor: Color(0xFFEC4899),
+    ),
+  ];
+}
+
 class _RatioOption {
   final String label;
   final String shortTag;
@@ -577,7 +706,7 @@ class _HomeScreenState extends State<HomeScreen> {
         1.26, 0.05, 0, 0, 10,
         0, 1.08, 0, 0, 5,
         0, 0, 0.86, 0, -5,
-        0, 0, 0, 1, 0
+        0, 0, 0, 1, 0,
       ],
     ),
     _FilterPreset(
@@ -586,7 +715,7 @@ class _HomeScreenState extends State<HomeScreen> {
         1.22, 0, 0, 0, 8,
         0, 1.18, 0, 0, 8,
         0, 0, 1.22, 0, 8,
-        0, 0, 0, 1, 0
+        0, 0, 0, 1, 0,
       ],
     ),
     _FilterPreset(
@@ -595,7 +724,7 @@ class _HomeScreenState extends State<HomeScreen> {
         0.35, 0.35, 0.35, 0, -6,
         0.35, 0.35, 0.35, 0, -6,
         0.35, 0.35, 0.35, 0, -6,
-        0, 0, 0, 1, 0
+        0, 0, 0, 1, 0,
       ],
     ),
   ];
@@ -1673,7 +1802,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // Same source file (split / freeze / duplicate) -> ZERO swap, ZERO pause
     if (_loadedFilePath == nextSeg.file!.path &&
         _controller != null &&
         _controller!.value.isInitialized) {
@@ -1686,7 +1814,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // Different video file -> promote preloaded controller if ready
     VideoPlayerController? candidate;
     if (_nextController != null &&
         _nextController!.value.isInitialized &&
@@ -1776,6 +1903,34 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _addBlankClipToTimeline() async {
+    _pushUndoSnapshot();
+    await _controller?.pause();
+    await _audioPlayer.pause();
+
+    final blankSeg = _ClipSegment(
+      id: 'blank_${DateTime.now().microsecondsSinceEpoch}',
+      isBlank: true,
+      sourceDurationMs: 4000.0,
+      startMs: 0.0,
+      endMs: 4000.0,
+    );
+
+    final insertIndex = _segments.isEmpty
+        ? 0
+        : (_selectedSegmentIndex.clamp(0, _segments.length - 1) + 1);
+
+    setState(() {
+      _mode = _StudioMode.video;
+      _isInAudioMode = false;
+      _segments.insert(insertIndex, blankSeg);
+      _selectedSegmentIndex = insertIndex;
+      _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
+      _isPlayingUi = false;
+    });
+    _showStatusBanner('Blank clip added');
+  }
+
   Future<void> _addVideoFileToTimeline(File file) async {
     if (!mounted || !await file.exists()) return;
 
@@ -1854,7 +2009,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isPickingVideo) return;
     _isPickingVideo = true;
     try {
-      final result = await showModalBottomSheet<({String type, File file})>(
+      await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         backgroundColor: const Color(0xFF17161C),
@@ -1872,26 +2027,24 @@ class _HomeScreenState extends State<HomeScreen> {
             final x = await _picker.pickImage(source: ImageSource.gallery);
             return x == null ? null : File(x.path);
           },
+          onAddVideoToTimeline: _addVideoFileToTimeline,
+          onOpenPhotoEditor: (file) async {
+            if (!mounted) return;
+            setState(() {
+              _mode = _StudioMode.photo;
+              _photoFile = file;
+              _photoBrightness = 0.0;
+              _photoQuarterTurns = 0;
+              _photoFlipH = false;
+            });
+          },
+          onAddBlankClip: _addBlankClipToTimeline,
         ),
       );
-      if (result == null || !mounted) return;
-
-      if (result.type == 'photo') {
-        setState(() {
-          _mode = _StudioMode.photo;
-          _photoFile = result.file;
-          _photoBrightness = 0.0;
-          _photoQuarterTurns = 0;
-          _photoFlipH = false;
-        });
-        return;
-      }
-
-      await _addVideoFileToTimeline(result.file);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Video add nahi ho paaya: $e')),
+        SnackBar(content: Text('Gallery open nahi ho paayi: $e')),
       );
     } finally {
       _isPickingVideo = false;
@@ -2382,15 +2535,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _pickPhotoForEditor() async {
-    final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
-    if (picked == null || !mounted) return;
-    setState(() {
-      _mode = _StudioMode.photo;
-      _photoFile = File(picked.path);
-      _photoBrightness = 0.0;
-      _photoQuarterTurns = 0;
-      _photoFlipH = false;
-    });
+    await _openZapCutGalleryPicker(initialTab: 'PHOTO');
   }
 
   Future<void> _saveEditedPhoto() async {
@@ -4385,7 +4530,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 border: Border.all(color: zapYellow.withValues(alpha: 0.45)),
               ),
               child: const Text(
-                'ZapCut Studio • Yellow Edition • No Watermark',
+                'ZapCut Studio • Hinglish Material + No Watermark',
                 style: TextStyle(
                   color: zapYellow,
                   fontSize: 12,
@@ -4396,7 +4541,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 16),
             _HubCard(
               title: 'Video',
-              subtitle: 'Gallery opens on Video • Switch to Photo or All',
+              subtitle: 'Recent (Haal Hi) & Material (Saamagri) • All India Comedy',
               icon: Icons.videocam_rounded,
               color: zapYellow,
               onTap: () => unawaited(_openZapCutGalleryPicker(initialTab: 'VIDEO')),
@@ -4404,7 +4549,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 12),
             _HubCard(
               title: 'Photo',
-              subtitle: 'Brightness, Rotate & Flip',
+              subtitle: 'Direct Photo Gallery • Brightness, Rotate & Flip',
               icon: Icons.photo_library_rounded,
               color: const Color(0xFF38BDF8),
               onTap: _pickPhotoForEditor,
@@ -4443,12 +4588,18 @@ class _ZapCutMediaTabsSheet extends StatefulWidget {
   final Widget logoWidget;
   final Future<File?> Function() onPickVideoFallback;
   final Future<File?> Function() onPickPhotoFallback;
+  final Future<void> Function(File file) onAddVideoToTimeline;
+  final Future<void> Function(File file) onOpenPhotoEditor;
+  final Future<void> Function() onAddBlankClip;
 
   const _ZapCutMediaTabsSheet({
     required this.initialTab,
     required this.logoWidget,
     required this.onPickVideoFallback,
     required this.onPickPhotoFallback,
+    required this.onAddVideoToTimeline,
+    required this.onOpenPhotoEditor,
+    required this.onAddBlankClip,
   });
 
   @override
@@ -4456,65 +4607,93 @@ class _ZapCutMediaTabsSheet extends StatefulWidget {
 }
 
 class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
-  late String _tab;
+  String _section = 'RECENT';
+  late String _mediaFilter;
+  _MaterialLanguage _selectedLang = _MaterialLanguage.all;
+  String _materialCategory = 'Comedy';
+  final Set<String> _downloadedIds = {};
+  final Map<String, File> _downloadedFiles = {};
+  String? _downloadingId;
 
   @override
   void initState() {
     super.initState();
-    _tab = widget.initialTab;
+    _mediaFilter = widget.initialTab;
   }
 
-  Widget _buildLogoTab(String label) {
-    final active = _tab == label;
-    const zapYellow = Color(0xFFFFC700);
-    return GestureDetector(
-      onTap: () => setState(() => _tab = label),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: active ? zapYellow : const Color(0xFF24232C),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: active ? zapYellow : Colors.white24,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            widget.logoWidget,
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: active ? Colors.black : Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<File> _downloadOrCreateEditableClip(_MaterialClipItem item) async {
+    if (_downloadedFiles.containsKey(item.id) &&
+        _downloadedFiles[item.id]!.existsSync()) {
+      return _downloadedFiles[item.id]!;
+    }
+
+    setState(() => _downloadingId = item.id);
+    try {
+      final dir = await getTemporaryDirectory();
+      final outFile = File('${dir.path}/zapcut_mat_${item.id}.mp4');
+
+      if (item.remoteUrl != null && item.remoteUrl!.isNotEmpty) {
+        final cmd = '-y -i "${item.remoteUrl}" -c copy "${outFile.path}"';
+        final session = await FFmpegKit.execute(cmd);
+        final rc = await session.getReturnCode();
+        if (ReturnCode.isSuccess(rc) && outFile.existsSync()) {
+          _downloadedFiles[item.id] = outFile;
+          _downloadedIds.add(item.id);
+          return outFile;
+        }
+      }
+
+      final hex = item.accentColor
+          .toARGB32()
+          .toRadixString(16)
+          .padLeft(8, '0')
+          .substring(2);
+      final cmd =
+          '-y -f lavfi -i color=c=0x$hex:s=720x1280:r=30:d=5 -f lavfi -i sine=frequency=520:duration=5 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "${outFile.path}"';
+      final session = await FFmpegKit.execute(cmd);
+      final rc = await session.getReturnCode();
+      if (ReturnCode.isSuccess(rc) && outFile.existsSync()) {
+        _downloadedFiles[item.id] = outFile;
+        _downloadedIds.add(item.id);
+        return outFile;
+      }
+      throw Exception('Clip generate nahi ho paaya');
+    } finally {
+      if (mounted) setState(() => _downloadingId = null);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     const zapYellow = Color(0xFFFFC700);
+    final materialList = _ZapCutMaterialCatalog.items.where((m) {
+      final langOk =
+          _selectedLang == _MaterialLanguage.all || m.language == _selectedLang;
+      final catOk =
+          _materialCategory == 'All' || m.category == _materialCategory;
+      return langOk && catOk;
+    }).toList();
+
     return SafeArea(
       child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.48,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+        height: MediaQuery.of(context).size.height * 0.82,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 6),
+              child: Row(
                 children: [
-                  _buildLogoTab('VIDEO'),
-                  const SizedBox(width: 8),
-                  _buildLogoTab('PHOTO'),
-                  const SizedBox(width: 8),
-                  _buildLogoTab('ALL'),
+                  _SectionPill(
+                    label: 'Recent (Haal Hi)',
+                    active: _section == 'RECENT',
+                    onTap: () => setState(() => _section = 'RECENT'),
+                  ),
+                  const SizedBox(width: 10),
+                  _SectionPill(
+                    label: 'Material (Saamagri)',
+                    active: _section == 'MATERIAL',
+                    onTap: () => setState(() => _section = 'MATERIAL'),
+                  ),
                   const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
@@ -4522,65 +4701,326 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+            ),
+            if (_section == 'RECENT') ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: Row(
+                  children: ['VIDEO', 'PHOTO', 'ALL'].map((tab) {
+                    final active = _mediaFilter == tab;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(
+                          tab,
+                          style: TextStyle(
+                            color: active ? Colors.black : Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                        selected: active,
+                        selectedColor: zapYellow,
+                        backgroundColor: const Color(0xFF24232C),
+                        onSelected: (_) => setState(() => _mediaFilter = tab),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
               Expanded(
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: GridView.count(
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          widget.logoWidget,
-                          const SizedBox(width: 6),
-                          Text(
-                            '$_tab Gallery Ready',
-                            style: const TextStyle(
-                              color: zapYellow,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                      InkWell(
+                        onTap: () async {
+                          Navigator.pop(context);
+                          await widget.onAddBlankClip();
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF232530),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: const Center(
+                            child: Text(
+                              'Blank',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                      const SizedBox(height: 14),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: zapYellow,
-                          foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 22,
-                            vertical: 12,
+                      if (_mediaFilter == 'VIDEO' || _mediaFilter == 'ALL')
+                        InkWell(
+                          onTap: () async {
+                            final f = await widget.onPickVideoFallback();
+                            if (f != null && context.mounted) {
+                              Navigator.pop(context);
+                              await widget.onAddVideoToTimeline(f);
+                            }
+                          },
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: zapYellow.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: zapYellow),
+                            ),
+                            child: const Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.video_library,
+                                    color: zapYellow, size: 30),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Video Chunein',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        onPressed: () async {
-                          final File? f = _tab == 'PHOTO'
-                              ? await widget.onPickPhotoFallback()
-                              : await widget.onPickVideoFallback();
-                          if (f != null && context.mounted) {
-                            Navigator.pop(
-                              context,
-                              (type: _tab == 'PHOTO' ? 'photo' : 'video', file: f),
-                            );
-                          }
-                        },
-                        icon: Icon(
-                          _tab == 'PHOTO'
-                              ? Icons.photo_library
-                              : Icons.video_library,
+                      if (_mediaFilter == 'PHOTO' || _mediaFilter == 'ALL')
+                        InkWell(
+                          onTap: () async {
+                            final f = await widget.onPickPhotoFallback();
+                            if (f != null && context.mounted) {
+                              Navigator.pop(context);
+                              await widget.onOpenPhotoEditor(f);
+                            }
+                          },
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF38BDF8)
+                                  .withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(8),
+                              border:
+                                  Border.all(color: const Color(0xFF38BDF8)),
+                            ),
+                            child: const Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.photo_library,
+                                    color: Color(0xFF38BDF8), size: 30),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Photo Chunein',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        label: Text(
-                          _tab == 'ALL'
-                              ? 'Open All Media'
-                              : 'Open $_tab Gallery',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
                     ],
                   ),
                 ),
               ),
+            ] else ...[
+              SizedBox(
+                height: 38,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: _MaterialLanguage.values.map((lang) {
+                    final sel = _selectedLang == lang;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(lang.label,
+                            style: const TextStyle(fontSize: 11)),
+                        selected: sel,
+                        selectedColor: zapYellow,
+                        backgroundColor: const Color(0xFF24232C),
+                        labelStyle: TextStyle(
+                          color: sel ? Colors.black : Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        onSelected: (_) => setState(() => _selectedLang = lang),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 34,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: ['Comedy', 'Green Screen', 'Festival', 'All']
+                      .map((cat) {
+                    final sel = _materialCategory == cat;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: FilterChip(
+                        label: Text(cat, style: const TextStyle(fontSize: 11)),
+                        selected: sel,
+                        selectedColor: const Color(0xFFFF2E7E),
+                        onSelected: (_) =>
+                            setState(() => _materialCategory = cat),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: GridView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 1.05,
+                  ),
+                  itemCount: materialList.length,
+                  itemBuilder: (ctx, i) {
+                    final item = materialList[i];
+                    final isDownloaded = _downloadedIds.contains(item.id);
+                    final isBusy = _downloadingId == item.id;
+                    return Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1F222C),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: item.accentColor.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  item.language.label,
+                                  style: TextStyle(
+                                    color: item.accentColor,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                item.durationLabel,
+                                style: const TextStyle(
+                                    color: Colors.white54, fontSize: 10),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          Text(
+                            item.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor:
+                                    isDownloaded ? Colors.green : zapYellow,
+                                foregroundColor: Colors.black,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 6),
+                              ),
+                              onPressed: isBusy
+                                  ? null
+                                  : () async {
+                                      final file =
+                                          await _downloadOrCreateEditableClip(
+                                              item);
+                                      if (!context.mounted) return;
+                                      Navigator.pop(context);
+                                      await widget.onAddVideoToTimeline(file);
+                                    },
+                              icon: isBusy
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    )
+                                  : Icon(
+                                      isDownloaded ? Icons.edit : Icons.download,
+                                      size: 15,
+                                    ),
+                              label: Text(
+                                isDownloaded ? 'Edit' : 'Download & Edit',
+                                style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionPill extends StatelessWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _SectionPill({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFFFFC700) : const Color(0xFF24232C),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active ? Colors.black : Colors.white,
+            fontWeight: FontWeight.w800,
+            fontSize: 12,
           ),
         ),
       ),
