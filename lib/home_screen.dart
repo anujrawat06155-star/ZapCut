@@ -17,131 +17,176 @@ import 'package:video_player/video_player.dart';
 
 enum _StudioMode { hub, video, photo, collage }
 
-enum _MaterialLanguage {
-  all('All India'),
-  hindi('Hindi'),
-  gujarati('Gujarati'),
-  marathi('Marathi'),
-  punjabi('Punjabi'),
-  tamil('Tamil'),
-  telugu('Telugu'),
-  bengali('Bengali'),
-  kannada('Kannada'),
-  malayalam('Malayalam');
-
-  final String label;
-  const _MaterialLanguage(this.label);
-}
-
-class _MaterialClipItem {
+class _ExploreClipItem {
   final String id;
   final String title;
-  final String category;
-  final _MaterialLanguage language;
+  final String category; // Clips, Festival, Picture, Background, Social, ZapCut
+  final String tag;
   final String durationLabel;
   final String? remoteUrl;
-  final Color accentColor;
+  final List<Color> gradientColors;
 
-  const _MaterialClipItem({
+  const _ExploreClipItem({
     required this.id,
     required this.title,
     required this.category,
-    required this.language,
+    required this.tag,
     required this.durationLabel,
     this.remoteUrl,
-    this.accentColor = const Color(0xFFFFC700),
+    required this.gradientColors,
   });
 }
 
-class _ZapCutMaterialCatalog {
-  static const List<_MaterialClipItem> items = [
-    _MaterialClipItem(
-      id: 'com_hi_1',
+class _ZapCutExploreCatalog {
+  static const List<String> categories = [
+    'Clips',
+    'Festival',
+    'Picture',
+    'Background',
+    'Social',
+    'ZapCut',
+  ];
+
+  // Apni hosted/royalty-free MP4 URLs yahan daal sakte ho; khali hone par local editable clip banta hai.
+  static const List<_ExploreClipItem> items = [
+    // Clips (India Comedy)
+    _ExploreClipItem(
+      id: 'clp_1',
       title: 'Sharma Ji Ka Reaction • Comedy',
-      category: 'Comedy',
-      language: _MaterialLanguage.hindi,
+      category: 'Clips',
+      tag: 'India Comedy',
       durationLabel: '0:06',
-      accentColor: Color(0xFFFFC700),
+      gradientColors: [Color(0xFFFFC700), Color(0xFFFF5E00)],
     ),
-    _MaterialClipItem(
-      id: 'com_gj_1',
-      title: 'Garba Twist Meme • Comedy',
-      category: 'Comedy',
-      language: _MaterialLanguage.gujarati,
+    _ExploreClipItem(
+      id: 'clp_2',
+      title: 'Office Late Punch • Hasne Wala Cut',
+      category: 'Clips',
+      tag: 'India Comedy',
       durationLabel: '0:05',
-      accentColor: Color(0xFFFF7A00),
+      gradientColors: [Color(0xFFFF2E7E), Color(0xFFFF9E00)],
     ),
-    _MaterialClipItem(
-      id: 'com_mr_1',
-      title: 'Puneri Katta Punch • Comedy',
-      category: 'Comedy',
-      language: _MaterialLanguage.marathi,
+    _ExploreClipItem(
+      id: 'clp_3',
+      title: 'Padosi Twist Loop • Comedy',
+      category: 'Clips',
+      tag: 'India Comedy',
       durationLabel: '0:07',
-      accentColor: Color(0xFFFF4D6D),
+      gradientColors: [Color(0xFF00E5FF), Color(0xFF7B2CBF)],
     ),
-    _MaterialClipItem(
-      id: 'com_pa_1',
-      title: 'Pind Da Swag Cut • Comedy',
-      category: 'Comedy',
-      language: _MaterialLanguage.punjabi,
-      durationLabel: '0:05',
-      accentColor: Color(0xFF38BDF8),
-    ),
-    _MaterialClipItem(
-      id: 'com_ta_1',
-      title: 'Chennai Mass Cut • Comedy',
-      category: 'Comedy',
-      language: _MaterialLanguage.tamil,
-      durationLabel: '0:06',
-      accentColor: Color(0xFFA855F7),
-    ),
-    _MaterialClipItem(
-      id: 'com_te_1',
-      title: 'Hyd Comedy Loop • Comedy',
-      category: 'Comedy',
-      language: _MaterialLanguage.telugu,
-      durationLabel: '0:06',
-      accentColor: Color(0xFF22C55E),
-    ),
-    _MaterialClipItem(
-      id: 'com_bn_1',
-      title: 'Adda Comedy Bite • Comedy',
-      category: 'Comedy',
-      language: _MaterialLanguage.bengali,
-      durationLabel: '0:08',
-      accentColor: Color(0xFFF59E0B),
-    ),
-    _MaterialClipItem(
-      id: 'com_kn_1',
-      title: 'Namma Comedy Cut • Comedy',
-      category: 'Comedy',
-      language: _MaterialLanguage.kannada,
-      durationLabel: '0:05',
-      accentColor: Color(0xFF06B6D4),
-    ),
-    _MaterialClipItem(
-      id: 'com_ml_1',
-      title: 'Kochi Reaction Clip • Comedy',
-      category: 'Comedy',
-      language: _MaterialLanguage.malayalam,
-      durationLabel: '0:06',
-      accentColor: Color(0xFFE11D48),
-    ),
-    _MaterialClipItem(
-      id: 'gs_hi_1',
-      title: 'Breaking News Green Screen',
-      category: 'Green Screen',
-      language: _MaterialLanguage.hindi,
-      durationLabel: '0:08',
-      accentColor: Color(0xFF10B981),
-    ),
-    _MaterialClipItem(
-      id: 'fest_all_1',
-      title: 'Holi / Diwali Reel Intro',
+
+    // Festival (All India Festivals)
+    _ExploreClipItem(
+      id: 'fst_1',
+      title: 'Holi Rang Splash • India Fest',
       category: 'Festival',
-      language: _MaterialLanguage.all,
+      tag: 'Festival',
       durationLabel: '0:06',
-      accentColor: Color(0xFFEC4899),
+      gradientColors: [Color(0xFFFF007F), Color(0xFFFFD600)],
+    ),
+    _ExploreClipItem(
+      id: 'fst_2',
+      title: 'Diwali Diya Glow • India Fest',
+      category: 'Festival',
+      tag: 'Festival',
+      durationLabel: '0:08',
+      gradientColors: [Color(0xFFFF8A00), Color(0xFF6A0572)],
+    ),
+    _ExploreClipItem(
+      id: 'fst_3',
+      title: 'Navratri Garba Beats • India Fest',
+      category: 'Festival',
+      tag: 'Festival',
+      durationLabel: '0:07',
+      gradientColors: [Color(0xFF00F5D4), Color(0xFFF15BB5)],
+    ),
+
+    // Picture (India Picture Clips)
+    _ExploreClipItem(
+      id: 'pic_1',
+      title: 'Heritage Fort Frame • Picture',
+      category: 'Picture',
+      tag: 'Picture',
+      durationLabel: '0:05',
+      gradientColors: [Color(0xFFD97706), Color(0xFF1F2937)],
+    ),
+    _ExploreClipItem(
+      id: 'pic_2',
+      title: 'Ghat Sunrise Shot • Picture',
+      category: 'Picture',
+      tag: 'Picture',
+      durationLabel: '0:06',
+      gradientColors: [Color(0xFFFB7185), Color(0xFF38BDF8)],
+    ),
+
+    // Background (Shocking / Eye-Catching Colors)
+    _ExploreClipItem(
+      id: 'bg_1',
+      title: 'Electric Plasma Shock BG',
+      category: 'Background',
+      tag: 'Ultra BG',
+      durationLabel: '0:06',
+      gradientColors: [Color(0xFF00FF87), Color(0xFF60EFFF)],
+    ),
+    _ExploreClipItem(
+      id: 'bg_2',
+      title: 'Hyper Laser Magenta BG',
+      category: 'Background',
+      tag: 'Ultra BG',
+      durationLabel: '0:06',
+      gradientColors: [Color(0xFFFF00CC), Color(0xFF333399)],
+    ),
+    _ExploreClipItem(
+      id: 'bg_3',
+      title: 'Solar Flare Gold BG',
+      category: 'Background',
+      tag: 'Ultra BG',
+      durationLabel: '0:06',
+      gradientColors: [Color(0xFFFFFF00), Color(0xFFFF0055)],
+    ),
+
+    // Social (India Social Clips)
+    _ExploreClipItem(
+      id: 'soc_1',
+      title: 'Reel Hook Transition • Social',
+      category: 'Social',
+      tag: 'Social',
+      durationLabel: '0:05',
+      gradientColors: [Color(0xFF38BDF8), Color(0xFF818CF8)],
+    ),
+    _ExploreClipItem(
+      id: 'soc_2',
+      title: 'Creator Shoutout Cut • Social',
+      category: 'Social',
+      tag: 'Social',
+      durationLabel: '0:06',
+      gradientColors: [Color(0xFFF43F5E), Color(0xFFFBBF24)],
+    ),
+
+    // ZapCut (India Game + All-Rounder Clips)
+    _ExploreClipItem(
+      id: 'zc_1',
+      title: 'Clutch Zone Rush • India Game',
+      category: 'ZapCut',
+      tag: 'Game Clip',
+      durationLabel: '0:08',
+      gradientColors: [Color(0xFF22C55E), Color(0xFF0F172A)],
+    ),
+    _ExploreClipItem(
+      id: 'zc_2',
+      title: 'Squad Wipe Slow-Mo • India Game',
+      category: 'ZapCut',
+      tag: 'Game Clip',
+      durationLabel: '0:07',
+      gradientColors: [Color(0xFFEF4444), Color(0xFFF59E0B)],
+    ),
+    _ExploreClipItem(
+      id: 'zc_3',
+      title: 'All-Rounder Montage • ZapCut',
+      category: 'ZapCut',
+      tag: 'All-Rounder',
+      durationLabel: '0:09',
+      gradientColors: [Color(0xFFA855F7), Color(0xFF06B6D4)],
     ),
   ];
 }
@@ -1903,34 +1948,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _addBlankClipToTimeline() async {
-    _pushUndoSnapshot();
-    await _controller?.pause();
-    await _audioPlayer.pause();
-
-    final blankSeg = _ClipSegment(
-      id: 'blank_${DateTime.now().microsecondsSinceEpoch}',
-      isBlank: true,
-      sourceDurationMs: 4000.0,
-      startMs: 0.0,
-      endMs: 4000.0,
-    );
-
-    final insertIndex = _segments.isEmpty
-        ? 0
-        : (_selectedSegmentIndex.clamp(0, _segments.length - 1) + 1);
-
-    setState(() {
-      _mode = _StudioMode.video;
-      _isInAudioMode = false;
-      _segments.insert(insertIndex, blankSeg);
-      _selectedSegmentIndex = insertIndex;
-      _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
-      _isPlayingUi = false;
-    });
-    _showStatusBanner('Blank clip added');
-  }
-
   Future<void> _addVideoFileToTimeline(File file) async {
     if (!mounted || !await file.exists()) return;
 
@@ -2009,16 +2026,14 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_isPickingVideo) return;
     _isPickingVideo = true;
     try {
-      await showModalBottomSheet<void>(
+      await showGeneralDialog<void>(
         context: context,
-        isScrollControlled: true,
-        backgroundColor: const Color(0xFF17161C),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-        ),
-        builder: (_) => _ZapCutMediaTabsSheet(
+        barrierDismissible: true,
+        barrierLabel: 'ZapCutMedia',
+        barrierColor: const Color(0xFF141318),
+        pageBuilder: (ctx, _, __) => _ZapCutMediaTabsSheet(
           initialTab: initialTab,
-          logoWidget: _buildZapCutLogo(size: 16),
+          logoWidget: _buildZapCutLogo(size: 18),
           onPickVideoFallback: () async {
             final x = await _picker.pickVideo(source: ImageSource.gallery);
             return x == null ? null : File(x.path);
@@ -2038,7 +2053,6 @@ class _HomeScreenState extends State<HomeScreen> {
               _photoFlipH = false;
             });
           },
-          onAddBlankClip: _addBlankClipToTimeline,
         ),
       );
     } catch (e) {
@@ -4530,7 +4544,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 border: Border.all(color: zapYellow.withValues(alpha: 0.45)),
               ),
               child: const Text(
-                'ZapCut Studio • Hinglish Material + No Watermark',
+                'ZapCut Studio • My Vault & Explore • No Watermark',
                 style: TextStyle(
                   color: zapYellow,
                   fontSize: 12,
@@ -4541,7 +4555,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 16),
             _HubCard(
               title: 'Video',
-              subtitle: 'Recent (Haal Hi) & Material (Saamagri) • All India Comedy',
+              subtitle: 'My Vault & Explore • Clips, Festival, Picture, BG, Social',
               icon: Icons.videocam_rounded,
               color: zapYellow,
               onTap: () => unawaited(_openZapCutGalleryPicker(initialTab: 'VIDEO')),
@@ -4590,7 +4604,6 @@ class _ZapCutMediaTabsSheet extends StatefulWidget {
   final Future<File?> Function() onPickPhotoFallback;
   final Future<void> Function(File file) onAddVideoToTimeline;
   final Future<void> Function(File file) onOpenPhotoEditor;
-  final Future<void> Function() onAddBlankClip;
 
   const _ZapCutMediaTabsSheet({
     required this.initialTab,
@@ -4599,7 +4612,6 @@ class _ZapCutMediaTabsSheet extends StatefulWidget {
     required this.onPickPhotoFallback,
     required this.onAddVideoToTimeline,
     required this.onOpenPhotoEditor,
-    required this.onAddBlankClip,
   });
 
   @override
@@ -4607,10 +4619,9 @@ class _ZapCutMediaTabsSheet extends StatefulWidget {
 }
 
 class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
-  String _section = 'RECENT';
-  late String _mediaFilter;
-  _MaterialLanguage _selectedLang = _MaterialLanguage.all;
-  String _materialCategory = 'Comedy';
+  String _section = 'MY_VAULT'; // MY_VAULT | EXPLORE
+  late String _mediaFilter; // VIDEO | PHOTO | ALL
+  String _selectedCategory = 'Clips';
   final Set<String> _downloadedIds = {};
   final Map<String, File> _downloadedFiles = {};
   String? _downloadingId;
@@ -4621,7 +4632,27 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     _mediaFilter = widget.initialTab;
   }
 
-  Future<File> _downloadOrCreateEditableClip(_MaterialClipItem item) async {
+  Future<void> _openDirectGalleryByFilter(
+    BuildContext context,
+    String filter,
+  ) async {
+    if (filter == 'PHOTO') {
+      final f = await widget.onPickPhotoFallback();
+      if (f != null && context.mounted) {
+        Navigator.pop(context);
+        await widget.onOpenPhotoEditor(f);
+      }
+      return;
+    }
+
+    final f = await widget.onPickVideoFallback();
+    if (f != null && context.mounted) {
+      Navigator.pop(context);
+      await widget.onAddVideoToTimeline(f);
+    }
+  }
+
+  Future<File> _downloadOrCreateEditableClip(_ExploreClipItem item) async {
     if (_downloadedFiles.containsKey(item.id) &&
         _downloadedFiles[item.id]!.existsSync()) {
       return _downloadedFiles[item.id]!;
@@ -4630,7 +4661,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     setState(() => _downloadingId = item.id);
     try {
       final dir = await getTemporaryDirectory();
-      final outFile = File('${dir.path}/zapcut_mat_${item.id}.mp4');
+      final outFile = File('${dir.path}/zapcut_exp_${item.id}.mp4');
 
       if (item.remoteUrl != null && item.remoteUrl!.isNotEmpty) {
         final cmd = '-y -i "${item.remoteUrl}" -c copy "${outFile.path}"';
@@ -4643,7 +4674,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
         }
       }
 
-      final hex = item.accentColor
+      final hex = item.gradientColors.first
           .toARGB32()
           .toRadixString(16)
           .padLeft(8, '0')
@@ -4666,33 +4697,29 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
   @override
   Widget build(BuildContext context) {
     const zapYellow = Color(0xFFFFC700);
-    final materialList = _ZapCutMaterialCatalog.items.where((m) {
-      final langOk =
-          _selectedLang == _MaterialLanguage.all || m.language == _selectedLang;
-      final catOk =
-          _materialCategory == 'All' || m.category == _materialCategory;
-      return langOk && catOk;
-    }).toList();
+    final exploreList = _ZapCutExploreCatalog.items
+        .where((item) => item.category == _selectedCategory)
+        .toList();
 
-    return SafeArea(
-      child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.82,
+    return Scaffold(
+      backgroundColor: const Color(0xFF141318),
+      body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 10, 6),
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
               child: Row(
                 children: [
                   _SectionPill(
-                    label: 'Recent (Haal Hi)',
-                    active: _section == 'RECENT',
-                    onTap: () => setState(() => _section = 'RECENT'),
+                    label: 'My Vault',
+                    active: _section == 'MY_VAULT',
+                    onTap: () => setState(() => _section = 'MY_VAULT'),
                   ),
                   const SizedBox(width: 10),
                   _SectionPill(
-                    label: 'Material (Saamagri)',
-                    active: _section == 'MATERIAL',
-                    onTap: () => setState(() => _section = 'MATERIAL'),
+                    label: 'Explore',
+                    active: _section == 'EXPLORE',
+                    onTap: () => setState(() => _section = 'EXPLORE'),
                   ),
                   const Spacer(),
                   IconButton(
@@ -4702,7 +4729,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                 ],
               ),
             ),
-            if (_section == 'RECENT') ...[
+            if (_section == 'MY_VAULT') ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 child: Row(
@@ -4722,7 +4749,10 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                         selected: active,
                         selectedColor: zapYellow,
                         backgroundColor: const Color(0xFF24232C),
-                        onSelected: (_) => setState(() => _mediaFilter = tab),
+                        onSelected: (_) async {
+                          setState(() => _mediaFilter = tab);
+                          await _openDirectGalleryByFilter(context, tab);
+                        },
                       ),
                     );
                   }).toList(),
@@ -4730,99 +4760,73 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
               ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: GridView.count(
-                    crossAxisCount: 3,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
                     children: [
-                      InkWell(
-                        onTap: () async {
-                          Navigator.pop(context);
-                          await widget.onAddBlankClip();
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF232530),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.white24),
-                          ),
-                          child: const Center(
-                            child: Text(
-                              'Blank',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
+                      if (_mediaFilter == 'VIDEO' || _mediaFilter == 'ALL')
+                        Expanded(
+                          child: InkWell(
+                            onTap: () =>
+                                _openDirectGalleryByFilter(context, 'VIDEO'),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                color: zapYellow.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: zapYellow),
+                              ),
+                              child: const Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.video_library,
+                                      color: zapYellow, size: 42),
+                                  SizedBox(height: 8),
+                                  Text(
+                                    'Gallery Videos Kholein',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      if (_mediaFilter == 'VIDEO' || _mediaFilter == 'ALL')
-                        InkWell(
-                          onTap: () async {
-                            final f = await widget.onPickVideoFallback();
-                            if (f != null && context.mounted) {
-                              Navigator.pop(context);
-                              await widget.onAddVideoToTimeline(f);
-                            }
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: zapYellow.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: zapYellow),
-                            ),
-                            child: const Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.video_library,
-                                    color: zapYellow, size: 30),
-                                SizedBox(height: 4),
-                                Text(
-                                  'Video Chunein',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
                       if (_mediaFilter == 'PHOTO' || _mediaFilter == 'ALL')
-                        InkWell(
-                          onTap: () async {
-                            final f = await widget.onPickPhotoFallback();
-                            if (f != null && context.mounted) {
-                              Navigator.pop(context);
-                              await widget.onOpenPhotoEditor(f);
-                            }
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF38BDF8)
-                                  .withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(8),
-                              border:
-                                  Border.all(color: const Color(0xFF38BDF8)),
-                            ),
-                            child: const Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.photo_library,
-                                    color: Color(0xFF38BDF8), size: 30),
-                                SizedBox(height: 4),
-                                Text(
-                                  'Photo Chunein',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
+                        Expanded(
+                          child: InkWell(
+                            onTap: () =>
+                                _openDirectGalleryByFilter(context, 'PHOTO'),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF38BDF8)
+                                    .withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(14),
+                                border:
+                                    Border.all(color: const Color(0xFF38BDF8)),
+                              ),
+                              child: const Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.photo_library,
+                                      color: Color(0xFF38BDF8), size: 42),
+                                  SizedBox(height: 8),
+                                  Text(
+                                    'Gallery Photos Kholein',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -4832,47 +4836,25 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
               ),
             ] else ...[
               SizedBox(
-                height: 38,
+                height: 40,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: _MaterialLanguage.values.map((lang) {
-                    final sel = _selectedLang == lang;
+                  children: _ZapCutExploreCatalog.categories.map((cat) {
+                    final sel = _selectedCategory == cat;
                     return Padding(
-                      padding: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(lang.label,
-                            style: const TextStyle(fontSize: 11)),
+                        label: Text(cat, style: const TextStyle(fontSize: 12)),
                         selected: sel,
                         selectedColor: zapYellow,
                         backgroundColor: const Color(0xFF24232C),
                         labelStyle: TextStyle(
                           color: sel ? Colors.black : Colors.white,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
-                        onSelected: (_) => setState(() => _selectedLang = lang),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 34,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: ['Comedy', 'Green Screen', 'Festival', 'All']
-                      .map((cat) {
-                    final sel = _materialCategory == cat;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: FilterChip(
-                        label: Text(cat, style: const TextStyle(fontSize: 11)),
-                        selected: sel,
-                        selectedColor: const Color(0xFFFF2E7E),
                         onSelected: (_) =>
-                            setState(() => _materialCategory = cat),
+                            setState(() => _selectedCategory = cat),
                       ),
                     );
                   }).toList(),
@@ -4886,19 +4868,26 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                     crossAxisCount: 2,
                     mainAxisSpacing: 10,
                     crossAxisSpacing: 10,
-                    childAspectRatio: 1.05,
+                    childAspectRatio: 0.96,
                   ),
-                  itemCount: materialList.length,
+                  itemCount: exploreList.length,
                   itemBuilder: (ctx, i) {
-                    final item = materialList[i];
+                    final item = exploreList[i];
                     final isDownloaded = _downloadedIds.contains(item.id);
                     final isBusy = _downloadingId == item.id;
                     return Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1F222C),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            item.gradientColors.first.withValues(alpha: 0.35),
+                            const Color(0xFF1A1D26),
+                          ],
+                        ),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white12),
+                        border: Border.all(color: Colors.white16),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4909,13 +4898,13 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: item.accentColor.withValues(alpha: 0.2),
+                                  color: Colors.black.withValues(alpha: 0.45),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  item.language.label,
-                                  style: TextStyle(
-                                    color: item.accentColor,
+                                  item.tag,
+                                  style: const TextStyle(
+                                    color: zapYellow,
                                     fontSize: 10,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -4925,7 +4914,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                               Text(
                                 item.durationLabel,
                                 style: const TextStyle(
-                                    color: Colors.white54, fontSize: 10),
+                                    color: Colors.white70, fontSize: 10),
                               ),
                             ],
                           ),
@@ -5010,7 +4999,7 @@ class _SectionPill extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: active ? const Color(0xFFFFC700) : const Color(0xFF24232C),
           borderRadius: BorderRadius.circular(18),
@@ -5020,7 +5009,7 @@ class _SectionPill extends StatelessWidget {
           style: TextStyle(
             color: active ? Colors.black : Colors.white,
             fontWeight: FontWeight.w800,
-            fontSize: 12,
+            fontSize: 12.5,
           ),
         ),
       ),
