@@ -1704,6 +1704,7 @@ class _HomeScreenState extends State<HomeScreen> {
       candidate = temp;
     }
 
+    if (candidate == null) return;
     final VideoPlayerController readyCtrl = candidate;
 
     if (!mounted) {
