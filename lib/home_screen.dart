@@ -1687,12 +1687,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     // Different video file -> promote preloaded controller if ready
-    VideoPlayerController? readyCtrl;
+    VideoPlayerController? candidate;
     if (_nextController != null &&
         _nextController!.value.isInitialized &&
         _nextLoadedPath == nextSeg.file!.path &&
         _nextPreparedIndex == nextIdx) {
-      readyCtrl = _nextController;
+      candidate = _nextController;
       _nextController = null;
       _nextLoadedPath = null;
       _nextPreparedIndex = null;
@@ -1701,8 +1701,10 @@ class _HomeScreenState extends State<HomeScreen> {
       await temp.initialize();
       temp.setLooping(false);
       await temp.seekTo(Duration(milliseconds: nextSeg.startMs.round()));
-      readyCtrl = temp;
+      candidate = temp;
     }
+
+    final VideoPlayerController readyCtrl = candidate;
 
     if (!mounted) {
       await readyCtrl.dispose();
