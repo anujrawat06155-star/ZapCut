@@ -2012,7 +2012,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openZapCutGalleryPicker({
     String initialTab = 'VIDEO',
-    bool autoOpenGallery = true,
+    bool autoOpenGallery = false,
   }) async {
     if (_isPickingVideo) return;
     _isPickingVideo = true;
@@ -2079,7 +2079,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _addVideoClip() async {
-    await _openZapCutGalleryPicker(initialTab: 'VIDEO', autoOpenGallery: true);
+    await _openZapCutGalleryPicker(initialTab: 'VIDEO', autoOpenGallery: false);
   }
 
   Future<void> _replaceCurrentSegment() async {
@@ -2562,7 +2562,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _pickPhotoForEditor() async {
-    await _openZapCutGalleryPicker(initialTab: 'PHOTO', autoOpenGallery: true);
+    await _openZapCutGalleryPicker(initialTab: 'PHOTO', autoOpenGallery: false);
   }
 
   Future<void> _saveEditedPhoto() async {
@@ -3872,8 +3872,8 @@ class _HomeScreenState extends State<HomeScreen> {
       height: 56,
       child: Center(
         child: InkWell(
-          onTap: () => unawaited(
-              _openZapCutGalleryPicker(initialTab: 'VIDEO', autoOpenGallery: false)),
+          onTap: () => unawaited(_openZapCutGalleryPicker(
+              initialTab: 'VIDEO', autoOpenGallery: false)),
           borderRadius: BorderRadius.circular(12),
           child: Container(
             width: 40,
@@ -4569,19 +4569,20 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 16),
             _HubCard(
               title: 'Video',
-              subtitle: 'Instant Gallery • My Vault & Explore Clips',
+              subtitle: 'My Vault & Explore • Video, Photo, All',
               icon: Icons.videocam_rounded,
               color: zapYellow,
               onTap: () => unawaited(_openZapCutGalleryPicker(
-                  initialTab: 'VIDEO', autoOpenGallery: true)),
+                  initialTab: 'VIDEO', autoOpenGallery: false)),
             ),
             const SizedBox(height: 12),
             _HubCard(
               title: 'Photo',
-              subtitle: 'Instant Photo Gallery • Brightness, Rotate & Flip',
+              subtitle: 'My Vault & Explore • Photo Editor',
               icon: Icons.photo_library_rounded,
               color: const Color(0xFF38BDF8),
-              onTap: _pickPhotoForEditor,
+              onTap: () => unawaited(_openZapCutGalleryPicker(
+                  initialTab: 'PHOTO', autoOpenGallery: false)),
             ),
             const SizedBox(height: 12),
             _HubCard(
@@ -4722,7 +4723,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
+              padding: const EdgeInsets.fromLTRB(18, 12, 12, 10),
               child: Row(
                 children: [
                   _SectionPill(
@@ -4736,7 +4737,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                     active: _section == 'EXPLORE',
                     onTap: () => setState(() => _section = 'EXPLORE'),
                   ),
-                  const SizedBox(width: 24),
+                  const SizedBox(width: 28),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close, color: Colors.white70),
