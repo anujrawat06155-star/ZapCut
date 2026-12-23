@@ -47,9 +47,7 @@ class _ZapCutExploreCatalog {
     'ZapCut',
   ];
 
-  // Apni hosted/royalty-free MP4 URLs yahan daal sakte ho; khali hone par local editable clip banta hai.
   static const List<_ExploreClipItem> items = [
-    // Clips (India Comedy)
     _ExploreClipItem(
       id: 'clp_1',
       title: 'Sharma Ji Ka Reaction • Comedy',
@@ -74,8 +72,6 @@ class _ZapCutExploreCatalog {
       durationLabel: '0:07',
       gradientColors: [Color(0xFF00E5FF), Color(0xFF7B2CBF)],
     ),
-
-    // Festival (All India Festivals)
     _ExploreClipItem(
       id: 'fst_1',
       title: 'Holi Rang Splash • India Fest',
@@ -100,8 +96,6 @@ class _ZapCutExploreCatalog {
       durationLabel: '0:07',
       gradientColors: [Color(0xFF00F5D4), Color(0xFFF15BB5)],
     ),
-
-    // Picture (India Picture Clips)
     _ExploreClipItem(
       id: 'pic_1',
       title: 'Heritage Fort Frame • Picture',
@@ -118,8 +112,6 @@ class _ZapCutExploreCatalog {
       durationLabel: '0:06',
       gradientColors: [Color(0xFFFB7185), Color(0xFF38BDF8)],
     ),
-
-    // Background (Shocking / Eye-Catching Colors)
     _ExploreClipItem(
       id: 'bg_1',
       title: 'Electric Plasma Shock BG',
@@ -144,8 +136,6 @@ class _ZapCutExploreCatalog {
       durationLabel: '0:06',
       gradientColors: [Color(0xFFFFFF00), Color(0xFFFF0055)],
     ),
-
-    // Social (India Social Clips)
     _ExploreClipItem(
       id: 'soc_1',
       title: 'Reel Hook Transition • Social',
@@ -162,8 +152,6 @@ class _ZapCutExploreCatalog {
       durationLabel: '0:06',
       gradientColors: [Color(0xFFF43F5E), Color(0xFFFBBF24)],
     ),
-
-    // ZapCut (India Game + All-Rounder Clips)
     _ExploreClipItem(
       id: 'zc_1',
       title: 'Clutch Zone Rush • India Game',
@@ -2022,10 +2010,35 @@ class _HomeScreenState extends State<HomeScreen> {
     }());
   }
 
-  Future<void> _openZapCutGalleryPicker({String initialTab = 'VIDEO'}) async {
+  Future<void> _openZapCutGalleryPicker({
+    String initialTab = 'VIDEO',
+    bool autoOpenGallery = true,
+  }) async {
     if (_isPickingVideo) return;
     _isPickingVideo = true;
     try {
+      if (autoOpenGallery && initialTab == 'PHOTO') {
+        final f = await _picker.pickImage(source: ImageSource.gallery);
+        if (f != null && mounted) {
+          setState(() {
+            _mode = _StudioMode.photo;
+            _photoFile = File(f.path);
+            _photoBrightness = 0.0;
+            _photoQuarterTurns = 0;
+            _photoFlipH = false;
+          });
+        }
+        return;
+      }
+
+      if (autoOpenGallery && initialTab == 'VIDEO') {
+        final f = await _picker.pickVideo(source: ImageSource.gallery);
+        if (f != null && mounted) {
+          await _addVideoFileToTimeline(File(f.path));
+        }
+        return;
+      }
+
       await showGeneralDialog<void>(
         context: context,
         barrierDismissible: true,
@@ -2066,7 +2079,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _addVideoClip() async {
-    await _openZapCutGalleryPicker(initialTab: 'VIDEO');
+    await _openZapCutGalleryPicker(initialTab: 'VIDEO', autoOpenGallery: true);
   }
 
   Future<void> _replaceCurrentSegment() async {
@@ -2549,7 +2562,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _pickPhotoForEditor() async {
-    await _openZapCutGalleryPicker(initialTab: 'PHOTO');
+    await _openZapCutGalleryPicker(initialTab: 'PHOTO', autoOpenGallery: true);
   }
 
   Future<void> _saveEditedPhoto() async {
@@ -3859,7 +3872,8 @@ class _HomeScreenState extends State<HomeScreen> {
       height: 56,
       child: Center(
         child: InkWell(
-          onTap: () => unawaited(_openZapCutGalleryPicker(initialTab: 'VIDEO')),
+          onTap: () => unawaited(
+              _openZapCutGalleryPicker(initialTab: 'VIDEO', autoOpenGallery: false)),
           borderRadius: BorderRadius.circular(12),
           child: Container(
             width: 40,
@@ -4555,15 +4569,16 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 16),
             _HubCard(
               title: 'Video',
-              subtitle: 'My Vault & Explore • Clips, Festival, Picture, BG, Social',
+              subtitle: 'Instant Gallery • My Vault & Explore Clips',
               icon: Icons.videocam_rounded,
               color: zapYellow,
-              onTap: () => unawaited(_openZapCutGalleryPicker(initialTab: 'VIDEO')),
+              onTap: () => unawaited(_openZapCutGalleryPicker(
+                  initialTab: 'VIDEO', autoOpenGallery: true)),
             ),
             const SizedBox(height: 12),
             _HubCard(
               title: 'Photo',
-              subtitle: 'Direct Photo Gallery • Brightness, Rotate & Flip',
+              subtitle: 'Instant Photo Gallery • Brightness, Rotate & Flip',
               icon: Icons.photo_library_rounded,
               color: const Color(0xFF38BDF8),
               onTap: _pickPhotoForEditor,
@@ -4707,7 +4722,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
+              padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
               child: Row(
                 children: [
                   _SectionPill(
@@ -4715,13 +4730,13 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                     active: _section == 'MY_VAULT',
                     onTap: () => setState(() => _section = 'MY_VAULT'),
                   ),
-                  const SizedBox(width: 10),
+                  const Spacer(),
                   _SectionPill(
                     label: 'Explore',
                     active: _section == 'EXPLORE',
                     onTap: () => setState(() => _section = 'EXPLORE'),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 24),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close, color: Colors.white70),
@@ -4731,12 +4746,12 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
             ),
             if (_section == 'MY_VAULT') ...[
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 child: Row(
                   children: ['VIDEO', 'PHOTO', 'ALL'].map((tab) {
                     final active = _mediaFilter == tab;
                     return Padding(
-                      padding: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.only(right: 10),
                       child: ChoiceChip(
                         label: Text(
                           tab,
@@ -4751,86 +4766,51 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                         backgroundColor: const Color(0xFF24232C),
                         onSelected: (_) async {
                           setState(() => _mediaFilter = tab);
-                          await _openDirectGalleryByFilter(context, tab);
+                          if (tab == 'ALL') {
+                            final choice = await showModalBottomSheet<String>(
+                              context: context,
+                              backgroundColor: const Color(0xFF1C1B22),
+                              builder: (bCtx) => SafeArea(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ListTile(
+                                      leading: const Icon(Icons.videocam,
+                                          color: zapYellow),
+                                      title: const Text('Pick Video (All Media)',
+                                          style:
+                                              TextStyle(color: Colors.white)),
+                                      onTap: () => Navigator.pop(bCtx, 'VIDEO'),
+                                    ),
+                                    ListTile(
+                                      leading: const Icon(Icons.photo,
+                                          color: Color(0xFF38BDF8)),
+                                      title: const Text('Pick Photo (All Media)',
+                                          style:
+                                              TextStyle(color: Colors.white)),
+                                      onTap: () => Navigator.pop(bCtx, 'PHOTO'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                            if (choice != null && context.mounted) {
+                              await _openDirectGalleryByFilter(context, choice);
+                            }
+                          } else {
+                            await _openDirectGalleryByFilter(context, tab);
+                          }
                         },
                       ),
                     );
                   }).toList(),
                 ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    children: [
-                      if (_mediaFilter == 'VIDEO' || _mediaFilter == 'ALL')
-                        Expanded(
-                          child: InkWell(
-                            onTap: () =>
-                                _openDirectGalleryByFilter(context, 'VIDEO'),
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              width: double.infinity,
-                              margin: const EdgeInsets.only(bottom: 12),
-                              decoration: BoxDecoration(
-                                color: zapYellow.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: zapYellow),
-                              ),
-                              child: const Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.video_library,
-                                      color: zapYellow, size: 42),
-                                  SizedBox(height: 8),
-                                  Text(
-                                    'Gallery Videos Kholein',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (_mediaFilter == 'PHOTO' || _mediaFilter == 'ALL')
-                        Expanded(
-                          child: InkWell(
-                            onTap: () =>
-                                _openDirectGalleryByFilter(context, 'PHOTO'),
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF38BDF8)
-                                    .withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(14),
-                                border:
-                                    Border.all(color: const Color(0xFF38BDF8)),
-                              ),
-                              child: const Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.photo_library,
-                                      color: Color(0xFF38BDF8), size: 42),
-                                  SizedBox(height: 8),
-                                  Text(
-                                    'Gallery Photos Kholein',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+              const Expanded(
+                child: Center(
+                  child: Text(
+                    'VIDEO, PHOTO ya ALL tap karke turant gallery kholein',
+                    style: TextStyle(color: Colors.white54, fontSize: 12.5),
                   ),
                 ),
               ),
@@ -4887,7 +4867,8 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                           ],
                         ),
                         borderRadius: BorderRadius.circular(12),
-                       border: Border.all(color: Colors.white.withValues(alpha: 0.16))
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.16)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
