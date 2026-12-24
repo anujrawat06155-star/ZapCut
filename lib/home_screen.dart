@@ -2043,7 +2043,7 @@ class _HomeScreenState extends State<HomeScreen> {
         context: context,
         barrierDismissible: true,
         barrierLabel: 'ZapCutMedia',
-        barrierColor: const Color(0xFF141318),
+        barrierColor: const Color(0xFF0B0D18),
         pageBuilder: (ctx, _, __) => _ZapCutMediaTabsSheet(
           initialTab: initialTab,
           logoWidget: _buildZapCutLogo(size: 18),
@@ -4515,9 +4515,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildHubView() {
     const zapYellow = Color(0xFFFFC700);
     return Scaffold(
-      backgroundColor: const Color(0xFF141318),
+      backgroundColor: const Color(0xFF0B0D18),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1B1920),
+        backgroundColor: const Color(0xFF0B0D18).withValues(alpha: 0.55),
         elevation: 0,
         title: Row(
           children: [
@@ -4529,71 +4530,131 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: zapYellow,
                 fontWeight: FontWeight.w900,
                 fontSize: 21,
+                letterSpacing: 0.5,
               ),
             ),
           ],
         ),
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF231F14),
-              Color(0xFF141318),
-              Color(0xFF10131A),
-            ],
-          ),
-        ),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: zapYellow.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: zapYellow.withValues(alpha: 0.45)),
+      body: Stack(
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                stops: [0.0, 0.45, 0.82, 1.0],
+                colors: [
+                  Color(0xFF2B1B4E),
+                  Color(0xFF101935),
+                  Color(0xFF0B2A38),
+                  Color(0xFF2E1D07),
+                ],
               ),
-              child: const Text(
-                'ZapCut Studio • My Vault & Explore • No Watermark',
-                style: TextStyle(
-                  color: zapYellow,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+            ),
+          ),
+          Positioned(
+            top: -90,
+            right: -70,
+            child: IgnorePointer(
+              child: Container(
+                width: 260,
+                height: 260,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFFFFC700).withValues(alpha: 0.34),
+                      const Color(0xFFFF5E00).withValues(alpha: 0.08),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            _HubCard(
-              title: 'Video',
-              subtitle: 'My Vault & Explore • Video, Photo, All',
-              icon: Icons.videocam_rounded,
-              color: zapYellow,
-              onTap: () => unawaited(_openZapCutGalleryPicker(
-                  initialTab: 'VIDEO', autoOpenGallery: false)),
+          ),
+          Positioned(
+            bottom: -110,
+            left: -80,
+            child: IgnorePointer(
+              child: Container(
+                width: 290,
+                height: 290,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFFFF2E7E).withValues(alpha: 0.24),
+                      const Color(0xFF00E5FF).withValues(alpha: 0.08),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
-            _HubCard(
-              title: 'Photo',
-              subtitle: 'My Vault & Explore • Photo Editor',
-              icon: Icons.photo_library_rounded,
-              color: const Color(0xFF38BDF8),
-              onTap: () => unawaited(_openZapCutGalleryPicker(
-                  initialTab: 'PHOTO', autoOpenGallery: false)),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          zapYellow.withValues(alpha: 0.22),
+                          const Color(0xFFFF2E7E).withValues(alpha: 0.14),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: zapYellow.withValues(alpha: 0.65),
+                      ),
+                    ),
+                    child: const Text(
+                      'ZapCut Studio • MY VAULT & EXPLORE • No Watermark',
+                      style: TextStyle(
+                        color: zapYellow,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _HubCard(
+                    title: 'Video',
+                    subtitle: 'MY VAULT & EXPLORE • Video, Photo, All',
+                    icon: Icons.videocam_rounded,
+                    color: zapYellow,
+                    onTap: () => unawaited(_openZapCutGalleryPicker(
+                        initialTab: 'VIDEO', autoOpenGallery: false)),
+                  ),
+                  const SizedBox(height: 12),
+                  _HubCard(
+                    title: 'Photo',
+                    subtitle: 'MY VAULT & EXPLORE • Photo Editor',
+                    icon: Icons.photo_library_rounded,
+                    color: const Color(0xFF38BDF8),
+                    onTap: () => unawaited(_openZapCutGalleryPicker(
+                        initialTab: 'PHOTO', autoOpenGallery: false)),
+                  ),
+                  const SizedBox(height: 12),
+                  _HubCard(
+                    title: 'Collage',
+                    subtitle: 'Multi-photo Grid & Spacing',
+                    icon: Icons.grid_view_rounded,
+                    color: const Color(0xFFFB7185),
+                    onTap: _pickPhotosForCollage,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            _HubCard(
-              title: 'Collage',
-              subtitle: 'Multi-photo Grid & Spacing',
-              icon: Icons.grid_view_rounded,
-              color: const Color(0xFFFB7185),
-              onTap: _pickPhotosForCollage,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -4718,247 +4779,269 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
         .toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFF141318),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 12, 10),
-              child: Row(
-                children: [
-                  _SectionPill(
-                    label: 'My Vault',
-                    active: _section == 'MY_VAULT',
-                    onTap: () => setState(() => _section = 'MY_VAULT'),
-                  ),
-                  const Spacer(),
-                  _SectionPill(
-                    label: 'Explore',
-                    active: _section == 'EXPLORE',
-                    onTap: () => setState(() => _section = 'EXPLORE'),
-                  ),
-                  const SizedBox(width: 28),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, color: Colors.white70),
-                  ),
-                ],
-              ),
-            ),
-            if (_section == 'MY_VAULT') ...[
+      backgroundColor: const Color(0xFF0B0D18),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF281A44),
+              Color(0xFF11172A),
+              Color(0xFF241A0C),
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                padding: const EdgeInsets.fromLTRB(18, 12, 12, 10),
                 child: Row(
-                  children: ['VIDEO', 'PHOTO', 'ALL'].map((tab) {
-                    final active = _mediaFilter == tab;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: ChoiceChip(
-                        label: Text(
-                          tab,
-                          style: TextStyle(
-                            color: active ? Colors.black : Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
+                  children: [
+                    _SectionPill(
+                      label: 'MY VAULT',
+                      active: _section == 'MY_VAULT',
+                      onTap: () => setState(() => _section = 'MY_VAULT'),
+                    ),
+                    const Spacer(),
+                    _SectionPill(
+                      label: 'EXPLORE',
+                      active: _section == 'EXPLORE',
+                      onTap: () => setState(() => _section = 'EXPLORE'),
+                    ),
+                    const SizedBox(width: 28),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ),
+              if (_section == 'MY_VAULT') ...[
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  child: Row(
+                    children: ['VIDEO', 'PHOTO', 'ALL'].map((tab) {
+                      final active = _mediaFilter == tab;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: ChoiceChip(
+                          label: Text(
+                            tab,
+                            style: TextStyle(
+                              color: active ? Colors.black : Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                            ),
                           ),
-                        ),
-                        selected: active,
-                        selectedColor: zapYellow,
-                        backgroundColor: const Color(0xFF24232C),
-                        onSelected: (_) async {
-                          setState(() => _mediaFilter = tab);
-                          if (tab == 'ALL') {
-                            final choice = await showModalBottomSheet<String>(
-                              context: context,
-                              backgroundColor: const Color(0xFF1C1B22),
-                              builder: (bCtx) => SafeArea(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    ListTile(
-                                      leading: const Icon(Icons.videocam,
-                                          color: zapYellow),
-                                      title: const Text('Pick Video (All Media)',
-                                          style:
-                                              TextStyle(color: Colors.white)),
-                                      onTap: () => Navigator.pop(bCtx, 'VIDEO'),
-                                    ),
-                                    ListTile(
-                                      leading: const Icon(Icons.photo,
-                                          color: Color(0xFF38BDF8)),
-                                      title: const Text('Pick Photo (All Media)',
-                                          style:
-                                              TextStyle(color: Colors.white)),
-                                      onTap: () => Navigator.pop(bCtx, 'PHOTO'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                            if (choice != null && context.mounted) {
-                              await _openDirectGalleryByFilter(context, choice);
-                            }
-                          } else {
-                            await _openDirectGalleryByFilter(context, tab);
-                          }
-                        },
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const Expanded(
-                child: Center(
-                  child: Text(
-                    'VIDEO, PHOTO ya ALL tap karke turant gallery kholein',
-                    style: TextStyle(color: Colors.white54, fontSize: 12.5),
-                  ),
-                ),
-              ),
-            ] else ...[
-              SizedBox(
-                height: 40,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: _ZapCutExploreCatalog.categories.map((cat) {
-                    final sel = _selectedCategory == cat;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(cat, style: const TextStyle(fontSize: 12)),
-                        selected: sel,
-                        selectedColor: zapYellow,
-                        backgroundColor: const Color(0xFF24232C),
-                        labelStyle: TextStyle(
-                          color: sel ? Colors.black : Colors.white,
-                          fontWeight: FontWeight.w800,
-                        ),
-                        onSelected: (_) =>
-                            setState(() => _selectedCategory = cat),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: GridView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: 0.96,
-                  ),
-                  itemCount: exploreList.length,
-                  itemBuilder: (ctx, i) {
-                    final item = exploreList[i];
-                    final isDownloaded = _downloadedIds.contains(item.id);
-                    final isBusy = _downloadingId == item.id;
-                    return Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            item.gradientColors.first.withValues(alpha: 0.35),
-                            const Color(0xFF1A1D26),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.16)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.45),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  item.tag,
-                                  style: const TextStyle(
-                                    color: zapYellow,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
+                          selected: active,
+                          selectedColor: zapYellow,
+                          backgroundColor: const Color(0xFF24232C),
+                          onSelected: (_) async {
+                            setState(() => _mediaFilter = tab);
+                            if (tab == 'ALL') {
+                              final choice = await showModalBottomSheet<String>(
+                                context: context,
+                                backgroundColor: const Color(0xFF1C1B22),
+                                builder: (bCtx) => SafeArea(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ListTile(
+                                        leading: const Icon(Icons.videocam,
+                                            color: zapYellow),
+                                        title: const Text(
+                                            'Pick Video (All Media)',
+                                            style:
+                                                TextStyle(color: Colors.white)),
+                                        onTap: () =>
+                                            Navigator.pop(bCtx, 'VIDEO'),
+                                      ),
+                                      ListTile(
+                                        leading: const Icon(Icons.photo,
+                                            color: Color(0xFF38BDF8)),
+                                        title: const Text(
+                                            'Pick Photo (All Media)',
+                                            style:
+                                                TextStyle(color: Colors.white)),
+                                        onTap: () =>
+                                            Navigator.pop(bCtx, 'PHOTO'),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                item.durationLabel,
-                                style: const TextStyle(
-                                    color: Colors.white70, fontSize: 10),
-                              ),
+                              );
+                              if (choice != null && context.mounted) {
+                                await _openDirectGalleryByFilter(
+                                    context, choice);
+                              }
+                            } else {
+                              await _openDirectGalleryByFilter(context, tab);
+                            }
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const Expanded(
+                  child: Center(
+                    child: Text(
+                      'VIDEO, PHOTO ya ALL tap karke turant gallery kholein',
+                      style: TextStyle(color: Colors.white54, fontSize: 12.5),
+                    ),
+                  ),
+                ),
+              ] else ...[
+                SizedBox(
+                  height: 40,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    children: _ZapCutExploreCatalog.categories.map((cat) {
+                      final sel = _selectedCategory == cat;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(cat, style: const TextStyle(fontSize: 12)),
+                          selected: sel,
+                          selectedColor: zapYellow,
+                          backgroundColor: const Color(0xFF24232C),
+                          labelStyle: TextStyle(
+                            color: sel ? Colors.black : Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          onSelected: (_) =>
+                              setState(() => _selectedCategory = cat),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: GridView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 0.96,
+                    ),
+                    itemCount: exploreList.length,
+                    itemBuilder: (ctx, i) {
+                      final item = exploreList[i];
+                      final isDownloaded = _downloadedIds.contains(item.id);
+                      final isBusy = _downloadingId == item.id;
+                      return Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              item.gradientColors.first.withValues(alpha: 0.35),
+                              const Color(0xFF1A1D26),
                             ],
                           ),
-                          const Spacer(),
-                          Text(
-                            item.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12.5,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                    isDownloaded ? Colors.green : zapYellow,
-                                foregroundColor: Colors.black,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 6),
-                              ),
-                              onPressed: isBusy
-                                  ? null
-                                  : () async {
-                                      final file =
-                                          await _downloadOrCreateEditableClip(
-                                              item);
-                                      if (!context.mounted) return;
-                                      Navigator.pop(context);
-                                      await widget.onAddVideoToTimeline(file);
-                                    },
-                              icon: isBusy
-                                  ? const SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2),
-                                    )
-                                  : Icon(
-                                      isDownloaded ? Icons.edit : Icons.download,
-                                      size: 15,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.16)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.45),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    item.tag,
+                                    style: const TextStyle(
+                                      color: zapYellow,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
                                     ),
-                              label: Text(
-                                isDownloaded ? 'Edit' : 'Download & Edit',
-                                style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  item.durationLabel,
+                                  style: const TextStyle(
+                                      color: Colors.white70, fontSize: 10),
+                                ),
+                              ],
+                            ),
+                            const Spacer(),
+                            Text(
+                              item.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      isDownloaded ? Colors.green : zapYellow,
+                                  foregroundColor: Colors.black,
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 6),
+                                ),
+                                onPressed: isBusy
+                                    ? null
+                                    : () async {
+                                        final file =
+                                            await _downloadOrCreateEditableClip(
+                                                item);
+                                        if (!context.mounted) return;
+                                        Navigator.pop(context);
+                                        await widget.onAddVideoToTimeline(file);
+                                      },
+                                icon: isBusy
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2),
+                                      )
+                                    : Icon(
+                                        isDownloaded
+                                            ? Icons.edit
+                                            : Icons.download,
+                                        size: 15,
+                                      ),
+                                label: Text(
+                                  isDownloaded ? 'Edit' : 'Download & Edit',
+                                  style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -4992,6 +5075,7 @@ class _SectionPill extends StatelessWidget {
             color: active ? Colors.black : Colors.white,
             fontWeight: FontWeight.w800,
             fontSize: 12.5,
+            letterSpacing: 0.6,
           ),
         ),
       ),
@@ -5445,9 +5529,16 @@ class _HubCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF14161D),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              color.withValues(alpha: 0.16),
+              const Color(0xFF121522).withValues(alpha: 0.92),
+            ],
+          ),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white12),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
         child: Row(
           children: [
