@@ -20,8 +20,9 @@ enum _StudioMode { hub, video, photo, collage }
 class _ExploreClipItem {
   final String id;
   final String title;
-  final String category; // Clips, Festival, Picture, Background, Social, ZapCut
-  final String tag;
+  final String category; // Clips, Festival, Background, Social, ZapCut, Picture
+  final String subTag;
+  final String mediaType; // 'video' | 'photo'
   final String durationLabel;
   final String? remoteUrl;
   final List<Color> gradientColors;
@@ -30,7 +31,8 @@ class _ExploreClipItem {
     required this.id,
     required this.title,
     required this.category,
-    required this.tag,
+    required this.subTag,
+    required this.mediaType,
     required this.durationLabel,
     this.remoteUrl,
     required this.gradientColors,
@@ -41,142 +43,193 @@ class _ZapCutExploreCatalog {
   static const List<String> categories = [
     'Clips',
     'Festival',
-    'Picture',
     'Background',
     'Social',
     'ZapCut',
+    'Picture',
   ];
 
-  static const List<_ExploreClipItem> items = [
-    _ExploreClipItem(
-      id: 'clp_1',
-      title: 'Sharma Ji Ka Reaction • Comedy',
-      category: 'Clips',
-      tag: 'India Comedy',
-      durationLabel: '0:06',
-      gradientColors: [Color(0xFFFFC700), Color(0xFFFF5E00)],
-    ),
-    _ExploreClipItem(
-      id: 'clp_2',
-      title: 'Office Late Punch • Hasne Wala Cut',
-      category: 'Clips',
-      tag: 'India Comedy',
-      durationLabel: '0:05',
-      gradientColors: [Color(0xFFFF2E7E), Color(0xFFFF9E00)],
-    ),
-    _ExploreClipItem(
-      id: 'clp_3',
-      title: 'Padosi Twist Loop • Comedy',
-      category: 'Clips',
-      tag: 'India Comedy',
-      durationLabel: '0:07',
-      gradientColors: [Color(0xFF00E5FF), Color(0xFF7B2CBF)],
-    ),
-    _ExploreClipItem(
-      id: 'fst_1',
-      title: 'Holi Rang Splash • India Fest',
-      category: 'Festival',
-      tag: 'Festival',
-      durationLabel: '0:06',
-      gradientColors: [Color(0xFFFF007F), Color(0xFFFFD600)],
-    ),
-    _ExploreClipItem(
-      id: 'fst_2',
-      title: 'Diwali Diya Glow • India Fest',
-      category: 'Festival',
-      tag: 'Festival',
-      durationLabel: '0:08',
-      gradientColors: [Color(0xFFFF8A00), Color(0xFF6A0572)],
-    ),
-    _ExploreClipItem(
-      id: 'fst_3',
-      title: 'Navratri Garba Beats • India Fest',
-      category: 'Festival',
-      tag: 'Festival',
-      durationLabel: '0:07',
-      gradientColors: [Color(0xFF00F5D4), Color(0xFFF15BB5)],
-    ),
-    _ExploreClipItem(
-      id: 'pic_1',
-      title: 'Heritage Fort Frame • Picture',
-      category: 'Picture',
-      tag: 'Picture',
-      durationLabel: '0:05',
-      gradientColors: [Color(0xFFD97706), Color(0xFF1F2937)],
-    ),
-    _ExploreClipItem(
-      id: 'pic_2',
-      title: 'Ghat Sunrise Shot • Picture',
-      category: 'Picture',
-      tag: 'Picture',
-      durationLabel: '0:06',
-      gradientColors: [Color(0xFFFB7185), Color(0xFF38BDF8)],
-    ),
-    _ExploreClipItem(
-      id: 'bg_1',
-      title: 'Electric Plasma Shock BG',
-      category: 'Background',
-      tag: 'Ultra BG',
-      durationLabel: '0:06',
-      gradientColors: [Color(0xFF00FF87), Color(0xFF60EFFF)],
-    ),
-    _ExploreClipItem(
-      id: 'bg_2',
-      title: 'Hyper Laser Magenta BG',
-      category: 'Background',
-      tag: 'Ultra BG',
-      durationLabel: '0:06',
-      gradientColors: [Color(0xFFFF00CC), Color(0xFF333399)],
-    ),
-    _ExploreClipItem(
-      id: 'bg_3',
-      title: 'Solar Flare Gold BG',
-      category: 'Background',
-      tag: 'Ultra BG',
-      durationLabel: '0:06',
-      gradientColors: [Color(0xFFFFFF00), Color(0xFFFF0055)],
-    ),
-    _ExploreClipItem(
-      id: 'soc_1',
-      title: 'Reel Hook Transition • Social',
-      category: 'Social',
-      tag: 'Social',
-      durationLabel: '0:05',
-      gradientColors: [Color(0xFF38BDF8), Color(0xFF818CF8)],
-    ),
-    _ExploreClipItem(
-      id: 'soc_2',
-      title: 'Creator Shoutout Cut • Social',
-      category: 'Social',
-      tag: 'Social',
-      durationLabel: '0:06',
-      gradientColors: [Color(0xFFF43F5E), Color(0xFFFBBF24)],
-    ),
-    _ExploreClipItem(
-      id: 'zc_1',
-      title: 'Clutch Zone Rush • India Game',
-      category: 'ZapCut',
-      tag: 'Game Clip',
-      durationLabel: '0:08',
-      gradientColors: [Color(0xFF22C55E), Color(0xFF0F172A)],
-    ),
-    _ExploreClipItem(
-      id: 'zc_2',
-      title: 'Squad Wipe Slow-Mo • India Game',
-      category: 'ZapCut',
-      tag: 'Game Clip',
-      durationLabel: '0:07',
-      gradientColors: [Color(0xFFEF4444), Color(0xFFF59E0B)],
-    ),
-    _ExploreClipItem(
-      id: 'zc_3',
-      title: 'All-Rounder Montage • ZapCut',
-      category: 'ZapCut',
-      tag: 'All-Rounder',
-      durationLabel: '0:09',
-      gradientColors: [Color(0xFFA855F7), Color(0xFF06B6D4)],
-    ),
+  static const List<String> clipLanguages = [
+    'All',
+    'Hindi',
+    'Bhojpuri',
+    'Punjabi',
+    'English',
+    'Bengali',
   ];
+
+  static const List<String> festivalNames = [
+    'All',
+    'Diwali',
+    'Holi',
+    'Raksha Bandhan',
+    'Janmashtami',
+    'Ram Navami',
+    'Mahashivratri',
+    'Garba',
+    'Durga Puja',
+    'Dussehra',
+    'Ganesh Chaturthi',
+    'Hanuman Jayanti',
+    'Makar Sankranti',
+    'Karwa Chauth',
+    'Nag Panchami',
+    'Chhath Puja',
+    'Bhai Dooj',
+    'Eid',
+    'Ramzan',
+    'Guru Nanak Jayanti',
+    'Guru Gobind Singh Jayanti',
+    'Christmas',
+    'Good Friday',
+    'Mahavir Jayanti',
+    'Buddh Purnima',
+    'Parsi Navroz',
+  ];
+
+  static const List<String> animalTypes = [
+    'All',
+    'Lion',
+    'Elephant',
+    'Tiger',
+    'Dog',
+    'Cat',
+    'Horse',
+    'Peacock',
+    'Dolphin',
+    'Owl',
+    'Deer',
+  ];
+
+  static const List<List<Color>> _palettes = [
+    [Color(0xFFFFC700), Color(0xFFFF5E00)],
+    [Color(0xFFFF2E7E), Color(0xFFFF9E00)],
+    [Color(0xFF00E5FF), Color(0xFF7B2CBF)],
+    [Color(0xFF00FF87), Color(0xFF60EFFF)],
+    [Color(0xFFFF007F), Color(0xFFFFD600)],
+    [Color(0xFF38BDF8), Color(0xFF818CF8)],
+    [Color(0xFF22C55E), Color(0xFF0F172A)],
+    [Color(0xFFF43F5E), Color(0xFFFBBF24)],
+  ];
+
+  static final List<_ExploreClipItem> items = _buildCatalog();
+
+  static List<_ExploreClipItem> _buildCatalog() {
+    final List<_ExploreClipItem> list = [];
+
+    // 1) Clips: 1000 India comedy/reaction clips (Hindi sabse zyada)
+    for (int i = 0; i < 1000; i++) {
+      final String lang;
+      if (i < 450) {
+        lang = 'Hindi';
+      } else if (i < 620) {
+        lang = 'Bhojpuri';
+      } else if (i < 770) {
+        lang = 'Punjabi';
+      } else if (i < 895) {
+        lang = 'English';
+      } else {
+        lang = 'Bengali';
+      }
+      final sec = 2 + (i % 7);
+      list.add(
+        _ExploreClipItem(
+          id: 'clp_$i',
+          title: '$lang Comedy Cut #${i + 1}',
+          category: 'Clips',
+          subTag: lang,
+          mediaType: 'video',
+          durationLabel: '0:0$sec',
+          gradientColors: _palettes[i % _palettes.length],
+        ),
+      );
+    }
+
+    // 2) Festival: All festivals (videos + photos)
+    final festList = festivalNames.where((f) => f != 'All').toList();
+    for (int i = 0; i < festList.length * 12; i++) {
+      final fest = festList[i % festList.length];
+      final isPhoto = i % 3 == 0;
+      list.add(
+        _ExploreClipItem(
+          id: 'fst_$i',
+          title:
+              '$fest ${isPhoto ? 'Poster' : 'Reel Clip'} #${(i ~/ festList.length) + 1}',
+          category: 'Festival',
+          subTag: fest,
+          mediaType: isPhoto ? 'photo' : 'video',
+          durationLabel: isPhoto ? 'PHOTO' : '0:0${4 + (i % 5)}',
+          gradientColors: _palettes[(i + 2) % _palettes.length],
+        ),
+      );
+    }
+
+    // 3) Background: 500 designs
+    for (int i = 0; i < 500; i++) {
+      final isPhoto = i % 4 == 0;
+      list.add(
+        _ExploreClipItem(
+          id: 'bg_$i',
+          title: 'Design BG #${i + 1}',
+          category: 'Background',
+          subTag: 'BG ${(i % 25) + 1}',
+          mediaType: isPhoto ? 'photo' : 'video',
+          durationLabel: isPhoto ? 'PHOTO' : '0:0${5 + (i % 5)}',
+          gradientColors: _palettes[(i + 3) % _palettes.length],
+        ),
+      );
+    }
+
+    // 4) Social: 500 clips
+    for (int i = 0; i < 500; i++) {
+      list.add(
+        _ExploreClipItem(
+          id: 'soc_$i',
+          title: 'Social Hook #${i + 1}',
+          category: 'Social',
+          subTag: i % 2 == 0 ? 'Reels' : 'Shorts',
+          mediaType: 'video',
+          durationLabel: '0:0${3 + (i % 5)}',
+          gradientColors: _palettes[(i + 5) % _palettes.length],
+        ),
+      );
+    }
+
+    // 5) ZapCut: 500 animal clips & images
+    final animals = animalTypes.where((a) => a != 'All').toList();
+    for (int i = 0; i < 500; i++) {
+      final animal = animals[i % animals.length];
+      final isPhoto = i % 2 == 1;
+      list.add(
+        _ExploreClipItem(
+          id: 'zc_$i',
+          title: '$animal ${isPhoto ? 'Image' : 'Clip'} #${i + 1}',
+          category: 'ZapCut',
+          subTag: animal,
+          mediaType: isPhoto ? 'photo' : 'video',
+          durationLabel: isPhoto ? 'IMG' : '0:0${4 + (i % 6)}',
+          gradientColors: _palettes[(i + 6) % _palettes.length],
+        ),
+      );
+    }
+
+    // 6) Picture: 120 frames/posters
+    for (int i = 0; i < 120; i++) {
+      list.add(
+        _ExploreClipItem(
+          id: 'pic_$i',
+          title: 'Frame Art #${i + 1}',
+          category: 'Picture',
+          subTag: 'Frame',
+          mediaType: 'photo',
+          durationLabel: 'PHOTO',
+          gradientColors: _palettes[(i + 1) % _palettes.length],
+        ),
+      );
+    }
+
+    return list;
+  }
 }
 
 class _RatioOption {
@@ -4699,6 +4752,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
   String _section = 'MY_VAULT'; // MY_VAULT | EXPLORE
   late String _mediaFilter; // VIDEO | PHOTO | ALL
   String _selectedCategory = 'Clips';
+  String _selectedSubFilter = 'All';
   final Set<String> _downloadedIds = {};
   final Map<String, File> _downloadedFiles = {};
   String? _downloadingId;
@@ -4707,6 +4761,13 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
   void initState() {
     super.initState();
     _mediaFilter = widget.initialTab;
+  }
+
+  List<String> _subFiltersForCategory(String category) {
+    if (category == 'Clips') return _ZapCutExploreCatalog.clipLanguages;
+    if (category == 'Festival') return _ZapCutExploreCatalog.festivalNames;
+    if (category == 'ZapCut') return _ZapCutExploreCatalog.animalTypes;
+    return const [];
   }
 
   Future<void> _openDirectGalleryByFilter(
@@ -4729,35 +4790,32 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     }
   }
 
-  Future<File> _downloadOrCreateEditableClip(_ExploreClipItem item) async {
-    if (_downloadedFiles.containsKey(item.id) &&
-        _downloadedFiles[item.id]!.existsSync()) {
-      return _downloadedFiles[item.id]!;
+  Future<File> _downloadOrCreateEditableMedia(_ExploreClipItem item) async {
+    final ext = item.mediaType == 'photo' ? 'jpg' : 'mp4';
+    final cached = _downloadedFiles[item.id];
+    if (cached != null && cached.existsSync()) {
+      return cached;
     }
 
     setState(() => _downloadingId = item.id);
     try {
       final dir = await getTemporaryDirectory();
-      final outFile = File('${dir.path}/zapcut_exp_${item.id}.mp4');
-
-      if (item.remoteUrl != null && item.remoteUrl!.isNotEmpty) {
-        final cmd = '-y -i "${item.remoteUrl}" -c copy "${outFile.path}"';
-        final session = await FFmpegKit.execute(cmd);
-        final rc = await session.getReturnCode();
-        if (ReturnCode.isSuccess(rc) && outFile.existsSync()) {
-          _downloadedFiles[item.id] = outFile;
-          _downloadedIds.add(item.id);
-          return outFile;
-        }
-      }
-
+      final outFile = File('${dir.path}/zapcut_exp_${item.id}.$ext');
       final hex = item.gradientColors.first
           .toARGB32()
           .toRadixString(16)
           .padLeft(8, '0')
           .substring(2);
-      final cmd =
-          '-y -f lavfi -i color=c=0x$hex:s=720x1280:r=30:d=5 -f lavfi -i sine=frequency=520:duration=5 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "${outFile.path}"';
+
+      final String cmd;
+      if (item.mediaType == 'photo') {
+        cmd =
+            '-y -f lavfi -i color=c=0x$hex:s=1080x1080:d=1 -frames:v 1 "${outFile.path}"';
+      } else {
+        cmd =
+            '-y -f lavfi -i color=c=0x$hex:s=720x1280:r=30:d=5 -f lavfi -i sine=frequency=520:duration=5 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "${outFile.path}"';
+      }
+
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
       if (ReturnCode.isSuccess(rc) && outFile.existsSync()) {
@@ -4765,7 +4823,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
         _downloadedIds.add(item.id);
         return outFile;
       }
-      throw Exception('Clip generate nahi ho paaya');
+      throw Exception('Media generate nahi ho paaya');
     } finally {
       if (mounted) setState(() => _downloadingId = null);
     }
@@ -4774,9 +4832,16 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
   @override
   Widget build(BuildContext context) {
     const zapYellow = Color(0xFFFFC700);
-    final exploreList = _ZapCutExploreCatalog.items
-        .where((item) => item.category == _selectedCategory)
-        .toList();
+    final subFilters = _subFiltersForCategory(_selectedCategory);
+    final exploreList = _ZapCutExploreCatalog.items.where((item) {
+      if (item.category != _selectedCategory) return false;
+      if (subFilters.isNotEmpty &&
+          _selectedSubFilter != 'All' &&
+          item.subTag != _selectedSubFilter) {
+        return false;
+      }
+      return true;
+    }).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFF0B0D18),
@@ -4913,14 +4978,57 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                             color: sel ? Colors.black : Colors.white,
                             fontWeight: FontWeight.w800,
                           ),
-                          onSelected: (_) =>
-                              setState(() => _selectedCategory = cat),
+                          onSelected: (_) => setState(() {
+                            _selectedCategory = cat;
+                            _selectedSubFilter = 'All';
+                          }),
                         ),
                       );
                     }).toList(),
                   ),
                 ),
-                const SizedBox(height: 8),
+                if (subFilters.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 34,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      children: subFilters.map((sub) {
+                        final sel = _selectedSubFilter == sub;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(sub,
+                                style: const TextStyle(fontSize: 11)),
+                            selected: sel,
+                            selectedColor: const Color(0xFF38BDF8),
+                            backgroundColor: const Color(0xFF1A1D26),
+                            labelStyle: TextStyle(
+                              color: sel ? Colors.black : Colors.white70,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            onSelected: (_) =>
+                                setState(() => _selectedSubFilter = sub),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Row(
+                    children: [
+                      Text(
+                        '${exploreList.length} items available',
+                        style: const TextStyle(
+                            color: Colors.white60, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
                 Expanded(
                   child: GridView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -4964,7 +5072,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
-                                    item.tag,
+                                    item.subTag,
                                     style: const TextStyle(
                                       color: zapYellow,
                                       fontSize: 10,
@@ -5006,11 +5114,16 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                                     ? null
                                     : () async {
                                         final file =
-                                            await _downloadOrCreateEditableClip(
+                                            await _downloadOrCreateEditableMedia(
                                                 item);
                                         if (!context.mounted) return;
                                         Navigator.pop(context);
-                                        await widget.onAddVideoToTimeline(file);
+                                        if (item.mediaType == 'photo') {
+                                          await widget.onOpenPhotoEditor(file);
+                                        } else {
+                                          await widget
+                                              .onAddVideoToTimeline(file);
+                                        }
                                       },
                                 icon: isBusy
                                     ? const SizedBox(
@@ -5020,13 +5133,19 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                                             strokeWidth: 2),
                                       )
                                     : Icon(
-                                        isDownloaded
-                                            ? Icons.edit
-                                            : Icons.download,
+                                        item.mediaType == 'photo'
+                                            ? Icons.photo
+                                            : (isDownloaded
+                                                ? Icons.edit
+                                                : Icons.download),
                                         size: 15,
                                       ),
                                 label: Text(
-                                  isDownloaded ? 'Edit' : 'Download & Edit',
+                                  item.mediaType == 'photo'
+                                      ? 'Edit Photo'
+                                      : (isDownloaded
+                                          ? 'Edit'
+                                          : 'Download & Edit'),
                                   style: const TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w800),
