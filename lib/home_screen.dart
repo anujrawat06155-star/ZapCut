@@ -24,6 +24,7 @@ class _ExploreClipItem {
   final String subTag;
   final String mediaType; // 'video' | 'photo'
   final String durationLabel;
+  final String? previewUrl;
   final String? remoteUrl;
   final List<Color> gradientColors;
 
@@ -34,6 +35,7 @@ class _ExploreClipItem {
     required this.subTag,
     required this.mediaType,
     required this.durationLabel,
+    this.previewUrl,
     this.remoteUrl,
     required this.gradientColors,
   });
@@ -114,6 +116,14 @@ class _ZapCutExploreCatalog {
 
   static final List<_ExploreClipItem> items = _buildCatalog();
 
+  static String _buildPreviewUrl(String seed, String mediaType) {
+    final encoded = Uri.encodeComponent(seed);
+    if (mediaType == 'photo') {
+      return 'https://picsum.photos/seed/$encoded/480/480';
+    }
+    return 'https://picsum.photos/seed/$encoded/480/640';
+  }
+
   static List<_ExploreClipItem> _buildCatalog() {
     final List<_ExploreClipItem> list = [];
 
@@ -132,14 +142,16 @@ class _ZapCutExploreCatalog {
         lang = 'Bengali';
       }
       final sec = 2 + (i % 7);
+      final id = 'clp_$i';
       list.add(
         _ExploreClipItem(
-          id: 'clp_$i',
+          id: id,
           title: '$lang Comedy Cut #${i + 1}',
           category: 'Clips',
           subTag: lang,
           mediaType: 'video',
           durationLabel: '0:0$sec',
+          previewUrl: _buildPreviewUrl('zc_$lang\_${i % 45}', 'video'),
           gradientColors: _palettes[i % _palettes.length],
         ),
       );
@@ -150,6 +162,7 @@ class _ZapCutExploreCatalog {
     for (int i = 0; i < festList.length * 12; i++) {
       final fest = festList[i % festList.length];
       final isPhoto = i % 3 == 0;
+      final mediaType = isPhoto ? 'photo' : 'video';
       list.add(
         _ExploreClipItem(
           id: 'fst_$i',
@@ -157,8 +170,9 @@ class _ZapCutExploreCatalog {
               '$fest ${isPhoto ? 'Poster' : 'Reel Clip'} #${(i ~/ festList.length) + 1}',
           category: 'Festival',
           subTag: fest,
-          mediaType: isPhoto ? 'photo' : 'video',
+          mediaType: mediaType,
           durationLabel: isPhoto ? 'PHOTO' : '0:0${4 + (i % 5)}',
+          previewUrl: _buildPreviewUrl('fst_${fest}_$i', mediaType),
           gradientColors: _palettes[(i + 2) % _palettes.length],
         ),
       );
@@ -167,14 +181,16 @@ class _ZapCutExploreCatalog {
     // 3) Background: 500 designs
     for (int i = 0; i < 500; i++) {
       final isPhoto = i % 4 == 0;
+      final mediaType = isPhoto ? 'photo' : 'video';
       list.add(
         _ExploreClipItem(
           id: 'bg_$i',
           title: 'Design BG #${i + 1}',
           category: 'Background',
           subTag: 'BG ${(i % 25) + 1}',
-          mediaType: isPhoto ? 'photo' : 'video',
+          mediaType: mediaType,
           durationLabel: isPhoto ? 'PHOTO' : '0:0${5 + (i % 5)}',
+          previewUrl: _buildPreviewUrl('bg_${i % 60}', mediaType),
           gradientColors: _palettes[(i + 3) % _palettes.length],
         ),
       );
@@ -190,6 +206,7 @@ class _ZapCutExploreCatalog {
           subTag: i % 2 == 0 ? 'Reels' : 'Shorts',
           mediaType: 'video',
           durationLabel: '0:0${3 + (i % 5)}',
+          previewUrl: _buildPreviewUrl('soc_${i % 50}', 'video'),
           gradientColors: _palettes[(i + 5) % _palettes.length],
         ),
       );
@@ -200,14 +217,16 @@ class _ZapCutExploreCatalog {
     for (int i = 0; i < 500; i++) {
       final animal = animals[i % animals.length];
       final isPhoto = i % 2 == 1;
+      final mediaType = isPhoto ? 'photo' : 'video';
       list.add(
         _ExploreClipItem(
           id: 'zc_$i',
           title: '$animal ${isPhoto ? 'Image' : 'Clip'} #${i + 1}',
           category: 'ZapCut',
           subTag: animal,
-          mediaType: isPhoto ? 'photo' : 'video',
+          mediaType: mediaType,
           durationLabel: isPhoto ? 'IMG' : '0:0${4 + (i % 6)}',
+          previewUrl: _buildPreviewUrl('ani_${animal}_${i % 30}', mediaType),
           gradientColors: _palettes[(i + 6) % _palettes.length],
         ),
       );
@@ -223,6 +242,7 @@ class _ZapCutExploreCatalog {
           subTag: 'Frame',
           mediaType: 'photo',
           durationLabel: 'PHOTO',
+          previewUrl: _buildPreviewUrl('pic_${i % 40}', 'photo'),
           gradientColors: _palettes[(i + 1) % _palettes.length],
         ),
       );
@@ -4753,6 +4773,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
   late String _mediaFilter; // VIDEO | PHOTO | ALL
   String _selectedCategory = 'Clips';
   String _selectedSubFilter = 'All';
+  String _searchQuery = '';
   final Set<String> _downloadedIds = {};
   final Map<String, File> _downloadedFiles = {};
   String? _downloadingId;
@@ -4833,11 +4854,17 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
   Widget build(BuildContext context) {
     const zapYellow = Color(0xFFFFC700);
     final subFilters = _subFiltersForCategory(_selectedCategory);
+    final q = _searchQuery.trim().toLowerCase();
     final exploreList = _ZapCutExploreCatalog.items.where((item) {
       if (item.category != _selectedCategory) return false;
       if (subFilters.isNotEmpty &&
           _selectedSubFilter != 'All' &&
           item.subTag != _selectedSubFilter) {
+        return false;
+      }
+      if (q.isNotEmpty &&
+          !item.title.toLowerCase().contains(q) &&
+          !item.subTag.toLowerCase().contains(q)) {
         return false;
       }
       return true;
@@ -4960,6 +4987,26 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                   ),
                 ),
               ] else ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: TextField(
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5),
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Search clips, festival, animal...',
+                      hintStyle: const TextStyle(color: Colors.white54),
+                      prefixIcon: const Icon(Icons.search,
+                          color: Colors.white70, size: 18),
+                      filled: true,
+                      fillColor: const Color(0xFF1A1D26),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
                 SizedBox(
                   height: 40,
                   child: ListView(
@@ -5037,7 +5084,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                       crossAxisCount: 2,
                       mainAxisSpacing: 10,
                       crossAxisSpacing: 10,
-                      childAspectRatio: 0.96,
+                      childAspectRatio: 0.78,
                     ),
                     itemCount: exploreList.length,
                     itemBuilder: (ctx, i) {
@@ -5045,16 +5092,9 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                       final isDownloaded = _downloadedIds.contains(item.id);
                       final isBusy = _downloadingId == item.id;
                       return Container(
-                        padding: const EdgeInsets.all(10),
+                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              item.gradientColors.first.withValues(alpha: 0.35),
-                              const Color(0xFF1A1D26),
-                            ],
-                          ),
+                          color: const Color(0xFF1A1D26),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                               color: Colors.white.withValues(alpha: 0.16)),
@@ -5062,94 +5102,147 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.45),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    item.subTag,
-                                    style: const TextStyle(
-                                      color: zapYellow,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
+                            Expanded(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: item.gradientColors,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const Spacer(),
-                                Text(
-                                  item.durationLabel,
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 10),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-                            Text(
-                              item.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12.5,
+                                  if (item.previewUrl != null)
+                                    Image.network(
+                                      item.previewUrl!,
+                                      fit: BoxFit.cover,
+                                      gaplessPlayback: true,
+                                      errorBuilder: (_, __, ___) => Center(
+                                        child: Icon(
+                                          item.mediaType == 'photo'
+                                              ? Icons.image
+                                              : Icons.play_circle_fill,
+                                          color: Colors.white70,
+                                          size: 32,
+                                        ),
+                                      ),
+                                    ),
+                                  Positioned(
+                                    top: 6,
+                                    left: 6,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            Colors.black.withValues(alpha: 0.65),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        item.subTag,
+                                        style: const TextStyle(
+                                          color: zapYellow,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 6,
+                                    right: 6,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 5, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            Colors.black.withValues(alpha: 0.65),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        item.durationLabel,
+                                        style: const TextStyle(
+                                            color: Colors.white, fontSize: 9.5),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor:
-                                      isDownloaded ? Colors.green : zapYellow,
-                                  foregroundColor: Colors.black,
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 6),
-                                ),
-                                onPressed: isBusy
-                                    ? null
-                                    : () async {
-                                        final file =
-                                            await _downloadOrCreateEditableMedia(
-                                                item);
-                                        if (!context.mounted) return;
-                                        Navigator.pop(context);
-                                        if (item.mediaType == 'photo') {
-                                          await widget.onOpenPhotoEditor(file);
-                                        } else {
-                                          await widget
-                                              .onAddVideoToTimeline(file);
-                                        }
-                                      },
-                                icon: isBusy
-                                    ? const SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2),
-                                      )
-                                    : Icon(
-                                        item.mediaType == 'photo'
-                                            ? Icons.photo
-                                            : (isDownloaded
-                                                ? Icons.edit
-                                                : Icons.download),
-                                        size: 15,
+                            Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: isDownloaded
+                                            ? Colors.green
+                                            : zapYellow,
+                                        foregroundColor: Colors.black,
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 5),
                                       ),
-                                label: Text(
-                                  item.mediaType == 'photo'
-                                      ? 'Edit Photo'
-                                      : (isDownloaded
-                                          ? 'Edit'
-                                          : 'Download & Edit'),
-                                  style: const TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800),
-                                ),
+                                      onPressed: isBusy
+                                          ? null
+                                          : () async {
+                                              final file =
+                                                  await _downloadOrCreateEditableMedia(
+                                                      item);
+                                              if (!context.mounted) return;
+                                              Navigator.pop(context);
+                                              if (item.mediaType == 'photo') {
+                                                await widget
+                                                    .onOpenPhotoEditor(file);
+                                              } else {
+                                                await widget
+                                                    .onAddVideoToTimeline(file);
+                                              }
+                                            },
+                                      icon: isBusy
+                                          ? const SizedBox(
+                                              width: 13,
+                                              height: 13,
+                                              child: CircularProgressIndicator(
+                                                  strokeWidth: 2),
+                                            )
+                                          : Icon(
+                                              item.mediaType == 'photo'
+                                                  ? Icons.photo
+                                                  : (isDownloaded
+                                                      ? Icons.edit
+                                                      : Icons.download),
+                                              size: 14,
+                                            ),
+                                      label: Text(
+                                        item.mediaType == 'photo'
+                                            ? 'Edit Photo'
+                                            : (isDownloaded
+                                                ? 'Edit'
+                                                : 'Download & Edit'),
+                                        style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
