@@ -5115,20 +5115,52 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                                       ),
                                     ),
                                   ),
-                                  if (item.previewUrl != null)
+                                  if (item.previewUrl != null &&
+                                      item.previewUrl!.isNotEmpty)
                                     Image.network(
                                       item.previewUrl!,
                                       fit: BoxFit.cover,
                                       gaplessPlayback: true,
-                                      errorBuilder: (_, __, ___) => Center(
-                                        child: Icon(
-                                          item.mediaType == 'photo'
-                                              ? Icons.image
-                                              : Icons.play_circle_fill,
-                                          color: Colors.white70,
-                                          size: 32,
-                                        ),
-                                      ),
+                                      loadingBuilder:
+                                          (context, child, progress) {
+                                        if (progress == null) return child;
+                                        return const Center(
+                                          child: SizedBox(
+                                            width: 22,
+                                            height: 22,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white70,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      errorBuilder:
+                                          (context, error, stackTrace) {
+                                        return Center(
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                item.mediaType == 'photo'
+                                                    ? Icons.broken_image_outlined
+                                                    : Icons.videocam_off_outlined,
+                                                color: Colors.white70,
+                                                size: 26,
+                                              ),
+                                              const SizedBox(height: 4),
+                                              const Text(
+                                                'Preview N/A',
+                                                style: TextStyle(
+                                                  color: Colors.white70,
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      },
                                     ),
                                   Positioned(
                                     top: 6,
