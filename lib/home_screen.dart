@@ -116,8 +116,13 @@ class _ZapCutExploreCatalog {
 
   static final List<_ExploreClipItem> items = _buildCatalog();
 
-  // Yahan apne CDN/GitHub/Firebase direct image URLs set kar sakte ho; empty hone par poster artwork render hoga
+  // Apne CDN/GitHub/Firebase direct poster URLs yahan set kar sakte ho
   static String _buildPreviewUrl(String seed, String mediaType) {
+    return '';
+  }
+
+  // Apne short MP4 preview clip URLs yahan set kar sakte ho
+  static String _buildRemoteUrl(String seed, String mediaType) {
     return '';
   }
 
@@ -139,6 +144,7 @@ class _ZapCutExploreCatalog {
       }
       final sec = 2 + (i % 7);
       final id = 'clp_$i';
+      final seed = 'zc_${lang}_${i % 45}';
       list.add(
         _ExploreClipItem(
           id: id,
@@ -147,7 +153,8 @@ class _ZapCutExploreCatalog {
           subTag: lang,
           mediaType: 'video',
           durationLabel: '0:0$sec',
-          previewUrl: _buildPreviewUrl('zc_$lang\_${i % 45}', 'video'),
+          previewUrl: _buildPreviewUrl(seed, 'video'),
+          remoteUrl: _buildRemoteUrl(seed, 'video'),
           gradientColors: _palettes[i % _palettes.length],
         ),
       );
@@ -158,6 +165,7 @@ class _ZapCutExploreCatalog {
       final fest = festList[i % festList.length];
       final isPhoto = i % 3 == 0;
       final mediaType = isPhoto ? 'photo' : 'video';
+      final seed = 'fst_${fest}_$i';
       list.add(
         _ExploreClipItem(
           id: 'fst_$i',
@@ -167,7 +175,8 @@ class _ZapCutExploreCatalog {
           subTag: fest,
           mediaType: mediaType,
           durationLabel: isPhoto ? 'PHOTO' : '0:0${4 + (i % 5)}',
-          previewUrl: _buildPreviewUrl('fst_${fest}_$i', mediaType),
+          previewUrl: _buildPreviewUrl(seed, mediaType),
+          remoteUrl: isPhoto ? null : _buildRemoteUrl(seed, mediaType),
           gradientColors: _palettes[(i + 2) % _palettes.length],
         ),
       );
@@ -176,6 +185,7 @@ class _ZapCutExploreCatalog {
     for (int i = 0; i < 500; i++) {
       final isPhoto = i % 4 == 0;
       final mediaType = isPhoto ? 'photo' : 'video';
+      final seed = 'bg_${i % 60}';
       list.add(
         _ExploreClipItem(
           id: 'bg_$i',
@@ -184,13 +194,15 @@ class _ZapCutExploreCatalog {
           subTag: 'BG ${(i % 25) + 1}',
           mediaType: mediaType,
           durationLabel: isPhoto ? 'PHOTO' : '0:0${5 + (i % 5)}',
-          previewUrl: _buildPreviewUrl('bg_${i % 60}', mediaType),
+          previewUrl: _buildPreviewUrl(seed, mediaType),
+          remoteUrl: isPhoto ? null : _buildRemoteUrl(seed, mediaType),
           gradientColors: _palettes[(i + 3) % _palettes.length],
         ),
       );
     }
 
     for (int i = 0; i < 500; i++) {
+      final seed = 'soc_${i % 50}';
       list.add(
         _ExploreClipItem(
           id: 'soc_$i',
@@ -199,7 +211,8 @@ class _ZapCutExploreCatalog {
           subTag: i % 2 == 0 ? 'Reels' : 'Shorts',
           mediaType: 'video',
           durationLabel: '0:0${3 + (i % 5)}',
-          previewUrl: _buildPreviewUrl('soc_${i % 50}', 'video'),
+          previewUrl: _buildPreviewUrl(seed, 'video'),
+          remoteUrl: _buildRemoteUrl(seed, 'video'),
           gradientColors: _palettes[(i + 5) % _palettes.length],
         ),
       );
@@ -210,6 +223,7 @@ class _ZapCutExploreCatalog {
       final animal = animals[i % animals.length];
       final isPhoto = i % 2 == 1;
       final mediaType = isPhoto ? 'photo' : 'video';
+      final seed = 'ani_${animal}_${i % 30}';
       list.add(
         _ExploreClipItem(
           id: 'zc_$i',
@@ -218,13 +232,15 @@ class _ZapCutExploreCatalog {
           subTag: animal,
           mediaType: mediaType,
           durationLabel: isPhoto ? 'IMG' : '0:0${4 + (i % 6)}',
-          previewUrl: _buildPreviewUrl('ani_${animal}_${i % 30}', mediaType),
+          previewUrl: _buildPreviewUrl(seed, mediaType),
+          remoteUrl: isPhoto ? null : _buildRemoteUrl(seed, mediaType),
           gradientColors: _palettes[(i + 6) % _palettes.length],
         ),
       );
     }
 
     for (int i = 0; i < 120; i++) {
+      final seed = 'pic_${i % 40}';
       list.add(
         _ExploreClipItem(
           id: 'pic_$i',
@@ -233,7 +249,7 @@ class _ZapCutExploreCatalog {
           subTag: 'Frame',
           mediaType: 'photo',
           durationLabel: 'PHOTO',
-          previewUrl: _buildPreviewUrl('pic_${i % 40}', 'photo'),
+          previewUrl: _buildPreviewUrl(seed, 'photo'),
           gradientColors: _palettes[(i + 1) % _palettes.length],
         ),
       );
@@ -376,6 +392,285 @@ class _PosterPatternPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PosterPatternPainter oldDelegate) {
     return oldDelegate.seed != seed || oldDelegate.accent != accent;
+  }
+}
+
+class _ExploreVideoCard extends StatefulWidget {
+  final _ExploreClipItem item;
+  final bool isSelected;
+  final bool isDownloaded;
+  final bool isBusy;
+  final bool isPreviewActive;
+  final File? cachedFile;
+  final VoidCallback onRequestPreview;
+  final VoidCallback onSelectToggle;
+  final VoidCallback onOpenEdit;
+
+  const _ExploreVideoCard({
+    required this.item,
+    required this.isSelected,
+    required this.isDownloaded,
+    required this.isBusy,
+    required this.isPreviewActive,
+    required this.cachedFile,
+    required this.onRequestPreview,
+    required this.onSelectToggle,
+    required this.onOpenEdit,
+  });
+
+  @override
+  State<_ExploreVideoCard> createState() => _ExploreVideoCardState();
+}
+
+class _ExploreVideoCardState extends State<_ExploreVideoCard> {
+  VideoPlayerController? _miniCtrl;
+  bool _ready = false;
+
+  @override
+  void didUpdateWidget(covariant _ExploreVideoCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isPreviewActive && !oldWidget.isPreviewActive) {
+      unawaited(_startMiniPreview());
+    } else if (!widget.isPreviewActive && oldWidget.isPreviewActive) {
+      unawaited(_stopMiniPreview());
+    }
+  }
+
+  Future<void> _startMiniPreview() async {
+    final item = widget.item;
+    if (item.mediaType != 'video') return;
+
+    try {
+      final ctrl = (item.remoteUrl != null && item.remoteUrl!.isNotEmpty)
+          ? VideoPlayerController.networkUrl(Uri.parse(item.remoteUrl!))
+          : (widget.cachedFile != null && widget.cachedFile!.existsSync()
+              ? VideoPlayerController.file(widget.cachedFile!)
+              : null);
+      if (ctrl == null) return;
+
+      _miniCtrl = ctrl;
+      await ctrl.initialize();
+      await ctrl.setLooping(true);
+      await ctrl.setVolume(0);
+      await ctrl.play();
+      if (mounted && widget.isPreviewActive) {
+        setState(() => _ready = true);
+      } else {
+        await ctrl.dispose();
+        _miniCtrl = null;
+      }
+    } catch (_) {
+      _ready = false;
+    }
+  }
+
+  Future<void> _stopMiniPreview() async {
+    final old = _miniCtrl;
+    _miniCtrl = null;
+    if (mounted) setState(() => _ready = false);
+    await old?.pause();
+    await old?.dispose();
+  }
+
+  @override
+  void dispose() {
+    final old = _miniCtrl;
+    _miniCtrl = null;
+    unawaited(old?.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const zapYellow = Color(0xFFFFC700);
+    final item = widget.item;
+    final canPreviewVideo = item.mediaType == 'video' &&
+        ((item.remoteUrl != null && item.remoteUrl!.isNotEmpty) ||
+            (widget.cachedFile != null && widget.cachedFile!.existsSync()));
+    final showLiveVideo =
+        widget.isPreviewActive && _ready && _miniCtrl != null && _miniCtrl!.value.isInitialized;
+
+    return GestureDetector(
+      onTap: widget.onSelectToggle,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A1D26),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: widget.isSelected
+                ? const Color(0xFF22C55E)
+                : Colors.white.withValues(alpha: 0.16),
+            width: widget.isSelected ? 2.2 : 1.0,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (showLiveVideo)
+                    FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: _miniCtrl!.value.size.width > 0
+                            ? _miniCtrl!.value.size.width
+                            : 720,
+                        height: _miniCtrl!.value.size.height > 0
+                            ? _miniCtrl!.value.size.height
+                            : 1280,
+                        child: VideoPlayer(_miniCtrl!),
+                      ),
+                    )
+                  else ...[
+                    _ExplorePosterArtwork(item: item),
+                    if (item.previewUrl != null && item.previewUrl!.isNotEmpty)
+                      Image.network(
+                        item.previewUrl!,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, __, ___) =>
+                            const SizedBox.shrink(),
+                      ),
+                  ],
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        item.subTag,
+                        style: const TextStyle(
+                          color: zapYellow,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 5, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            item.durationLabel,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 9.5),
+                          ),
+                        ),
+                        if (widget.isSelected) ...[
+                          const SizedBox(width: 4),
+                          Container(
+                            width: 20,
+                            height: 20,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF22C55E),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.check,
+                              color: Colors.white,
+                              size: 13,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (canPreviewVideo)
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: InkWell(
+                        onTap: widget.onRequestPreview,
+                        child: CircleAvatar(
+                          radius: 15,
+                          backgroundColor: Colors.black54,
+                          child: Icon(
+                            widget.isPreviewActive
+                                ? Icons.pause
+                                : Icons.play_arrow,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor:
+                            widget.isDownloaded ? Colors.green : zapYellow,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                      ),
+                      onPressed: widget.isBusy ? null : widget.onOpenEdit,
+                      icon: widget.isBusy
+                          ? const SizedBox(
+                              width: 13,
+                              height: 13,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              item.mediaType == 'photo'
+                                  ? Icons.photo
+                                  : (widget.isDownloaded
+                                      ? Icons.edit
+                                      : Icons.download),
+                              size: 14,
+                            ),
+                      label: Text(
+                        item.mediaType == 'photo'
+                            ? 'Edit Photo'
+                            : (widget.isDownloaded ? 'Edit' : 'Download & Edit'),
+                        style: const TextStyle(
+                            fontSize: 10, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -2173,41 +2468,39 @@ class _HomeScreenState extends State<HomeScreen> {
 
     _showStatusBanner('Video added');
 
-    unawaited(() async {
-      try {
-        final tempCtrl = VideoPlayerController.file(file);
-        await tempCtrl.initialize();
-        final realDurMs = tempCtrl.value.duration.inMilliseconds
-            .clamp(1000, 3600000)
-            .toDouble();
-        await tempCtrl.dispose();
-        if (!mounted) return;
-
-        final segIndex = _segments.indexWhere((s) => s.id == newSeg.id);
-        if (segIndex != -1) {
-          setState(() {
-            _segments[segIndex].sourceDurationMs = realDurMs;
-            _segments[segIndex].startMs = 0.0;
-            _segments[segIndex].endMs = realDurMs;
-          });
-        }
-      } catch (_) {}
-
+    try {
+      final tempCtrl = VideoPlayerController.file(file);
+      await tempCtrl.initialize();
+      final realDurMs = tempCtrl.value.duration.inMilliseconds
+          .clamp(1000, 3600000)
+          .toDouble();
+      await tempCtrl.dispose();
       if (!mounted) return;
-      await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
-      await _controller?.pause();
-      await _audioPlayer.pause();
-      if (mounted) {
+
+      final segIndex = _segments.indexWhere((s) => s.id == newSeg.id);
+      if (segIndex != -1) {
         setState(() {
-          _isPlayingUi = false;
-          _isAudioPlaying = false;
-          _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
+          _segments[segIndex].sourceDurationMs = realDurMs;
+          _segments[segIndex].startMs = 0.0;
+          _segments[segIndex].endMs = realDurMs;
         });
       }
-      if (insertIndex > 0) {
-        unawaited(_preloadNextSegmentController(insertIndex - 1));
-      }
-    }());
+    } catch (_) {}
+
+    if (!mounted) return;
+    await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
+    await _controller?.pause();
+    await _audioPlayer.pause();
+    if (mounted) {
+      setState(() {
+        _isPlayingUi = false;
+        _isAudioPlaying = false;
+        _cursorMs = _timelineOffsetOfSegmentStart(insertIndex);
+      });
+    }
+    if (insertIndex > 0) {
+      unawaited(_preloadNextSegmentController(insertIndex - 1));
+    }
   }
 
   Future<void> _openZapCutGalleryPicker({
@@ -4901,6 +5194,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
   final Map<String, File> _downloadedFiles = {};
   final Set<String> _selectedIds = {};
   String? _downloadingId;
+  String? _activePreviewId;
   bool _isApplyingSelection = false;
 
   @override
@@ -5062,6 +5356,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
 
   Future<void> _openSingleItem(BuildContext context, _ExploreClipItem item) async {
     if (_downloadingId != null || _isApplyingSelection) return;
+    setState(() => _activePreviewId = null);
     try {
       final file = await _downloadOrCreateEditableMedia(item);
       if (!context.mounted) return;
@@ -5084,7 +5379,10 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     List<_ExploreClipItem> catalog,
   ) async {
     if (_selectedIds.isEmpty || _isApplyingSelection) return;
-    setState(() => _isApplyingSelection = true);
+    setState(() {
+      _isApplyingSelection = true;
+      _activePreviewId = null;
+    });
     try {
       final chosen = catalog
           .where((item) => _selectedIds.contains(item.id))
@@ -5163,7 +5461,10 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                     _SectionPill(
                       label: 'MY VAULT',
                       active: _section == 'MY_VAULT',
-                      onTap: () => setState(() => _section = 'MY_VAULT'),
+                      onTap: () => setState(() {
+                        _section = 'MY_VAULT';
+                        _activePreviewId = null;
+                      }),
                     ),
                     const Spacer(),
                     _SectionPill(
@@ -5297,6 +5598,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                           onSelected: (_) => setState(() {
                             _selectedCategory = cat;
                             _selectedSubFilter = 'All';
+                            _activePreviewId = null;
                           }),
                         ),
                       );
@@ -5324,8 +5626,10 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                               color: sel ? Colors.black : Colors.white70,
                               fontWeight: FontWeight.w700,
                             ),
-                            onSelected: (_) =>
-                                setState(() => _selectedSubFilter = sub),
+                            onSelected: (_) => setState(() {
+                              _selectedSubFilter = sub;
+                              _activePreviewId = null;
+                            }),
                           ),
                         );
                       }).toList(),
@@ -5371,168 +5675,24 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                       final isDownloaded = _downloadedIds.contains(item.id);
                       final isSelected = _selectedIds.contains(item.id);
                       final isBusy = _downloadingId == item.id;
-                      return GestureDetector(
-                        onTap: () => _toggleSelection(item.id),
-                        child: Container(
-                          clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1A1D26),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isSelected
-                                  ? const Color(0xFF22C55E)
-                                  : Colors.white.withValues(alpha: 0.16),
-                              width: isSelected ? 2.2 : 1.0,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    _ExplorePosterArtwork(item: item),
-                                    if (item.previewUrl != null &&
-                                        item.previewUrl!.isNotEmpty)
-                                      Image.network(
-                                        item.previewUrl!,
-                                        fit: BoxFit.cover,
-                                        gaplessPlayback: true,
-                                        errorBuilder: (_, __, ___) =>
-                                            const SizedBox.shrink(),
-                                      ),
-                                    Positioned(
-                                      top: 6,
-                                      left: 6,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: Colors.black
-                                              .withValues(alpha: 0.65),
-                                          borderRadius:
-                                              BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          item.subTag,
-                                          style: const TextStyle(
-                                            color: zapYellow,
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      top: 6,
-                                      right: 6,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 5, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: Colors.black
-                                                  .withValues(alpha: 0.65),
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              item.durationLabel,
-                                              style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 9.5),
-                                            ),
-                                          ),
-                                          if (isSelected) ...[
-                                            const SizedBox(width: 4),
-                                            Container(
-                                              width: 20,
-                                              height: 20,
-                                              decoration: const BoxDecoration(
-                                                color: Color(0xFF22C55E),
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: const Icon(
-                                                Icons.check,
-                                                color: Colors.white,
-                                                size: 13,
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      item.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 11.5,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    SizedBox(
-                                      width: double.infinity,
-                                      child: ElevatedButton.icon(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: isDownloaded
-                                              ? Colors.green
-                                              : zapYellow,
-                                          foregroundColor: Colors.black,
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 5),
-                                        ),
-                                        onPressed: isBusy
-                                            ? null
-                                            : () => unawaited(
-                                                _openSingleItem(context, item)),
-                                        icon: isBusy
-                                            ? const SizedBox(
-                                                width: 13,
-                                                height: 13,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                        strokeWidth: 2),
-                                              )
-                                            : Icon(
-                                                item.mediaType == 'photo'
-                                                    ? Icons.photo
-                                                    : (isDownloaded
-                                                        ? Icons.edit
-                                                        : Icons.download),
-                                                size: 14,
-                                              ),
-                                        label: Text(
-                                          item.mediaType == 'photo'
-                                              ? 'Edit Photo'
-                                              : (isDownloaded
-                                                  ? 'Edit'
-                                                  : 'Download & Edit'),
-                                          style: const TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w800),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                      final isPreviewActive = _activePreviewId == item.id;
+
+                      return _ExploreVideoCard(
+                        item: item,
+                        isSelected: isSelected,
+                        isDownloaded: isDownloaded,
+                        isBusy: isBusy,
+                        isPreviewActive: isPreviewActive,
+                        cachedFile: _downloadedFiles[item.id],
+                        onRequestPreview: () {
+                          setState(() {
+                            _activePreviewId =
+                                isPreviewActive ? null : item.id;
+                          });
+                        },
+                        onSelectToggle: () => _toggleSelection(item.id),
+                        onOpenEdit: () =>
+                            unawaited(_openSingleItem(context, item)),
                       );
                     },
                   ),
