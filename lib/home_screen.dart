@@ -424,12 +424,14 @@ class _ClipPreviewModal extends StatefulWidget {
   final File? initialFile;
   final Future<File> Function(_ExploreClipItem item) ensureFile;
   final VoidCallback onAddToTimeline;
+  final VoidCallback onBackToExplore;
 
   const _ClipPreviewModal({
     required this.item,
     required this.initialFile,
     required this.ensureFile,
     required this.onAddToTimeline,
+    required this.onBackToExplore,
   });
 
   @override
@@ -449,16 +451,20 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
 
   Future<void> _initMedia() async {
     try {
-      final file = widget.initialFile ?? await widget.ensureFile(widget.item);
+      final file = widget.initialFile ??
+          await widget.ensureFile(widget.item).timeout(
+                const Duration(seconds: 6),
+              );
       if (!mounted) return;
       _mediaFile = file;
 
-      if (widget.item.mediaType == 'video') {
+      if (widget.item.mediaType == 'video' &&
+          file.path.toLowerCase().endsWith('.mp4')) {
         final ctrl = (widget.item.remoteUrl != null &&
                 widget.item.remoteUrl!.isNotEmpty)
             ? VideoPlayerController.networkUrl(Uri.parse(widget.item.remoteUrl!))
             : VideoPlayerController.file(file);
-        await ctrl.initialize();
+        await ctrl.initialize().timeout(const Duration(seconds: 5));
         await ctrl.setLooping(true);
         await ctrl.setVolume(0);
         await ctrl.play();
@@ -485,14 +491,33 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
       backgroundColor: const Color(0xFF0A0B0E),
       appBar: AppBar(
         backgroundColor: const Color(0xFF12141A),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: Text(item.title, style: const TextStyle(fontSize: 15)),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              widget.onBackToExplore();
+            },
+            child: const Text(
+              'Explore',
+              style: TextStyle(
+                color: Color(0xFFFFC700),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
       ),
       body: Column(
         children: [
           Expanded(
             child: Center(
               child: _loading
-                  ? const CircularProgressIndicator(color: Color(0xFFFFC700))
+                  ? _ExplorePosterArtwork(item: item)
                   : (_ctrl != null && _ctrl!.value.isInitialized)
                       ? AspectRatio(
                           aspectRatio: _ctrl!.value.aspectRatio > 0
@@ -507,25 +532,48 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
           ),
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFFC700),
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Colors.white30),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        widget.onBackToExplore();
+                      },
+                      icon: const Icon(Icons.explore_outlined, size: 18),
+                      label: const Text(
+                        'Explore',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
-                  onPressed: () {
-                    Navigator.pop(context);
-                    widget.onAddToTimeline();
-                  },
-                  icon: const Icon(Icons.add),
-                  label: const Text(
-                    'Add to Timeline',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFFC700),
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        widget.onAddToTimeline();
+                      },
+                      icon: const Icon(Icons.add),
+                      label: const Text(
+                        'Add to Timeline',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
@@ -1252,6 +1300,10 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey _collageBoundaryKey = GlobalKey();
 
   _StudioMode _mode = _StudioMode.hub;
+
+  bool _reopenExploreOnReturn = false;
+  String _lastExploreCategory = 'Clips';
+  String _lastExploreSubFilter = 'All';
 
   VideoPlayerController? _controller;
   String? _loadedFilePath;
@@ -2635,9 +2687,11 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
 
     if (!mounted) return;
-    await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
-    await _controller?.pause();
-    await _audioPlayer.pause();
+    try {
+      await _ensureControllerForSegment(insertIndex, seekLocalMs: 0.0);
+      await _controller?.pause();
+      await _audioPlayer.pause();
+    } catch (_) {}
     if (mounted) {
       await _extractFirstFrameInstant(file);
       if (!mounted) return;
@@ -2655,9 +2709,13 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openZapCutGalleryPicker({
     String initialTab = 'VIDEO',
     bool autoOpenGallery = false,
+    bool startInExplore = false,
   }) async {
     if (_isPickingVideo) return;
     _isPickingVideo = true;
+    final shouldStartExplore = startInExplore || _reopenExploreOnReturn;
+    _reopenExploreOnReturn = false;
+
     try {
       if (autoOpenGallery && initialTab == 'PHOTO') {
         final f = await _picker.pickImage(source: ImageSource.gallery);
@@ -2688,7 +2746,14 @@ class _HomeScreenState extends State<HomeScreen> {
         barrierColor: const Color(0xFF0B0D18),
         pageBuilder: (ctx, _, __) => _ZapCutMediaTabsSheet(
           initialTab: initialTab,
+          startInExplore: shouldStartExplore,
+          initialCategory: _lastExploreCategory,
+          initialSubFilter: _lastExploreSubFilter,
           logoWidget: _buildZapCutLogo(size: 18),
+          onExploreStateChanged: (cat, sub) {
+            _lastExploreCategory = cat;
+            _lastExploreSubFilter = sub;
+          },
           onPickVideoFallback: () async {
             final x = await _picker.pickVideo(source: ImageSource.gallery);
             return x == null ? null : File(x.path);
@@ -2718,6 +2783,16 @@ class _HomeScreenState extends State<HomeScreen> {
     } finally {
       _isPickingVideo = false;
     }
+  }
+
+  void _returnToExploreDirectly() {
+    _reopenExploreOnReturn = true;
+    setState(() => _mode = _StudioMode.hub);
+    unawaited(_openZapCutGalleryPicker(
+      initialTab: 'VIDEO',
+      autoOpenGallery: false,
+      startInExplore: true,
+    ));
   }
 
   Future<void> _addVideoClip() async {
@@ -3313,18 +3388,23 @@ class _HomeScreenState extends State<HomeScreen> {
           : null;
       mediaWidget = (firstFrame != null && firstFrame.existsSync())
           ? Image.file(firstFrame, fit: BoxFit.contain, gaplessPlayback: true)
-          : const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(
-                      color: Colors.amber, strokeWidth: 2),
-                  SizedBox(height: 8),
-                  Text(
-                    'Loading preview...',
-                    style: TextStyle(color: Colors.white54, fontSize: 11),
-                  ),
-                ],
+          : Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: bg.colors),
+              ),
+              child: const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.movie_filter_rounded,
+                        color: Colors.amber, size: 38),
+                    SizedBox(height: 8),
+                    Text(
+                      'Clip ready • Tap Explore or Play',
+                      style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                    ),
+                  ],
+                ),
               ),
             );
     }
@@ -4511,7 +4591,10 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Center(
         child: InkWell(
           onTap: () => unawaited(_openZapCutGalleryPicker(
-              initialTab: 'VIDEO', autoOpenGallery: false)),
+            initialTab: 'VIDEO',
+            autoOpenGallery: false,
+            startInExplore: true,
+          )),
           borderRadius: BorderRadius.circular(12),
           child: Container(
             width: 40,
@@ -4901,6 +4984,19 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          TextButton.icon(
+            onPressed: _returnToExploreDirectly,
+            icon: const Icon(Icons.explore_outlined,
+                color: Color(0xFFFFC700), size: 17),
+            label: const Text(
+              'Explore',
+              style: TextStyle(
+                color: Color(0xFFFFC700),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
           DropdownButton<String>(
             value: _selectedExportRes,
             dropdownColor: const Color(0xFF1C202B),
@@ -5016,6 +5112,16 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('ZapCut Photo',
             style: TextStyle(color: Colors.white, fontSize: 16)),
         actions: [
+          TextButton(
+            onPressed: _returnToExploreDirectly,
+            child: const Text(
+              'Explore',
+              style: TextStyle(
+                color: Color(0xFFFFC700),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
           TextButton(
             onPressed: _isSavingPhoto ? null : _saveEditedPhoto,
             child: const Text('Save',
@@ -5173,6 +5279,20 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+        actions: [
+          TextButton.icon(
+            onPressed: () => unawaited(_openZapCutGalleryPicker(
+              initialTab: 'VIDEO',
+              autoOpenGallery: false,
+              startInExplore: true,
+            )),
+            icon: const Icon(Icons.explore, color: zapYellow, size: 18),
+            label: const Text(
+              'Explore',
+              style: TextStyle(color: zapYellow, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -5314,7 +5434,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _ZapCutMediaTabsSheet extends StatefulWidget {
   final String initialTab;
+  final bool startInExplore;
+  final String initialCategory;
+  final String initialSubFilter;
   final Widget logoWidget;
+  final void Function(String category, String subFilter)? onExploreStateChanged;
   final Future<File?> Function() onPickVideoFallback;
   final Future<File?> Function() onPickPhotoFallback;
   final Future<void> Function(File file) onAddVideoToTimeline;
@@ -5322,7 +5446,11 @@ class _ZapCutMediaTabsSheet extends StatefulWidget {
 
   const _ZapCutMediaTabsSheet({
     required this.initialTab,
+    this.startInExplore = false,
+    this.initialCategory = 'Clips',
+    this.initialSubFilter = 'All',
     required this.logoWidget,
+    this.onExploreStateChanged,
     required this.onPickVideoFallback,
     required this.onPickPhotoFallback,
     required this.onAddVideoToTimeline,
@@ -5334,10 +5462,10 @@ class _ZapCutMediaTabsSheet extends StatefulWidget {
 }
 
 class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
-  String _section = 'MY_VAULT';
+  late String _section;
   late String _mediaFilter;
-  String _selectedCategory = 'Clips';
-  String _selectedSubFilter = 'All';
+  late String _selectedCategory;
+  late String _selectedSubFilter;
   String _searchQuery = '';
   final Set<String> _downloadedIds = {};
   final Map<String, File> _downloadedFiles = {};
@@ -5349,7 +5477,10 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
   @override
   void initState() {
     super.initState();
+    _section = widget.startInExplore ? 'EXPLORE' : 'MY_VAULT';
     _mediaFilter = widget.initialTab;
+    _selectedCategory = widget.initialCategory;
+    _selectedSubFilter = widget.initialSubFilter;
   }
 
   List<String> _subFiltersForCategory(String category) {
@@ -5748,6 +5879,8 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                             _selectedCategory = cat;
                             _selectedSubFilter = 'All';
                             _activePreviewId = null;
+                            widget.onExploreStateChanged?.call(
+                                _selectedCategory, _selectedSubFilter);
                           }),
                         ),
                       );
@@ -5778,6 +5911,8 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                             onSelected: (_) => setState(() {
                               _selectedSubFilter = sub;
                               _activePreviewId = null;
+                              widget.onExploreStateChanged?.call(
+                                  _selectedCategory, _selectedSubFilter);
                             }),
                           ),
                         );
@@ -5851,6 +5986,15 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                                   ensureFile: _downloadOrCreateEditableMedia,
                                   onAddToTimeline: () => unawaited(
                                       _openSingleItem(context, item)),
+                                  onBackToExplore: () {
+                                    widget.onExploreStateChanged?.call(
+                                        item.category, item.subTag);
+                                    setState(() {
+                                      _section = 'EXPLORE';
+                                      _selectedCategory = item.category;
+                                      _selectedSubFilter = 'All';
+                                    });
+                                  },
                                 ),
                               ),
                             ),
