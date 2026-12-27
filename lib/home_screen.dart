@@ -116,12 +116,9 @@ class _ZapCutExploreCatalog {
 
   static final List<_ExploreClipItem> items = _buildCatalog();
 
+  // Blocked picsum.photos hata diya gaya hai; yahan apne CDN/GitHub/Firebase direct URLs do
   static String _buildPreviewUrl(String seed, String mediaType) {
-    final encoded = Uri.encodeComponent(seed);
-    if (mediaType == 'photo') {
-      return 'https://picsum.photos/seed/$encoded/480/480';
-    }
-    return 'https://picsum.photos/seed/$encoded/480/640';
+    return '';
   }
 
   static List<_ExploreClipItem> _buildCatalog() {
@@ -4776,7 +4773,9 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
   String _searchQuery = '';
   final Set<String> _downloadedIds = {};
   final Map<String, File> _downloadedFiles = {};
+  final Set<String> _selectedIds = {};
   String? _downloadingId;
+  bool _isApplyingSelection = false;
 
   @override
   void initState() {
@@ -4847,6 +4846,51 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
       throw Exception('Media generate nahi ho paaya');
     } finally {
       if (mounted) setState(() => _downloadingId = null);
+    }
+  }
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  Future<void> _applySelectedTray(
+    BuildContext context,
+    List<_ExploreClipItem> catalog,
+  ) async {
+    if (_selectedIds.isEmpty || _isApplyingSelection) return;
+    setState(() => _isApplyingSelection = true);
+    try {
+      final chosen = catalog
+          .where((item) => _selectedIds.contains(item.id))
+          .toList(growable: false);
+      if (chosen.isEmpty) return;
+
+      if (chosen.length == 1 && chosen.first.mediaType == 'photo') {
+        final file = await _downloadOrCreateEditableMedia(chosen.first);
+        if (!context.mounted) return;
+        Navigator.pop(context);
+        await widget.onOpenPhotoEditor(file);
+        return;
+      }
+
+      final files = <File>[];
+      for (final item in chosen) {
+        final f = await _downloadOrCreateEditableMedia(item);
+        files.add(f);
+      }
+      if (!context.mounted) return;
+      Navigator.pop(context);
+      for (final f in files) {
+        await widget.onAddVideoToTimeline(f);
+      }
+    } finally {
+      if (mounted) setState(() => _isApplyingSelection = false);
     }
   }
 
@@ -5073,6 +5117,16 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                         style: const TextStyle(
                             color: Colors.white60, fontSize: 11),
                       ),
+                      const Spacer(),
+                      if (_selectedIds.isNotEmpty)
+                        TextButton(
+                          onPressed: () =>
+                              setState(() => _selectedIds.clear()),
+                          child: const Text(
+                            'Clear',
+                            style: TextStyle(color: Colors.amber, fontSize: 11),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -5090,199 +5144,296 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                     itemBuilder: (ctx, i) {
                       final item = exploreList[i];
                       final isDownloaded = _downloadedIds.contains(item.id);
+                      final isSelected = _selectedIds.contains(item.id);
                       final isBusy = _downloadingId == item.id;
-                      return Container(
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1A1D26),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.16)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: item.gradientColors,
-                                      ),
-                                    ),
-                                  ),
-                                  if (item.previewUrl != null &&
-                                      item.previewUrl!.isNotEmpty)
-                                    Image.network(
-                                      item.previewUrl!,
-                                      fit: BoxFit.cover,
-                                      gaplessPlayback: true,
-                                      loadingBuilder:
-                                          (context, child, progress) {
-                                        if (progress == null) return child;
-                                        return const Center(
-                                          child: SizedBox(
-                                            width: 22,
-                                            height: 22,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: Colors.white70,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                      errorBuilder:
-                                          (context, error, stackTrace) {
-                                        return Center(
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                item.mediaType == 'photo'
-                                                    ? Icons.broken_image_outlined
-                                                    : Icons.videocam_off_outlined,
-                                                color: Colors.white70,
-                                                size: 26,
-                                              ),
-                                              const SizedBox(height: 4),
-                                              const Text(
-                                                'Preview N/A',
-                                                style: TextStyle(
-                                                  color: Colors.white70,
-                                                  fontSize: 9.5,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  Positioned(
-                                    top: 6,
-                                    left: 6,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 2),
+                      return GestureDetector(
+                        onTap: () => _toggleSelection(item.id),
+                        child: Container(
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1A1D26),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected
+                                  ? const Color(0xFF22C55E)
+                                  : Colors.white.withValues(alpha: 0.16),
+                              width: isSelected ? 2.2 : 1.0,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Container(
                                       decoration: BoxDecoration(
-                                        color:
-                                            Colors.black.withValues(alpha: 0.65),
-                                        borderRadius: BorderRadius.circular(6),
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: item.gradientColors,
+                                        ),
                                       ),
-                                      child: Text(
-                                        item.subTag,
-                                        style: const TextStyle(
-                                          color: zapYellow,
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w800,
+                                      child: Center(
+                                        child: Icon(
+                                          item.mediaType == 'photo'
+                                              ? Icons.photo_rounded
+                                              : Icons.play_circle_fill_rounded,
+                                          color: Colors.white
+                                              .withValues(alpha: 0.85),
+                                          size: 38,
                                         ),
                                       ),
                                     ),
-                                  ),
-                                  Positioned(
-                                    top: 6,
-                                    right: 6,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 5, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            Colors.black.withValues(alpha: 0.65),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        item.durationLabel,
-                                        style: const TextStyle(
-                                            color: Colors.white, fontSize: 9.5),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 11.5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: ElevatedButton.icon(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: isDownloaded
-                                            ? Colors.green
-                                            : zapYellow,
-                                        foregroundColor: Colors.black,
-                                        padding: const EdgeInsets.symmetric(
-                                            vertical: 5),
-                                      ),
-                                      onPressed: isBusy
-                                          ? null
-                                          : () async {
-                                              final file =
-                                                  await _downloadOrCreateEditableMedia(
-                                                      item);
-                                              if (!context.mounted) return;
-                                              Navigator.pop(context);
-                                              if (item.mediaType == 'photo') {
-                                                await widget
-                                                    .onOpenPhotoEditor(file);
-                                              } else {
-                                                await widget
-                                                    .onAddVideoToTimeline(file);
-                                              }
-                                            },
-                                      icon: isBusy
-                                          ? const SizedBox(
-                                              width: 13,
-                                              height: 13,
+                                    if (item.previewUrl != null &&
+                                        item.previewUrl!.isNotEmpty)
+                                      Image.network(
+                                        item.previewUrl!,
+                                        fit: BoxFit.cover,
+                                        gaplessPlayback: true,
+                                        loadingBuilder:
+                                            (context, child, progress) {
+                                          if (progress == null) return child;
+                                          return const Center(
+                                            child: SizedBox(
+                                              width: 22,
+                                              height: 22,
                                               child: CircularProgressIndicator(
-                                                  strokeWidth: 2),
-                                            )
-                                          : Icon(
-                                              item.mediaType == 'photo'
-                                                  ? Icons.photo
-                                                  : (isDownloaded
-                                                      ? Icons.edit
-                                                      : Icons.download),
-                                              size: 14,
+                                                strokeWidth: 2,
+                                                color: Colors.white70,
+                                              ),
                                             ),
-                                      label: Text(
-                                        item.mediaType == 'photo'
-                                            ? 'Edit Photo'
-                                            : (isDownloaded
-                                                ? 'Edit'
-                                                : 'Download & Edit'),
-                                        style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w800),
+                                          );
+                                        },
+                                        errorBuilder:
+                                            (context, error, stackTrace) {
+                                          return Center(
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  item.mediaType == 'photo'
+                                                      ? Icons.photo_rounded
+                                                      : Icons
+                                                          .play_circle_fill_rounded,
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.88),
+                                                  size: 32,
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  item.subTag,
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    Positioned(
+                                      top: 6,
+                                      left: 6,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.65),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          item.subTag,
+                                          style: const TextStyle(
+                                            color: zapYellow,
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                    Positioned(
+                                      top: 6,
+                                      right: 6,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 5, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: Colors.black
+                                                  .withValues(alpha: 0.65),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              item.durationLabel,
+                                              style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 9.5),
+                                            ),
+                                          ),
+                                          if (isSelected) ...[
+                                            const SizedBox(width: 4),
+                                            Container(
+                                              width: 20,
+                                              height: 20,
+                                              decoration: const BoxDecoration(
+                                                color: Color(0xFF22C55E),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(
+                                                Icons.check,
+                                                color: Colors.white,
+                                                size: 13,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                              Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: isDownloaded
+                                              ? Colors.green
+                                              : zapYellow,
+                                          foregroundColor: Colors.black,
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 5),
+                                        ),
+                                        onPressed: isBusy
+                                            ? null
+                                            : () async {
+                                                final file =
+                                                    await _downloadOrCreateEditableMedia(
+                                                        item);
+                                                if (!context.mounted) return;
+                                                Navigator.pop(context);
+                                                if (item.mediaType == 'photo') {
+                                                  await widget
+                                                      .onOpenPhotoEditor(file);
+                                                } else {
+                                                  await widget
+                                                      .onAddVideoToTimeline(
+                                                          file);
+                                                }
+                                              },
+                                        icon: isBusy
+                                            ? const SizedBox(
+                                                width: 13,
+                                                height: 13,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                        strokeWidth: 2),
+                                              )
+                                            : Icon(
+                                                item.mediaType == 'photo'
+                                                    ? Icons.photo
+                                                    : (isDownloaded
+                                                        ? Icons.edit
+                                                        : Icons.download),
+                                                size: 14,
+                                              ),
+                                        label: Text(
+                                          item.mediaType == 'photo'
+                                              ? 'Edit Photo'
+                                              : (isDownloaded
+                                                  ? 'Edit'
+                                                  : 'Download & Edit'),
+                                          style: const TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },
                   ),
                 ),
+                if (_selectedIds.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF141722),
+                      border: Border(top: BorderSide(color: Colors.white12)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: zapYellow.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${_selectedIds.length} selected',
+                            style: const TextStyle(
+                              color: zapYellow,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        FloatingActionButton.small(
+                          backgroundColor: const Color(0xFF22C55E),
+                          foregroundColor: Colors.white,
+                          onPressed: _isApplyingSelection
+                              ? null
+                              : () => unawaited(
+                                    _applySelectedTray(
+                                      context,
+                                      _ZapCutExploreCatalog.items,
+                                    ),
+                                  ),
+                          child: _isApplyingSelection
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.check, size: 22),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ],
           ),
