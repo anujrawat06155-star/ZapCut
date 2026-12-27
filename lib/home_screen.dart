@@ -116,7 +116,7 @@ class _ZapCutExploreCatalog {
 
   static final List<_ExploreClipItem> items = _buildCatalog();
 
-  // Blocked picsum.photos hata diya gaya hai; yahan apne CDN/GitHub/Firebase direct URLs do
+  // Yahan apne CDN/GitHub/Firebase direct image URLs set kar sakte ho; empty hone par poster artwork render hoga
   static String _buildPreviewUrl(String seed, String mediaType) {
     return '';
   }
@@ -124,7 +124,6 @@ class _ZapCutExploreCatalog {
   static List<_ExploreClipItem> _buildCatalog() {
     final List<_ExploreClipItem> list = [];
 
-    // 1) Clips: 1000 India comedy/reaction clips (Hindi sabse zyada)
     for (int i = 0; i < 1000; i++) {
       final String lang;
       if (i < 450) {
@@ -154,7 +153,6 @@ class _ZapCutExploreCatalog {
       );
     }
 
-    // 2) Festival: All festivals (videos + photos)
     final festList = festivalNames.where((f) => f != 'All').toList();
     for (int i = 0; i < festList.length * 12; i++) {
       final fest = festList[i % festList.length];
@@ -175,7 +173,6 @@ class _ZapCutExploreCatalog {
       );
     }
 
-    // 3) Background: 500 designs
     for (int i = 0; i < 500; i++) {
       final isPhoto = i % 4 == 0;
       final mediaType = isPhoto ? 'photo' : 'video';
@@ -193,7 +190,6 @@ class _ZapCutExploreCatalog {
       );
     }
 
-    // 4) Social: 500 clips
     for (int i = 0; i < 500; i++) {
       list.add(
         _ExploreClipItem(
@@ -209,7 +205,6 @@ class _ZapCutExploreCatalog {
       );
     }
 
-    // 5) ZapCut: 500 animal clips & images
     final animals = animalTypes.where((a) => a != 'All').toList();
     for (int i = 0; i < 500; i++) {
       final animal = animals[i % animals.length];
@@ -229,7 +224,6 @@ class _ZapCutExploreCatalog {
       );
     }
 
-    // 6) Picture: 120 frames/posters
     for (int i = 0; i < 120; i++) {
       list.add(
         _ExploreClipItem(
@@ -246,6 +240,142 @@ class _ZapCutExploreCatalog {
     }
 
     return list;
+  }
+}
+
+class _ExplorePosterArtwork extends StatelessWidget {
+  final _ExploreClipItem item;
+
+  const _ExplorePosterArtwork({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final c1 = item.gradientColors.first;
+    final c2 = item.gradientColors.last;
+    final seed = item.id.hashCode.abs();
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [c1, c2, const Color(0xFF0B0D18)],
+              stops: const [0.0, 0.58, 1.0],
+            ),
+          ),
+        ),
+        CustomPaint(
+          painter: _PosterPatternPainter(
+            seed: seed,
+            accent: c1,
+            secondary: c2,
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.black.withValues(alpha: 0.12),
+                Colors.black.withValues(alpha: 0.65),
+              ],
+            ),
+          ),
+        ),
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white54, width: 1.4),
+                ),
+                child: Icon(
+                  item.mediaType == 'photo'
+                      ? Icons.auto_awesome_mosaic_rounded
+                      : Icons.play_arrow_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  item.subTag.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.1,
+                    shadows: [Shadow(blurRadius: 6, color: Colors.black)],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PosterPatternPainter extends CustomPainter {
+  final int seed;
+  final Color accent;
+  final Color secondary;
+
+  const _PosterPatternPainter({
+    required this.seed,
+    required this.accent,
+    required this.secondary,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p1 = Paint()
+      ..color = Colors.white.withValues(alpha: 0.14)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+
+    final p2 = Paint()
+      ..color = secondary.withValues(alpha: 0.25)
+      ..style = PaintingStyle.fill;
+
+    final cx = size.width * (0.25 + ((seed % 50) / 100.0));
+    final cy = size.height * (0.25 + (((seed ~/ 7) % 45) / 100.0));
+
+    canvas.drawCircle(Offset(cx, cy), size.shortestSide * 0.42, p2);
+    canvas.drawCircle(
+      Offset(size.width * 0.82, size.height * 0.22),
+      size.shortestSide * 0.28,
+      p1,
+    );
+
+    final path = Path()
+      ..moveTo(0, size.height * 0.72)
+      ..quadraticBezierTo(
+        size.width * 0.5,
+        size.height * (0.45 + ((seed % 20) / 100.0)),
+        size.width,
+        size.height * 0.82,
+      );
+    canvas.drawPath(path, p1);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PosterPatternPainter oldDelegate) {
+    return oldDelegate.seed != seed || oldDelegate.accent != accent;
   }
 }
 
@@ -2631,10 +2761,6 @@ class _HomeScreenState extends State<HomeScreen> {
     return byteData?.buffer.asUint8List();
   }
 
-  Future<void> _pickPhotoForEditor() async {
-    await _openZapCutGalleryPicker(initialTab: 'PHOTO', autoOpenGallery: false);
-  }
-
   Future<void> _saveEditedPhoto() async {
     if (_photoFile == null || _isSavingPhoto) return;
     setState(() => _isSavingPhoto = true);
@@ -4766,8 +4892,8 @@ class _ZapCutMediaTabsSheet extends StatefulWidget {
 }
 
 class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
-  String _section = 'MY_VAULT'; // MY_VAULT | EXPLORE
-  late String _mediaFilter; // VIDEO | PHOTO | ALL
+  String _section = 'MY_VAULT';
+  late String _mediaFilter;
   String _selectedCategory = 'Clips';
   String _selectedSubFilter = 'All';
   String _searchQuery = '';
@@ -4810,40 +4936,115 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     }
   }
 
+  Future<File> _renderPosterImageFile(_ExploreClipItem item) async {
+    final dir = await getTemporaryDirectory();
+    final outFile = File('${dir.path}/zapcut_poster_${item.id}.png');
+    if (await outFile.exists() && await outFile.length() > 0) {
+      return outFile;
+    }
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, 720, 900));
+
+    final rect = const Rect.fromLTWH(0, 0, 720, 900);
+    final bgPaint = Paint()
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        const Offset(720, 900),
+        [
+          item.gradientColors.first,
+          item.gradientColors.last,
+          const Color(0xFF0B0D18),
+        ],
+        [0.0, 0.55, 1.0],
+      );
+    canvas.drawRect(rect, bgPaint);
+
+    final ringPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6;
+    canvas.drawCircle(const Offset(360, 420), 170, ringPaint);
+    canvas.drawCircle(const Offset(580, 180), 95, ringPaint);
+
+    final tagPainter = TextPainter(
+      text: TextSpan(
+        text: item.subTag.toUpperCase(),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 54,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 3,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout(maxWidth: 640);
+    tagPainter.paint(
+      canvas,
+      Offset((720 - tagPainter.width) / 2, 390),
+    );
+
+    final titlePainter = TextPainter(
+      text: TextSpan(
+        text: item.title,
+        style: const TextStyle(
+          color: Color(0xFFFFC700),
+          fontSize: 34,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout(maxWidth: 640);
+    titlePainter.paint(
+      canvas,
+      Offset((720 - titlePainter.width) / 2, 650),
+    );
+
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(720, 900);
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (byteData == null) {
+      throw Exception('Poster bytes generate nahi hue');
+    }
+    await outFile.writeAsBytes(byteData.buffer.asUint8List(), flush: true);
+    return outFile;
+  }
+
   Future<File> _downloadOrCreateEditableMedia(_ExploreClipItem item) async {
-    final ext = item.mediaType == 'photo' ? 'jpg' : 'mp4';
     final cached = _downloadedFiles[item.id];
-    if (cached != null && cached.existsSync()) {
+    if (cached != null && cached.existsSync() && await cached.length() > 0) {
       return cached;
     }
 
     setState(() => _downloadingId = item.id);
     try {
-      final dir = await getTemporaryDirectory();
-      final outFile = File('${dir.path}/zapcut_exp_${item.id}.$ext');
-      final hex = item.gradientColors.first
-          .toARGB32()
-          .toRadixString(16)
-          .padLeft(8, '0')
-          .substring(2);
-
-      final String cmd;
+      final posterFile = await _renderPosterImageFile(item);
       if (item.mediaType == 'photo') {
-        cmd =
-            '-y -f lavfi -i color=c=0x$hex:s=1080x1080:d=1 -frames:v 1 "${outFile.path}"';
-      } else {
-        cmd =
-            '-y -f lavfi -i color=c=0x$hex:s=720x1280:r=30:d=5 -f lavfi -i sine=frequency=520:duration=5 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "${outFile.path}"';
+        _downloadedFiles[item.id] = posterFile;
+        _downloadedIds.add(item.id);
+        return posterFile;
       }
+
+      final dir = await getTemporaryDirectory();
+      final outFile = File('${dir.path}/zapcut_exp_${item.id}.mp4');
+      final cmd =
+          '-y -loop 1 -i "${posterFile.path}" -f lavfi -i sine=frequency=520:duration=5 -t 5 -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -c:v libx264 -preset ultrafast -c:a aac -shortest "${outFile.path}"';
 
       final session = await FFmpegKit.execute(cmd);
       final rc = await session.getReturnCode();
-      if (ReturnCode.isSuccess(rc) && outFile.existsSync()) {
+      if (ReturnCode.isSuccess(rc) &&
+          outFile.existsSync() &&
+          await outFile.length() > 0) {
         _downloadedFiles[item.id] = outFile;
         _downloadedIds.add(item.id);
         return outFile;
       }
-      throw Exception('Media generate nahi ho paaya');
+
+      _downloadedFiles[item.id] = posterFile;
+      _downloadedIds.add(item.id);
+      return posterFile;
     } finally {
       if (mounted) setState(() => _downloadingId = null);
     }
@@ -4857,6 +5058,25 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
         _selectedIds.add(id);
       }
     });
+  }
+
+  Future<void> _openSingleItem(BuildContext context, _ExploreClipItem item) async {
+    if (_downloadingId != null || _isApplyingSelection) return;
+    try {
+      final file = await _downloadOrCreateEditableMedia(item);
+      if (!context.mounted) return;
+      Navigator.pop(context);
+      if (item.mediaType == 'photo') {
+        await widget.onOpenPhotoEditor(file);
+      } else {
+        await widget.onAddVideoToTimeline(file);
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Open error: $e')),
+      );
+    }
   }
 
   Future<void> _applySelectedTray(
@@ -4889,6 +5109,11 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
       for (final f in files) {
         await widget.onAddVideoToTimeline(f);
       }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Selection error: $e')),
+      );
     } finally {
       if (mounted) setState(() => _isApplyingSelection = false);
     }
@@ -5167,73 +5392,15 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                                 child: Stack(
                                   fit: StackFit.expand,
                                   children: [
-                                    Container(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                          colors: item.gradientColors,
-                                        ),
-                                      ),
-                                      child: Center(
-                                        child: Icon(
-                                          item.mediaType == 'photo'
-                                              ? Icons.photo_rounded
-                                              : Icons.play_circle_fill_rounded,
-                                          color: Colors.white
-                                              .withValues(alpha: 0.85),
-                                          size: 38,
-                                        ),
-                                      ),
-                                    ),
+                                    _ExplorePosterArtwork(item: item),
                                     if (item.previewUrl != null &&
                                         item.previewUrl!.isNotEmpty)
                                       Image.network(
                                         item.previewUrl!,
                                         fit: BoxFit.cover,
                                         gaplessPlayback: true,
-                                        loadingBuilder:
-                                            (context, child, progress) {
-                                          if (progress == null) return child;
-                                          return const Center(
-                                            child: SizedBox(
-                                              width: 22,
-                                              height: 22,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Colors.white70,
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                        errorBuilder:
-                                            (context, error, stackTrace) {
-                                          return Center(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(
-                                                  item.mediaType == 'photo'
-                                                      ? Icons.photo_rounded
-                                                      : Icons
-                                                          .play_circle_fill_rounded,
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.88),
-                                                  size: 32,
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  item.subTag,
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                        },
+                                        errorBuilder: (_, __, ___) =>
+                                            const SizedBox.shrink(),
                                       ),
                                     Positioned(
                                       top: 6,
@@ -5330,21 +5497,8 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                                         ),
                                         onPressed: isBusy
                                             ? null
-                                            : () async {
-                                                final file =
-                                                    await _downloadOrCreateEditableMedia(
-                                                        item);
-                                                if (!context.mounted) return;
-                                                Navigator.pop(context);
-                                                if (item.mediaType == 'photo') {
-                                                  await widget
-                                                      .onOpenPhotoEditor(file);
-                                                } else {
-                                                  await widget
-                                                      .onAddVideoToTimeline(
-                                                          file);
-                                                }
-                                              },
+                                            : () => unawaited(
+                                                _openSingleItem(context, item)),
                                         icon: isBusy
                                             ? const SizedBox(
                                                 width: 13,
