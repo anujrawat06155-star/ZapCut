@@ -278,8 +278,8 @@ class _ExplorePosterArtwork extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [c1, c2, const Color(0xFF0B0D18)],
-              stops: const [0.0, 0.58, 1.0],
+              colors: [c1, c2, const Color(0xFF090B14)],
+              stops: const [0.0, 0.56, 1.0],
             ),
           ),
         ),
@@ -290,14 +290,35 @@ class _ExplorePosterArtwork extends StatelessWidget {
             secondary: c2,
           ),
         ),
+        Positioned(
+          top: 16,
+          right: 14,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: Colors.white24),
+            ),
+            child: Text(
+              item.category.toUpperCase(),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+        ),
         Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.black.withValues(alpha: 0.12),
-                Colors.black.withValues(alpha: 0.65),
+                Colors.black.withValues(alpha: 0.08),
+                Colors.black.withValues(alpha: 0.72),
               ],
             ),
           ),
@@ -307,12 +328,12 @@ class _ExplorePosterArtwork extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 50,
+                height: 50,
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.35),
+                  color: Colors.black.withValues(alpha: 0.38),
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white54, width: 1.4),
+                  border: Border.all(color: Colors.white60, width: 1.5),
                 ),
                 child: Icon(
                   item.mediaType == 'photo'
@@ -322,19 +343,22 @@ class _ExplorePosterArtwork extends StatelessWidget {
                   size: 28,
                 ),
               ),
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 child: Text(
                   item.subTag.toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
+                    color: Color(0xFFFFC700),
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 1.1,
-                    shadows: [Shadow(blurRadius: 6, color: Colors.black)],
+                    letterSpacing: 1.0,
                   ),
                 ),
               ),
@@ -707,9 +731,7 @@ class _ExploreVideoCardState extends State<_ExploreVideoCard> {
                               border: Border.all(color: Colors.white70, width: 1),
                             ),
                             child: Icon(
-                              widget.isSelected
-                                  ? Icons.check
-                                  : Icons.add,
+                              widget.isSelected ? Icons.check : Icons.add,
                               color: Colors.white,
                               size: 13,
                             ),
@@ -2617,6 +2639,8 @@ class _HomeScreenState extends State<HomeScreen> {
     await _controller?.pause();
     await _audioPlayer.pause();
     if (mounted) {
+      await _extractFirstFrameInstant(file);
+      if (!mounted) return;
       setState(() {
         _isPlayingUi = false;
         _isAudioPlaying = false;
