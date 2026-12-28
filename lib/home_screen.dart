@@ -118,7 +118,7 @@ class _ZapCutExploreCatalog {
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4',
+    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4',
   ];
 
@@ -126,7 +126,7 @@ class _ZapCutExploreCatalog {
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerBlazes.jpg',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerEscapes.jpg',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerFun.jpg',
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerJoy.jpg',
+    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerJoyrides.jpg',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerMeltdowns.jpg',
   ];
 
@@ -279,23 +279,33 @@ class _ZapCutExploreCatalog {
   }
 }
 
-class _ExplorePosterArtwork extends StatelessWidget {
+class _ExplorePosterArtwork extends StatefulWidget {
   final _ExploreClipItem item;
 
   const _ExplorePosterArtwork({required this.item});
 
+  @override
+  State<_ExplorePosterArtwork> createState() => _ExplorePosterArtworkState();
+}
+
+class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
+  bool _primaryFailed = false;
+  bool _fallbackFailed = false;
+
   String _fallbackPhotoUrl() {
-    final seed = item.id.hashCode.abs() % 1000;
+    final seed = widget.item.id.hashCode.abs() % 1000;
     return 'https://picsum.photos/seed/zapcut_$seed/720/1080';
   }
 
   @override
   Widget build(BuildContext context) {
+    final item = widget.item;
     final c1 = item.gradientColors.first;
     final c2 = item.gradientColors.last;
     final primaryUrl = (item.previewUrl != null && item.previewUrl!.isNotEmpty)
         ? item.previewUrl!
         : _fallbackPhotoUrl();
+    final activeUrl = !_primaryFailed ? primaryUrl : _fallbackPhotoUrl();
 
     return Stack(
       fit: StackFit.expand,
@@ -309,30 +319,36 @@ class _ExplorePosterArtwork extends StatelessWidget {
             ),
           ),
         ),
-        Image.network(
-          primaryUrl,
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
-            return const Center(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Color(0xFFFFC700),
-                ),
-              ),
-            );
-          },
-          errorBuilder: (_, __, ___) => Image.network(
-            _fallbackPhotoUrl(),
+        if (!_fallbackFailed)
+          Image.network(
+            activeUrl,
             fit: BoxFit.cover,
             gaplessPlayback: true,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            loadingBuilder: (context, child, progress) {
+              if (progress == null) return child;
+              return const Center(
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Color(0xFFFFC700),
+                  ),
+                ),
+              );
+            },
+            errorBuilder: (_, __, ___) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                if (!_primaryFailed) {
+                  setState(() => _primaryFailed = true);
+                } else if (!_fallbackFailed) {
+                  setState(() => _fallbackFailed = true);
+                }
+              });
+              return const SizedBox.shrink();
+            },
           ),
-        ),
         Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -352,14 +368,14 @@ class _ExplorePosterArtwork extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.6),
+              color: Colors.black.withValues(alpha: 0.65),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: Colors.white24),
             ),
             child: Text(
-              item.category.toUpperCase(),
-              style: const TextStyle(
-                color: Colors.white,
+              _fallbackFailed ? 'IMG ERR' : item.category.toUpperCase(),
+              style: TextStyle(
+                color: _fallbackFailed ? Colors.amberAccent : Colors.white,
                 fontSize: 9,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.8,
@@ -446,9 +462,10 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
       if (widget.item.mediaType == 'video' &&
           widget.item.remoteUrl != null &&
           widget.item.remoteUrl!.isNotEmpty) {
-        final ctrl =
-            VideoPlayerController.networkUrl(Uri.parse(widget.item.remoteUrl!));
-        await ctrl.initialize().timeout(const Duration(seconds: 6));
+        final ctrl = VideoPlayerController.networkUrl(
+          Uri.parse(widget.item.remoteUrl!),
+        );
+        await ctrl.initialize().timeout(const Duration(seconds: 7));
         await ctrl.setLooping(true);
         await ctrl.setVolume(0);
         await ctrl.play();
@@ -465,7 +482,7 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
 
       final file = widget.initialFile ??
           await widget.ensureFile(widget.item).timeout(
-                const Duration(seconds: 6),
+                const Duration(seconds: 7),
               );
       if (!mounted) return;
       _mediaFile = file;
@@ -473,7 +490,7 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
       if (widget.item.mediaType == 'video' &&
           file.path.toLowerCase().endsWith('.mp4')) {
         final ctrl = VideoPlayerController.file(file);
-        await ctrl.initialize().timeout(const Duration(seconds: 5));
+        await ctrl.initialize().timeout(const Duration(seconds: 6));
         await ctrl.setLooping(true);
         await ctrl.setVolume(0);
         await ctrl.play();
@@ -660,7 +677,7 @@ class _ExploreVideoCardState extends State<_ExploreVideoCard> {
               : null);
       if (ctrl == null) return;
       _miniCtrl = ctrl;
-      await ctrl.initialize().timeout(const Duration(seconds: 5));
+      await ctrl.initialize().timeout(const Duration(seconds: 6));
       await ctrl.setLooping(true);
       await ctrl.setVolume(0);
       await ctrl.play();
@@ -2209,9 +2226,9 @@ class _HomeScreenState extends State<HomeScreen> {
       id: 'seg_${DateTime.now().microsecondsSinceEpoch}',
       file: file,
       isImageClip: isImage,
-      sourceDurationMs: isImage ? 4000.0 : 15000.0,
+      sourceDurationMs: isImage ? 4000.0 : 5000.0,
       startMs: 0.0,
-      endMs: isImage ? 4000.0 : 15000.0,
+      endMs: isImage ? 4000.0 : 5000.0,
     );
     if (isImage) {
       _instantFirstFrameCache[file.path] = file;
@@ -2243,9 +2260,9 @@ class _HomeScreenState extends State<HomeScreen> {
       try {
         final tempCtrl = VideoPlayerController.file(file);
         await tempCtrl.initialize();
-        final realDurMs = tempCtrl.value.duration.inMilliseconds
-            .clamp(1000, 3600000)
-            .toDouble();
+        final rawMs = tempCtrl.value.duration.inMilliseconds;
+        final realDurMs =
+            rawMs > 0 ? rawMs.clamp(1000, 3600000).toDouble() : 5000.0;
         await tempCtrl.dispose();
         if (!mounted) return;
         final segIndex = _segments.indexWhere((s) => s.id == newSeg.id);
@@ -3360,6 +3377,9 @@ class _HomeScreenState extends State<HomeScreen> {
         !isPlaying && !_isDraggingTimeline && !_hideMuteAfterNaturalEnd;
     const double pxPerSec = 36.0;
     final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
+    const double rulerStepSec = 2.0;
+    final double rulerStepPx = pxPerSec * rulerStepSec;
+    final int rulerTicks = math.max(1, (clipsWidth / rulerStepPx).ceil());
 
     return Container(
       color: const Color(0xFF0E1015),
@@ -3472,16 +3492,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                             height: 16,
                                             child: Row(
                                               children: List.generate(
-                                                  math.max(
-                                                      1,
-                                                      (clipsWidth /
-                                                              (pxPerSec * 2))
-                                                          .ceil()),
+                                                  rulerTicks,
                                                   (t) => SizedBox(
-                                                      width: pxPerSec * 2,
+                                                      width: rulerStepPx,
                                                       child: Text(
-                                                          _formatRulerSec(
-                                                              t * 2000.0),
+                                                          _formatRulerSec(t *
+                                                              rulerStepSec *
+                                                              1000.0),
                                                           style: const TextStyle(
                                                               color:
                                                                   Colors.white60,
