@@ -147,7 +147,9 @@ class _ZapCutExploreCatalog {
       _remotePosterUrls[index % _remotePosterUrls.length];
 
   static String? _buildRemoteUrl(int index, String mediaType) =>
-      mediaType == 'video' ? _remoteClipUrls[index % _remoteClipUrls.length] : null;
+      mediaType == 'video'
+          ? _remoteClipUrls[index % _remoteClipUrls.length]
+          : null;
 
   static List<_ExploreClipItem> _buildCatalog() {
     final List<_ExploreClipItem> list = [];
@@ -282,11 +284,18 @@ class _ExplorePosterArtwork extends StatelessWidget {
 
   const _ExplorePosterArtwork({required this.item});
 
+  String _fallbackPhotoUrl() {
+    final seed = item.id.hashCode.abs() % 1000;
+    return 'https://picsum.photos/seed/zapcut_$seed/720/1080';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c1 = item.gradientColors.first;
     final c2 = item.gradientColors.last;
-    final seed = item.id.hashCode.abs();
+    final primaryUrl = (item.previewUrl != null && item.previewUrl!.isNotEmpty)
+        ? item.previewUrl!
+        : _fallbackPhotoUrl();
 
     return Stack(
       fit: StackFit.expand,
@@ -297,31 +306,53 @@ class _ExplorePosterArtwork extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [c1, c2, const Color(0xFF090B14)],
-              stops: const [0.0, 0.56, 1.0],
             ),
           ),
         ),
-        CustomPaint(
-          painter: _PosterPatternPainter(
-            seed: seed,
-            accent: c1,
-            secondary: c2,
-          ),
-        ),
-        if (item.previewUrl != null && item.previewUrl!.isNotEmpty)
-          Image.network(
-            item.previewUrl!,
+        Image.network(
+          primaryUrl,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return const Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFFFFC700),
+                ),
+              ),
+            );
+          },
+          errorBuilder: (_, __, ___) => Image.network(
+            _fallbackPhotoUrl(),
             fit: BoxFit.cover,
             gaplessPlayback: true,
             errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.black.withValues(alpha: 0.12),
+                Colors.transparent,
+                Colors.black.withValues(alpha: 0.72),
+              ],
+            ),
+          ),
+        ),
         Positioned(
-          top: 12,
-          right: 12,
+          top: 10,
+          right: 10,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.55),
+              color: Colors.black.withValues(alpha: 0.6),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: Colors.white24),
             ),
@@ -336,44 +367,27 @@ class _ExplorePosterArtwork extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.black.withValues(alpha: 0.08),
-                Colors.black.withValues(alpha: 0.72),
-              ],
-            ),
-          ),
-        ),
         Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.42),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white60, width: 1.5),
-                ),
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: Colors.black54,
                 child: Icon(
                   item.mediaType == 'photo'
-                      ? Icons.auto_awesome_mosaic_rounded
+                      ? Icons.photo_rounded
                       : Icons.play_arrow_rounded,
                   color: Colors.white,
-                  size: 28,
+                  size: 26,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(8),
+                  color: Colors.black.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   item.subTag.toUpperCase(),
@@ -381,9 +395,9 @@ class _ExplorePosterArtwork extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Color(0xFFFFC700),
-                    fontSize: 11.5,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: 1.0,
+                    letterSpacing: 0.8,
                   ),
                 ),
               ),
@@ -393,54 +407,6 @@ class _ExplorePosterArtwork extends StatelessWidget {
       ],
     );
   }
-}
-
-class _PosterPatternPainter extends CustomPainter {
-  final int seed;
-  final Color accent;
-  final Color secondary;
-
-  const _PosterPatternPainter({
-    required this.seed,
-    required this.accent,
-    required this.secondary,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p1 = Paint()
-      ..color = Colors.white.withValues(alpha: 0.14)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-
-    final p2 = Paint()
-      ..color = secondary.withValues(alpha: 0.25)
-      ..style = PaintingStyle.fill;
-
-    final cx = size.width * (0.25 + ((seed % 50) / 100.0));
-    final cy = size.height * (0.25 + (((seed ~/ 7) % 45) / 100.0));
-
-    canvas.drawCircle(Offset(cx, cy), size.shortestSide * 0.42, p2);
-    canvas.drawCircle(
-      Offset(size.width * 0.82, size.height * 0.22),
-      size.shortestSide * 0.28,
-      p1,
-    );
-
-    final path = Path()
-      ..moveTo(0, size.height * 0.72)
-      ..quadraticBezierTo(
-        size.width * 0.5,
-        size.height * (0.45 + ((seed % 20) / 100.0)),
-        size.width,
-        size.height * 0.82,
-      );
-    canvas.drawPath(path, p1);
-  }
-
-  @override
-  bool shouldRepaint(covariant _PosterPatternPainter oldDelegate) =>
-      oldDelegate.seed != seed || oldDelegate.accent != accent;
 }
 
 class _ClipPreviewModal extends StatefulWidget {
@@ -1124,7 +1090,8 @@ class _ZapCutCatalogGenerator {
         return _ZapCutAudioTrack(
           id: 'eng_$i',
           title: i < _englishTitles.length ? base : '$base Vol ${i + 1}',
-          artist: '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')} • $genre',
+          artist:
+              '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')} • $genre',
           category: 'Featured',
           streamUrl: _sampleUrls[i % _sampleUrls.length],
           duration: Duration(seconds: sec),
@@ -1138,7 +1105,8 @@ class _ZapCutCatalogGenerator {
         return _ZapCutAudioTrack(
           id: 'hin_$i',
           title: i < _hindiTitles.length ? base : '$base Part ${i + 1}',
-          artist: '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')} • $genre',
+          artist:
+              '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')} • $genre',
           category: 'Hindi Song',
           streamUrl: _sampleUrls[(i + 2) % _sampleUrls.length],
           duration: Duration(seconds: sec),
@@ -1659,7 +1627,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _findTargetAudioTrackIndex() {
     if (_addedAudioTracks.isEmpty) return -1;
     if (_selectedAudioTrackId != null) {
-      final i = _addedAudioTracks.indexWhere((t) => t.id == _selectedAudioTrackId);
+      final i =
+          _addedAudioTracks.indexWhere((t) => t.id == _selectedAudioTrackId);
       if (i != -1) return i;
     }
     return _addedAudioTracks.length - 1;
@@ -1806,7 +1775,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final outPath = '${tempDir.path}/zapcut_sample_beat.m4a';
       final s = await FFmpegKit.execute(
           '-y -f lavfi -i "sine=frequency=440:duration=4" -c:a aac ${_escapeFfArg(outPath)}');
-      if (ReturnCode.isSuccess(await s.getReturnCode()) && File(outPath).existsSync()) {
+      if (ReturnCode.isSuccess(await s.getReturnCode()) &&
+          File(outPath).existsSync()) {
         _fallbackTonePath = outPath;
         return outPath;
       }
@@ -1814,23 +1784,27 @@ class _HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
-  Future<bool> _playTrackSource(_ZapCutAudioTrack track, {Duration? position}) async {
+  Future<bool> _playTrackSource(_ZapCutAudioTrack track,
+      {Duration? position}) async {
     await _audioPlayer.stop();
     final vol = (track.volumePercent / 100.0).clamp(0.0, 1.0);
     await _audioPlayer.setVolume(vol > 0 ? vol : 0.9);
     await _audioPlayer.setPlaybackRate(track.speed.clamp(0.5, 2.0));
-    await _audioPlayer.setReleaseMode(track.loop ? ReleaseMode.loop : ReleaseMode.stop);
+    await _audioPlayer
+        .setReleaseMode(track.loop ? ReleaseMode.loop : ReleaseMode.stop);
 
     if (track.filePath != null && File(track.filePath!).existsSync()) {
       try {
-        await _audioPlayer.play(DeviceFileSource(track.filePath!), position: position ?? Duration.zero);
+        await _audioPlayer.play(DeviceFileSource(track.filePath!),
+            position: position ?? Duration.zero);
         return true;
       } catch (_) {}
     }
     if (track.streamUrl != null && track.streamUrl!.isNotEmpty) {
       try {
         await _audioPlayer
-            .play(UrlSource(track.streamUrl!), position: position ?? Duration.zero)
+            .play(UrlSource(track.streamUrl!),
+                position: position ?? Duration.zero)
             .timeout(const Duration(seconds: 4));
         return true;
       } catch (_) {}
@@ -1853,7 +1827,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final offsetMs = (_cursorMs - activeTrack.startOffset.inMilliseconds)
           .clamp(0.0, activeTrack.duration.inMilliseconds.toDouble())
           .round();
-      final started = await _playTrackSource(activeTrack, position: Duration(milliseconds: offsetMs));
+      final started = await _playTrackSource(activeTrack,
+          position: Duration(milliseconds: offsetMs));
       if (mounted) {
         setState(() {
           _selectedAudioTrackId = activeTrack.id;
@@ -1893,7 +1868,8 @@ class _HomeScreenState extends State<HomeScreen> {
     return started;
   }
 
-  Future<void> _addTrackToTimeline(_ZapCutAudioTrack chosen, {bool isExtracted = false}) async {
+  Future<void> _addTrackToTimeline(_ZapCutAudioTrack chosen,
+      {bool isExtracted = false}) async {
     if (!mounted) return;
     _pushUndoSnapshot();
     final track = chosen.copyWith(
@@ -1921,7 +1897,8 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF141519),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (_) => _ZapCutAudioPickerSheet(
         initialTab: startTab ?? _audioTab,
         featuredSongs: _featuredSongs,
@@ -1945,9 +1922,12 @@ class _HomeScreenState extends State<HomeScreen> {
           if (vid == null) return null;
           final dir = await getTemporaryDirectory();
           _extractCounter++;
-          final out = '${dir.path}/ZapCut_Extract_${_extractCounter}_${DateTime.now().millisecondsSinceEpoch}.m4a';
-          final s = await FFmpegKit.execute('-y -i ${_escapeFfArg(vid.path)} -vn -c:a aac ${_escapeFfArg(out)}');
-          if (ReturnCode.isSuccess(await s.getReturnCode()) && File(out).existsSync()) {
+          final out =
+              '${dir.path}/ZapCut_Extract_${_extractCounter}_${DateTime.now().millisecondsSinceEpoch}.m4a';
+          final s = await FFmpegKit.execute(
+              '-y -i ${_escapeFfArg(vid.path)} -vn -c:a aac ${_escapeFfArg(out)}');
+          if (ReturnCode.isSuccess(await s.getReturnCode()) &&
+              File(out).existsSync()) {
             return _ZapCutAudioTrack(
               id: 'ext_${DateTime.now().microsecondsSinceEpoch}',
               title: 'Extract $_extractCounter',
@@ -1961,20 +1941,24 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (chosen != null) {
-      await _addTrackToTimeline(chosen, isExtracted: chosen.category == 'Extracted');
+      await _addTrackToTimeline(chosen,
+          isExtracted: chosen.category == 'Extracted');
     }
   }
 
   Future<void> _extractFirstFrameInstant(File videoFile) async {
     final key = videoFile.path;
-    if (_instantFirstFrameCache.containsKey(key) || _extractingFirstFramePaths.contains(key)) return;
+    if (_instantFirstFrameCache.containsKey(key) ||
+        _extractingFirstFramePaths.contains(key)) return;
     _extractingFirstFramePaths.add(key);
     try {
       final tempDir = await getTemporaryDirectory();
       final outPath = '${tempDir.path}/zc_f1_${key.hashCode.abs()}.jpg';
       final s = await FFmpegKit.execute(
           '-y -noaccurate_seek -ss 0 -i ${_escapeFfArg(key)} -frames:v 1 -vf "scale=96:112:force_original_aspect_ratio=increase,crop=96:112" -q:v 8 ${_escapeFfArg(outPath)}');
-      if (ReturnCode.isSuccess(await s.getReturnCode()) && File(outPath).existsSync() && mounted) {
+      if (ReturnCode.isSuccess(await s.getReturnCode()) &&
+          File(outPath).existsSync() &&
+          mounted) {
         setState(() => _instantFirstFrameCache[key] = File(outPath));
       }
     } catch (_) {
@@ -1986,7 +1970,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _extractClipThumbnailsIfNeeded(File videoFile) async {
     unawaited(_extractFirstFrameInstant(videoFile));
     final key = videoFile.path;
-    if (_clipThumbnailsCache.containsKey(key) || _extractingThumbPaths.contains(key)) return;
+    if (_clipThumbnailsCache.containsKey(key) ||
+        _extractingThumbPaths.contains(key)) return;
     _extractingThumbPaths.add(key);
     try {
       final tempDir = await getTemporaryDirectory();
@@ -1998,7 +1983,10 @@ class _HomeScreenState extends State<HomeScreen> {
         final found = tempDir
             .listSync()
             .whereType<File>()
-            .where((f) => f.path.split('/').last.startsWith('${prefix}_') && f.path.endsWith('.jpg') && f.existsSync())
+            .where((f) =>
+                f.path.split('/').last.startsWith('${prefix}_') &&
+                f.path.endsWith('.jpg') &&
+                f.existsSync())
             .toList()
           ..sort((a, b) => a.path.compareTo(b.path));
         if (found.isNotEmpty && mounted) {
@@ -2035,7 +2023,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (showIndicator) _flashPlayIndicator();
     final ctrl = _controller;
-    if (_isPlayingUi || (ctrl != null && ctrl.value.isInitialized && ctrl.value.isPlaying)) {
+    if (_isPlayingUi ||
+        (ctrl != null && ctrl.value.isInitialized && ctrl.value.isPlaying)) {
       _imageClipTimer?.cancel();
       await ctrl?.pause();
       await _syncAudioWithTimeline(shouldPlay: false);
@@ -2066,8 +2055,14 @@ class _HomeScreenState extends State<HomeScreen> {
       final seg = _segments[i];
       final nextAcc = acc + seg.durationMs;
       if (globalMs <= nextAcc || i == _segments.length - 1) {
-        final offsetInSeg = (globalMs - acc).clamp(0.0, seg.durationMs).toDouble();
-        return (index: i, localMs: (seg.startMs + offsetInSeg).clamp(seg.startMs, seg.endMs).toDouble());
+        final offsetInSeg =
+            (globalMs - acc).clamp(0.0, seg.durationMs).toDouble();
+        return (
+          index: i,
+          localMs: (seg.startMs + offsetInSeg)
+              .clamp(seg.startMs, seg.endMs)
+              .toDouble()
+        );
       }
       acc = nextAcc;
     }
@@ -2082,18 +2077,24 @@ class _HomeScreenState extends State<HomeScreen> {
     return acc;
   }
 
-  Future<void> _ensureControllerForSegment(int index, {double? seekLocalMs}) async {
+  Future<void> _ensureControllerForSegment(int index,
+      {double? seekLocalMs}) async {
     if (index < 0 || index >= _segments.length) return;
     final seg = _segments[index];
     if (seg.isImageClip || seg.isBlank || seg.file == null) return;
 
-    final segGain = (seg.isMuted || _volumePercent <= 0.0) ? 0.0 : (_volumePercent / 100.0).clamp(0.0, 1.0);
-    if (_loadedFilePath == seg.file!.path && _controller != null && _controller!.value.isInitialized) {
+    final segGain = (seg.isMuted || _volumePercent <= 0.0)
+        ? 0.0
+        : (_volumePercent / 100.0).clamp(0.0, 1.0);
+    if (_loadedFilePath == seg.file!.path &&
+        _controller != null &&
+        _controller!.value.isInitialized) {
       await _controller!.setVolume(segGain);
       await _controller!.setPlaybackSpeed(_effectiveSpeed());
       if (seekLocalMs != null) {
         final targetMs = seekLocalMs.clamp(seg.startMs, seg.endMs).round();
-        if ((_controller!.value.position.inMilliseconds - targetMs).abs() > 45) {
+        if ((_controller!.value.position.inMilliseconds - targetMs).abs() >
+            45) {
           await _controller!.seekTo(Duration(milliseconds: targetMs));
         }
       }
@@ -2118,12 +2119,21 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     _controller = ctrl;
     _loadedFilePath = seg.file!.path;
-    await _controller?.seekTo(Duration(milliseconds: (seekLocalMs ?? seg.startMs).clamp(seg.startMs, seg.endMs).round()));
+    await _controller?.seekTo(Duration(
+        milliseconds: (seekLocalMs ?? seg.startMs)
+            .clamp(seg.startMs, seg.endMs)
+            .round()));
     if (mounted) setState(() {});
   }
 
   void _onPlayerTick() {
-    if (!mounted || _isDraggingTimeline || _isSeekingNow || _pendingSeekMs != null || _isAdvancingSegment || _controller == null || !_controller!.value.isInitialized) return;
+    if (!mounted ||
+        _isDraggingTimeline ||
+        _isSeekingNow ||
+        _pendingSeekMs != null ||
+        _isAdvancingSegment ||
+        _controller == null ||
+        !_controller!.value.isInitialized) return;
     if (!_controller!.value.isPlaying) {
       if (_isPlayingUi) setState(() => _isPlayingUi = false);
       return;
@@ -2133,13 +2143,20 @@ class _HomeScreenState extends State<HomeScreen> {
     if (seg.isImageClip) return;
     final posMs = _controller!.value.position.inMilliseconds.toDouble();
     final segStartGlobal = _timelineOffsetOfSegmentStart(idx);
-    if (posMs >= seg.endMs - 220.0 && idx + 1 < _segments.length) unawaited(_preloadNextSegmentController(idx));
+    if (posMs >= seg.endMs - 220.0 && idx + 1 < _segments.length) {
+      unawaited(_preloadNextSegmentController(idx));
+    }
     if (posMs >= seg.endMs - 25.0) {
       _advanceToNextSegmentOrStop(idx);
       return;
     }
-    final currentGlobal = (segStartGlobal + (posMs - seg.startMs).clamp(0.0, seg.durationMs)).clamp(0.0, _totalTimelineMs).toDouble();
-    if ((currentGlobal - _cursorMs).abs() >= 16.0) setState(() => _cursorMs = currentGlobal);
+    final currentGlobal =
+        (segStartGlobal + (posMs - seg.startMs).clamp(0.0, seg.durationMs))
+            .clamp(0.0, _totalTimelineMs)
+            .toDouble();
+    if ((currentGlobal - _cursorMs).abs() >= 16.0) {
+      setState(() => _cursorMs = currentGlobal);
+    }
   }
 
   void _advanceToNextSegmentOrStop(int currentIdx) {
@@ -2162,7 +2179,8 @@ class _HomeScreenState extends State<HomeScreen> {
             await _controller?.pause();
             if (wasPlaying) _startImageClipTickerIfNeeded(nextIdx);
           } else {
-            await _ensureControllerForSegment(nextIdx, seekLocalMs: nextSeg.startMs);
+            await _ensureControllerForSegment(nextIdx,
+                seekLocalMs: nextSeg.startMs);
             if (wasPlaying) await _controller?.play();
           }
         } finally {
@@ -2184,7 +2202,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _addMediaFileToTimeline(File file, {bool isImage = false}) async {
+  Future<void> _addMediaFileToTimeline(File file,
+      {bool isImage = false}) async {
     if (!mounted || !await file.exists()) return;
     final newSeg = _ClipSegment(
       id: 'seg_${DateTime.now().microsecondsSinceEpoch}',
@@ -2204,7 +2223,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _imageClipTimer?.cancel();
     await _controller?.pause();
     await _audioPlayer.pause();
-    final insertIndex = _segments.isEmpty ? 0 : (_selectedSegmentIndex.clamp(0, _segments.length - 1) + 1);
+    final insertIndex = _segments.isEmpty
+        ? 0
+        : (_selectedSegmentIndex.clamp(0, _segments.length - 1) + 1);
     setState(() {
       _mode = _StudioMode.video;
       _isInAudioMode = false;
@@ -2222,7 +2243,9 @@ class _HomeScreenState extends State<HomeScreen> {
       try {
         final tempCtrl = VideoPlayerController.file(file);
         await tempCtrl.initialize();
-        final realDurMs = tempCtrl.value.duration.inMilliseconds.clamp(1000, 3600000).toDouble();
+        final realDurMs = tempCtrl.value.duration.inMilliseconds
+            .clamp(1000, 3600000)
+            .toDouble();
         await tempCtrl.dispose();
         if (!mounted) return;
         final segIndex = _segments.indexWhere((s) => s.id == newSeg.id);
@@ -2297,7 +2320,8 @@ class _HomeScreenState extends State<HomeScreen> {
     unawaited(_openZapCutGalleryPicker(initialTab: 'VIDEO', startInExplore: true));
   }
 
-  Future<void> _addVideoClip() async => _openZapCutGalleryPicker(initialTab: 'VIDEO');
+  Future<void> _addVideoClip() async =>
+      _openZapCutGalleryPicker(initialTab: 'VIDEO');
 
   void _pumpSeekQueue(double localMs) {
     _pendingSeekMs = localMs;
@@ -2339,16 +2363,20 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!seg.isImageClip && !seg.isBlank && seg.file != null) {
       _scrubSeekDebounce = Timer(const Duration(milliseconds: 80), () {
         if (!mounted || !_isDraggingTimeline) return;
-        if (_loadedFilePath == seg.file!.path && _controller != null && _controller!.value.isInitialized) {
+        if (_loadedFilePath == seg.file!.path &&
+            _controller != null &&
+            _controller!.value.isInitialized) {
           _pumpSeekQueue(loc.localMs);
         } else {
-          unawaited(_ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs));
+          unawaited(
+              _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs));
         }
       });
     }
   }
 
-  Future<void> _commitSeekToCursor(double globalMs, {bool selectSegment = false}) async {
+  Future<void> _commitSeekToCursor(double globalMs,
+      {bool selectSegment = false}) async {
     _scrubSeekDebounce?.cancel();
     if (_segments.isEmpty) return;
     final clamped = globalMs.clamp(0.0, _totalTimelineMs).toDouble();
@@ -2379,7 +2407,9 @@ class _HomeScreenState extends State<HomeScreen> {
       _activeAudioSubTool = '';
       _isPlayingUi = false;
     });
-    if (!seg.isImageClip) await _ensureControllerForSegment(index, seekLocalMs: seg.startMs);
+    if (!seg.isImageClip) {
+      await _ensureControllerForSegment(index, seekLocalMs: seg.startMs);
+    }
   }
 
   Future<void> _splitAtCursor() async {
@@ -2390,10 +2420,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final seg = _segments[idx];
     double cutLocalMs = loc.localMs;
     if ((cutLocalMs - seg.startMs) < 120 || (seg.endMs - cutLocalMs) < 120) {
-      cutLocalMs = (seg.startMs + (seg.durationMs * 0.5)).clamp(seg.startMs + 150.0, seg.endMs - 150.0);
+      cutLocalMs = (seg.startMs + (seg.durationMs * 0.5))
+          .clamp(seg.startMs + 150.0, seg.endMs - 150.0);
     }
-    final firstPart = seg.copyWith(id: '${seg.id}_a_${DateTime.now().microsecondsSinceEpoch}', endMs: cutLocalMs);
-    final secondPart = seg.copyWith(id: '${seg.id}_b_${DateTime.now().microsecondsSinceEpoch}', startMs: cutLocalMs);
+    final firstPart = seg.copyWith(
+        id: '${seg.id}_a_${DateTime.now().microsecondsSinceEpoch}',
+        endMs: cutLocalMs);
+    final secondPart = seg.copyWith(
+        id: '${seg.id}_b_${DateTime.now().microsecondsSinceEpoch}',
+        startMs: cutLocalMs);
     setState(() {
       _segments.replaceRange(idx, idx + 1, [firstPart, secondPart]);
       _selectedSegmentIndex = idx + 1;
@@ -2418,7 +2453,8 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     });
     if (_segments.isNotEmpty) {
-      await _ensureControllerForSegment(_selectedSegmentIndex, seekLocalMs: _segments[_selectedSegmentIndex].startMs);
+      await _ensureControllerForSegment(_selectedSegmentIndex,
+          seekLocalMs: _segments[_selectedSegmentIndex].startMs);
     }
   }
 
@@ -2432,7 +2468,8 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _isSaving = true;
       _isPlayingUi = false;
-      _exportStatusText = 'Exporting ${_selectedRatio.shortTag} ($_selectedExportRes)...';
+      _exportStatusText =
+          'Exporting ${_selectedRatio.shortTag} ($_selectedExportRes)...';
     });
     try {
       final tempDir = await getTemporaryDirectory();
@@ -2441,31 +2478,40 @@ class _HomeScreenState extends State<HomeScreen> {
       final h = _selectedRatio.exportHeight;
       for (int i = 0; i < _segments.length; i++) {
         final seg = _segments[i];
-        final partPath = '${tempDir.path}/ZapCut_part_${i}_${DateTime.now().millisecondsSinceEpoch}.mp4';
+        final partPath =
+            '${tempDir.path}/ZapCut_part_${i}_${DateTime.now().millisecondsSinceEpoch}.mp4';
         final durSec = (seg.durationMs / 1000.0).toStringAsFixed(2);
         String cmd;
         if (seg.isImageClip && seg.file != null) {
-          cmd = '-y -loop 1 -i ${_escapeFfArg(seg.file!.path)} -f lavfi -i anullsrc=r=44100:cl=stereo -t $durSec -vf "scale=$w:$h:force_original_aspect_ratio=decrease,pad=$w:$h:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -r $_selectedExportFps -c:v libx264 -preset ultrafast -crf 24 -c:a aac -shortest ${_escapeFfArg(partPath)}';
+          cmd =
+              '-y -loop 1 -i ${_escapeFfArg(seg.file!.path)} -f lavfi -i anullsrc=r=44100:cl=stereo -t $durSec -vf "scale=$w:$h:force_original_aspect_ratio=decrease,pad=$w:$h:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -r $_selectedExportFps -c:v libx264 -preset ultrafast -crf 24 -c:a aac -shortest ${_escapeFfArg(partPath)}';
         } else if (seg.isBlank || seg.file == null) {
-          cmd = '-y -f lavfi -i color=c=black:s=${w}x${h}:r=$_selectedExportFps:d=$durSec -c:v libx264 -preset ultrafast -crf 24 ${_escapeFfArg(partPath)}';
+          cmd =
+              '-y -f lavfi -i color=c=black:s=${w}x${h}:r=$_selectedExportFps:d=$durSec -c:v libx264 -preset ultrafast -crf 24 ${_escapeFfArg(partPath)}';
         } else {
           final ssSec = (seg.startMs / 1000.0).toStringAsFixed(2);
           final segMuted = seg.isMuted || _volumePercent <= 0.0;
           final gain = (_volumePercent / 100.0).clamp(0.0, 2.0);
-          final audioArg = segMuted ? ' -an' : ' -af volume=${gain.toStringAsFixed(2)}';
-          cmd = '-y -ss $ssSec -t $durSec -i ${_escapeFfArg(seg.file!.path)} -vf "scale=$w:$h:force_original_aspect_ratio=decrease,pad=$w:$h:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -r $_selectedExportFps$audioArg -c:v libx264 -preset ultrafast -crf 24 ${_escapeFfArg(partPath)}';
+          final audioArg =
+              segMuted ? ' -an' : ' -af volume=${gain.toStringAsFixed(2)}';
+          cmd =
+              '-y -ss $ssSec -t $durSec -i ${_escapeFfArg(seg.file!.path)} -vf "scale=$w:$h:force_original_aspect_ratio=decrease,pad=$w:$h:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -r $_selectedExportFps$audioArg -c:v libx264 -preset ultrafast -crf 24 ${_escapeFfArg(partPath)}';
         }
         final s = await FFmpegKit.execute(cmd);
-        if (ReturnCode.isSuccess(await s.getReturnCode()) && File(partPath).existsSync()) {
+        if (ReturnCode.isSuccess(await s.getReturnCode()) &&
+            File(partPath).existsSync()) {
           renderedParts.add(partPath);
         }
       }
       if (renderedParts.isNotEmpty) {
-        final outPath = renderedParts.length == 1 ? renderedParts.first : await _concatParts(tempDir, renderedParts);
+        final outPath = renderedParts.length == 1
+            ? renderedParts.first
+            : await _concatParts(tempDir, renderedParts);
         if (outPath != null && File(outPath).existsSync()) {
           await Gal.putVideo(outPath);
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Video gallery mein save ho gayi!')));
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Video gallery mein save ho gayi!')));
         }
       }
     } finally {
@@ -2479,16 +2525,25 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<String?> _concatParts(Directory tempDir, List<String> parts) async {
-    final listFile = File('${tempDir.path}/ZapCut_concat_${DateTime.now().millisecondsSinceEpoch}.txt');
-    await listFile.writeAsString(parts.map((p) => "file '${p.replaceAll("'", "'\\''")}'").join('\n'));
-    final merged = '${tempDir.path}/ZapCut_merged_${DateTime.now().millisecondsSinceEpoch}.mp4';
-    final s = await FFmpegKit.execute('-y -f concat -safe 0 -i ${_escapeFfArg(listFile.path)} -c copy ${_escapeFfArg(merged)}');
-    return (ReturnCode.isSuccess(await s.getReturnCode()) && File(merged).existsSync()) ? merged : parts.first;
+    final listFile = File(
+        '${tempDir.path}/ZapCut_concat_${DateTime.now().millisecondsSinceEpoch}.txt');
+    await listFile.writeAsString(
+        parts.map((p) => "file '${p.replaceAll("'", "'\\''")}'").join('\n'));
+    final merged =
+        '${tempDir.path}/ZapCut_merged_${DateTime.now().millisecondsSinceEpoch}.mp4';
+    final s = await FFmpegKit.execute(
+        '-y -f concat -safe 0 -i ${_escapeFfArg(listFile.path)} -c copy ${_escapeFfArg(merged)}');
+    return (ReturnCode.isSuccess(await s.getReturnCode()) &&
+            File(merged).existsSync())
+        ? merged
+        : parts.first;
   }
 
-  Future<Uint8List?> _captureBoundaryPng(GlobalKey key, {double pixelRatio = 2.0}) async {
+  Future<Uint8List?> _captureBoundaryPng(GlobalKey key,
+      {double pixelRatio = 2.0}) async {
     await WidgetsBinding.instance.endOfFrame;
-    final boundary = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    final boundary =
+        key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return null;
     final image = await boundary.toImage(pixelRatio: pixelRatio);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -2501,8 +2556,10 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final bytes = await _captureBoundaryPng(_photoBoundaryKey);
       if (bytes != null && mounted) {
-        await Gal.putImageBytes(bytes, name: 'ZapCut_Photo_${DateTime.now().millisecondsSinceEpoch}');
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo gallery mein save ho gayi!')));
+        await Gal.putImageBytes(bytes,
+            name: 'ZapCut_Photo_${DateTime.now().millisecondsSinceEpoch}');
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Photo gallery mein save ho gayi!')));
       }
     } finally {
       if (mounted) setState(() => _isSavingPhoto = false);
@@ -2525,8 +2582,10 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final bytes = await _captureBoundaryPng(_collageBoundaryKey);
       if (bytes != null && mounted) {
-        await Gal.putImageBytes(bytes, name: 'ZapCut_Collage_${DateTime.now().millisecondsSinceEpoch}');
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Collage gallery mein save ho gayi!')));
+        await Gal.putImageBytes(bytes,
+            name: 'ZapCut_Collage_${DateTime.now().millisecondsSinceEpoch}');
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Collage gallery mein save ho gayi!')));
       }
     } finally {
       if (mounted) setState(() => _isSavingCollage = false);
@@ -2550,31 +2609,56 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildPreviewCanvas() {
     final isPlaying = _isPlayingUi || _isAudioPlaying;
     final bg = _backgrounds[_selectedBgIndex.clamp(0, _backgrounds.length - 1)];
-    final filter = _filters[_selectedFilterIndex.clamp(0, _filters.length - 1)];
+    final filter =
+        _filters[_selectedFilterIndex.clamp(0, _filters.length - 1)];
     final seg = _currentSegment;
 
     Widget mediaWidget;
-    if (seg != null && seg.isImageClip && seg.file != null && seg.file!.existsSync()) {
-      mediaWidget = Image.file(seg.file!, fit: BoxFit.contain, gaplessPlayback: true);
+    if (seg != null &&
+        seg.isImageClip &&
+        seg.file != null &&
+        seg.file!.existsSync()) {
+      mediaWidget =
+          Image.file(seg.file!, fit: BoxFit.contain, gaplessPlayback: true);
     } else if (seg != null && seg.isBlank) {
       mediaWidget = Container(color: Colors.black);
     } else if (_controller != null && _controller!.value.isInitialized) {
-      final w = _controller!.value.size.width > 0 ? _controller!.value.size.width : 1080.0;
-      final h = _controller!.value.size.height > 0 ? _controller!.value.size.height : 1920.0;
-      Widget vp = KeyedSubtree(key: ValueKey<String>(_loadedFilePath ?? 'vp'), child: SizedBox(width: w, height: h, child: VideoPlayer(_controller!)));
-      vp = _fitMode ? FittedBox(fit: BoxFit.contain, child: vp) : SizedBox.expand(child: FittedBox(fit: BoxFit.cover, child: vp));
-      vp = Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(_flipHorizontal ? -1.0 : 1.0, _flipVertical ? -1.0 : 1.0, 1.0), child: vp);
+      final w = _controller!.value.size.width > 0
+          ? _controller!.value.size.width
+          : 1080.0;
+      final h = _controller!.value.size.height > 0
+          ? _controller!.value.size.height
+          : 1920.0;
+      Widget vp = KeyedSubtree(
+          key: ValueKey<String>(_loadedFilePath ?? 'vp'),
+          child: SizedBox(width: w, height: h, child: VideoPlayer(_controller!)));
+      vp = _fitMode
+          ? FittedBox(fit: BoxFit.contain, child: vp)
+          : SizedBox.expand(child: FittedBox(fit: BoxFit.cover, child: vp));
+      vp = Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.diagonal3Values(
+              _flipHorizontal ? -1.0 : 1.0, _flipVertical ? -1.0 : 1.0, 1.0),
+          child: vp);
       mediaWidget = RotatedBox(quarterTurns: _quarterTurns, child: vp);
     } else {
-      final firstFrame = (seg != null && seg.file != null) ? _instantFirstFrameCache[seg.file!.path] : null;
+      final firstFrame = (seg != null && seg.file != null)
+          ? _instantFirstFrameCache[seg.file!.path]
+          : null;
       mediaWidget = (firstFrame != null && firstFrame.existsSync())
           ? Image.file(firstFrame, fit: BoxFit.contain, gaplessPlayback: true)
           : Container(
-              decoration: BoxDecoration(gradient: LinearGradient(colors: bg.colors)),
-              child: const Center(child: Text('Tap Explore or Play', style: TextStyle(color: Colors.white70, fontSize: 12))),
+              decoration:
+                  BoxDecoration(gradient: LinearGradient(colors: bg.colors)),
+              child: const Center(
+                  child: Text('Tap Explore or Play',
+                      style: TextStyle(color: Colors.white70, fontSize: 12))),
             );
     }
-    if (filter.matrix != null) mediaWidget = ColorFiltered(colorFilter: ColorFilter.matrix(filter.matrix!), child: mediaWidget);
+    if (filter.matrix != null) {
+      mediaWidget = ColorFiltered(
+          colorFilter: ColorFilter.matrix(filter.matrix!), child: mediaWidget);
+    }
 
     return SizedBox.expand(
       child: Center(
@@ -2587,7 +2671,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => unawaited(_togglePlayPauseVideo(showIndicator: true)),
                 child: Container(
-                  decoration: BoxDecoration(gradient: LinearGradient(colors: bg.colors)),
+                  decoration:
+                      BoxDecoration(gradient: LinearGradient(colors: bg.colors)),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -2599,30 +2684,56 @@ class _HomeScreenState extends State<HomeScreen> {
                           right: 10,
                           child: Center(
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(12)),
-                              child: Text(_lastActionBanner, style: const TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.w700)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.72),
+                                  borderRadius: BorderRadius.circular(12)),
+                              child: Text(_lastActionBanner,
+                                  style: const TextStyle(
+                                      color: Colors.amber,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700)),
                             ),
                           ),
                         ),
                       ..._overlays.map((ov) {
                         final sel = ov.id == _selectedOverlayId;
                         return Positioned(
-                          left: (ov.normalizedPos.dx * box.maxWidth - 36).clamp(0.0, math.max(0.0, box.maxWidth - 70)),
-                          top: (ov.normalizedPos.dy * box.maxHeight - 16).clamp(0.0, math.max(0.0, box.maxHeight - 36)),
+                          left: (ov.normalizedPos.dx * box.maxWidth - 36)
+                              .clamp(0.0, math.max(0.0, box.maxWidth - 70)),
+                          top: (ov.normalizedPos.dy * box.maxHeight - 16)
+                              .clamp(0.0, math.max(0.0, box.maxHeight - 36)),
                           child: GestureDetector(
-                            onTap: () => setState(() => _selectedOverlayId = ov.id),
+                            onTap: () =>
+                                setState(() => _selectedOverlayId = ov.id),
                             onPanUpdate: (d) => setState(() {
                               _selectedOverlayId = ov.id;
                               ov.normalizedPos = Offset(
-                                ((ov.normalizedPos.dx * box.maxWidth + d.delta.dx) / math.max(1.0, box.maxWidth)).clamp(0.05, 0.95),
-                                ((ov.normalizedPos.dy * box.maxHeight + d.delta.dy) / math.max(1.0, box.maxHeight)).clamp(0.05, 0.95),
+                                ((ov.normalizedPos.dx * box.maxWidth +
+                                            d.delta.dx) /
+                                        math.max(1.0, box.maxWidth))
+                                    .clamp(0.05, 0.95),
+                                ((ov.normalizedPos.dy * box.maxHeight +
+                                            d.delta.dy) /
+                                        math.max(1.0, box.maxHeight))
+                                    .clamp(0.05, 0.95),
                               );
                             }),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: sel ? BoxDecoration(border: Border.all(color: Colors.amber, width: 1.2), borderRadius: BorderRadius.circular(4)) : null,
-                              child: Text(ov.content, style: TextStyle(color: ov.color, fontSize: ov.fontSize, fontWeight: FontWeight.w800)),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: sel
+                                  ? BoxDecoration(
+                                      border: Border.all(
+                                          color: Colors.amber, width: 1.2),
+                                      borderRadius: BorderRadius.circular(4))
+                                  : null,
+                              child: Text(ov.content,
+                                  style: TextStyle(
+                                      color: ov.color,
+                                      fontSize: ov.fontSize,
+                                      fontWeight: FontWeight.w800)),
                             ),
                           ),
                         );
@@ -2632,8 +2743,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Container(
                             width: 52,
                             height: 52,
-                            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), shape: BoxShape.circle),
-                            child: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: Colors.white, size: 30),
+                            decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.55),
+                                shape: BoxShape.circle),
+                            child: Icon(
+                                isPlaying ? Icons.pause : Icons.play_arrow,
+                                color: Colors.white,
+                                size: 30),
                           ),
                         ),
                     ],
@@ -2648,7 +2764,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildAudioSubToolPanel() {
-    if (!_isInAudioMode || _activeAudioSubTool.isEmpty) return const SizedBox.shrink();
+    if (!_isInAudioMode || _activeAudioSubTool.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final track = _selectedAudioTrack;
     Widget panelBody;
     if (_activeAudioSubTool == 'Volume') {
@@ -2664,18 +2782,22 @@ class _HomeScreenState extends State<HomeScreen> {
               activeColor: Colors.white,
               onChanged: (val) async {
                 _bgMusicVolumePercent = val;
-                if (track != null) _updateSelectedTrack((t) => t.copyWith(volumePercent: val));
+                if (track != null) {
+                  _updateSelectedTrack((t) => t.copyWith(volumePercent: val));
+                }
                 await _audioPlayer.setVolume((val / 100.0).clamp(0.0, 1.0));
               },
             ),
           ),
-          Text('${v.round()}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+          Text('${v.round()}',
+              style: const TextStyle(color: Colors.white, fontSize: 12)),
         ],
       );
     } else if (_activeAudioSubTool == 'Speed' && track != null) {
       panelBody = Row(
         children: [
-          Text('Speed ${track.speed.toStringAsFixed(1)}x', style: const TextStyle(color: Colors.white, fontSize: 12)),
+          Text('Speed ${track.speed.toStringAsFixed(1)}x',
+              style: const TextStyle(color: Colors.white, fontSize: 12)),
           Expanded(
             child: Slider(
               value: track.speed.clamp(0.5, 2.0),
@@ -2700,7 +2822,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: ChoiceChip(
                       label: Text(eq, style: const TextStyle(fontSize: 11)),
                       selected: track.eqPreset == eq,
-                      onSelected: (_) => _updateSelectedTrack((t) => t.copyWith(eqPreset: eq)),
+                      onSelected: (_) =>
+                          _updateSelectedTrack((t) => t.copyWith(eqPreset: eq)),
                     ),
                   ))
               .toList(),
@@ -2717,7 +2840,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: ChoiceChip(
                       label: Text(vx, style: const TextStyle(fontSize: 11)),
                       selected: track.voiceEffect == vx,
-                      onSelected: (_) => _updateSelectedTrack((t) => t.copyWith(voiceEffect: vx)),
+                      onSelected: (_) => _updateSelectedTrack(
+                          (t) => t.copyWith(voiceEffect: vx)),
                     ),
                   ))
               .toList(),
@@ -2725,27 +2849,42 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     } else if (_activeAudioSubTool == 'Denoise' && track != null) {
       panelBody = Row(children: [
-        const Text('Denoise', style: TextStyle(color: Colors.white, fontSize: 12)),
-        Switch(value: track.denoise, onChanged: (v) => _updateSelectedTrack((t) => t.copyWith(denoise: v))),
+        const Text('Denoise',
+            style: TextStyle(color: Colors.white, fontSize: 12)),
+        Switch(
+            value: track.denoise,
+            onChanged: (v) =>
+                _updateSelectedTrack((t) => t.copyWith(denoise: v))),
       ]);
     } else if (_activeAudioSubTool == 'Voice Enhance' && track != null) {
       panelBody = Row(children: [
-        const Text('Voice Enhance', style: TextStyle(color: Colors.white, fontSize: 12)),
-        Switch(value: track.voiceEnhance, onChanged: (v) => _updateSelectedTrack((t) => t.copyWith(voiceEnhance: v))),
+        const Text('Voice Enhance',
+            style: TextStyle(color: Colors.white, fontSize: 12)),
+        Switch(
+            value: track.voiceEnhance,
+            onChanged: (v) =>
+                _updateSelectedTrack((t) => t.copyWith(voiceEnhance: v))),
       ]);
     } else if (_activeAudioSubTool == 'Edit' && track != null) {
       panelBody = Row(children: [
-        Expanded(child: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12))),
+        Expanded(
+            child: Text(track.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 12))),
         TextButton(
           onPressed: () {
-            _updateSelectedTrack((t) => t.copyWith(startOffset: Duration(milliseconds: _cursorMs.round())));
+            _updateSelectedTrack((t) => t.copyWith(
+                startOffset: Duration(milliseconds: _cursorMs.round())));
             setState(() => _activeAudioSubTool = '');
           },
-          child: const Text('Snap to Cursor', style: TextStyle(color: Colors.amber, fontSize: 11)),
+          child: const Text('Snap to Cursor',
+              style: TextStyle(color: Colors.amber, fontSize: 11)),
         ),
       ]);
     } else {
-      panelBody = Text('Audio Tool: $_activeAudioSubTool', style: const TextStyle(color: Colors.white70, fontSize: 12));
+      panelBody = Text('Audio Tool: $_activeAudioSubTool',
+          style: const TextStyle(color: Colors.white70, fontSize: 12));
     }
 
     return Container(
@@ -2753,7 +2892,11 @@ class _HomeScreenState extends State<HomeScreen> {
       color: const Color(0xFF14161D),
       child: Row(children: [
         Expanded(child: panelBody),
-        IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: () => setState(() => _activeAudioSubTool = ''), icon: const Icon(Icons.close, color: Colors.white54, size: 16)),
+        IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onPressed: () => setState(() => _activeAudioSubTool = ''),
+            icon: const Icon(Icons.close, color: Colors.white54, size: 16)),
       ]),
     );
   }
@@ -2766,15 +2909,18 @@ class _HomeScreenState extends State<HomeScreen> {
         height: 34,
         child: ListView(
           scrollDirection: Axis.horizontal,
-          children: _allRatios.map((opt) => Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ChoiceChip(
-              label: Text(opt.shortTag, style: const TextStyle(fontSize: 11)),
-              selected: (_selectedRatio.ratio - opt.ratio).abs() < 0.02,
-              selectedColor: Colors.amber,
-              onSelected: (_) => setState(() => _selectedRatio = opt),
-            ),
-          )).toList(),
+          children: _allRatios
+              .map((opt) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(opt.shortTag,
+                          style: const TextStyle(fontSize: 11)),
+                      selected: (_selectedRatio.ratio - opt.ratio).abs() < 0.02,
+                      selectedColor: Colors.amber,
+                      onSelected: (_) => setState(() => _selectedRatio = opt),
+                    ),
+                  ))
+              .toList(),
         ),
       );
     } else if (_activeTool == 'Sticker') {
@@ -2782,28 +2928,50 @@ class _HomeScreenState extends State<HomeScreen> {
         height: 34,
         child: ListView(
           scrollDirection: Axis.horizontal,
-          children: _stickerPacks.map((em) => Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: InkWell(
-              onTap: () => setState(() {
-                final it = _OverlayItem(id: 'stk_${DateTime.now().microsecondsSinceEpoch}', isSticker: true, content: em, fontSize: 36);
-                _overlays.add(it);
-                _selectedOverlayId = it.id;
-              }),
-              child: Container(width: 34, height: 34, alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0xFF1E222D), borderRadius: BorderRadius.circular(8)), child: Text(em, style: const TextStyle(fontSize: 18))),
-            ),
-          )).toList(),
+          children: _stickerPacks
+              .map((em) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: InkWell(
+                      onTap: () => setState(() {
+                        final it = _OverlayItem(
+                            id: 'stk_${DateTime.now().microsecondsSinceEpoch}',
+                            isSticker: true,
+                            content: em,
+                            fontSize: 36);
+                        _overlays.add(it);
+                        _selectedOverlayId = it.id;
+                      }),
+                      child: Container(
+                          width: 34,
+                          height: 34,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                              color: const Color(0xFF1E222D),
+                              borderRadius: BorderRadius.circular(8)),
+                          child: Text(em, style: const TextStyle(fontSize: 18))),
+                    ),
+                  ))
+              .toList(),
         ),
       );
     } else if (_activeTool == 'Text') {
       content = Row(children: [
-        Expanded(child: TextField(controller: _textOverlayController, style: const TextStyle(color: Colors.white, fontSize: 12), decoration: const InputDecoration(isDense: true, hintText: 'Text...'))),
+        Expanded(
+            child: TextField(
+                controller: _textOverlayController,
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+                decoration:
+                    const InputDecoration(isDense: true, hintText: 'Text...'))),
         ElevatedButton(
           onPressed: () {
             final txt = _textOverlayController.text.trim();
             if (txt.isEmpty) return;
             setState(() {
-              final it = _OverlayItem(id: 'txt_${DateTime.now().microsecondsSinceEpoch}', isSticker: false, content: txt, color: Colors.amber);
+              final it = _OverlayItem(
+                  id: 'txt_${DateTime.now().microsecondsSinceEpoch}',
+                  isSticker: false,
+                  content: txt,
+                  color: Colors.amber);
               _overlays.add(it);
               _selectedOverlayId = it.id;
             });
@@ -2819,7 +2987,11 @@ class _HomeScreenState extends State<HomeScreen> {
           itemCount: _filters.length,
           itemBuilder: (ctx, i) => Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: ChoiceChip(label: Text(_filters[i].name, style: const TextStyle(fontSize: 11)), selected: _selectedFilterIndex == i, onSelected: (_) => setState(() => _selectedFilterIndex = i)),
+            child: ChoiceChip(
+                label:
+                    Text(_filters[i].name, style: const TextStyle(fontSize: 11)),
+                selected: _selectedFilterIndex == i,
+                onSelected: (_) => setState(() => _selectedFilterIndex = i)),
           ),
         ),
       );
@@ -2831,52 +3003,120 @@ class _HomeScreenState extends State<HomeScreen> {
           itemCount: _backgrounds.length,
           itemBuilder: (ctx, i) => GestureDetector(
             onTap: () => setState(() => _selectedBgIndex = i),
-            child: Container(width: 56, margin: const EdgeInsets.only(right: 6), decoration: BoxDecoration(gradient: LinearGradient(colors: _backgrounds[i].colors), borderRadius: BorderRadius.circular(8)), alignment: Alignment.center, child: Text(_backgrounds[i].name, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold))),
+            child: Container(
+                width: 56,
+                margin: const EdgeInsets.only(right: 6),
+                decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: _backgrounds[i].colors),
+                    borderRadius: BorderRadius.circular(8)),
+                alignment: Alignment.center,
+                child: Text(_backgrounds[i].name,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold))),
           ),
         ),
       );
     } else if (_activeTool == 'Volume' || _activeTool == 'Voice') {
       content = Row(children: [
         const Icon(Icons.volume_up, color: Colors.white70, size: 18),
-        Expanded(child: Slider(value: _volumePercent.clamp(0.0, 200.0), min: 0.0, max: 200.0, onChanged: (v) async {
-          setState(() => _volumePercent = v);
-          await _controller?.setVolume(_effectivePlayerGain());
-        })),
-        Text('${_volumePercent.round()}%', style: const TextStyle(color: Colors.white, fontSize: 12)),
+        Expanded(
+            child: Slider(
+                value: _volumePercent.clamp(0.0, 200.0),
+                min: 0.0,
+                max: 200.0,
+                onChanged: (v) async {
+                  setState(() => _volumePercent = v);
+                  await _controller?.setVolume(_effectivePlayerGain());
+                })),
+        Text('${_volumePercent.round()}%',
+            style: const TextStyle(color: Colors.white, fontSize: 12)),
       ]);
     } else if (_activeTool == 'Speed') {
       content = Row(children: [
-        Text('${_playbackSpeed.toStringAsFixed(1)}x', style: const TextStyle(color: Colors.white, fontSize: 12)),
-        Expanded(child: Slider(value: _playbackSpeed.clamp(0.25, 4.0), min: 0.25, max: 4.0, onChanged: (v) async {
-          setState(() => _playbackSpeed = v);
-          await _controller?.setPlaybackSpeed(_effectiveSpeed());
-        })),
+        Text('${_playbackSpeed.toStringAsFixed(1)}x',
+            style: const TextStyle(color: Colors.white, fontSize: 12)),
+        Expanded(
+            child: Slider(
+                value: _playbackSpeed.clamp(0.25, 4.0),
+                min: 0.25,
+                max: 4.0,
+                onChanged: (v) async {
+                  setState(() => _playbackSpeed = v);
+                  await _controller?.setPlaybackSpeed(_effectiveSpeed());
+                })),
       ]);
     } else if (_activeTool == 'Flip') {
       content = Row(children: [
-        FilterChip(label: const Text('Horizontal', style: TextStyle(fontSize: 11)), selected: _flipHorizontal, onSelected: (v) => setState(() => _flipHorizontal = v)),
+        FilterChip(
+            label: const Text('Horizontal', style: TextStyle(fontSize: 11)),
+            selected: _flipHorizontal,
+            onSelected: (v) => setState(() => _flipHorizontal = v)),
         const SizedBox(width: 8),
-        FilterChip(label: const Text('Vertical', style: TextStyle(fontSize: 11)), selected: _flipVertical, onSelected: (v) => setState(() => _flipVertical = v)),
+        FilterChip(
+            label: const Text('Vertical', style: TextStyle(fontSize: 11)),
+            selected: _flipVertical,
+            onSelected: (v) => setState(() => _flipVertical = v)),
       ]);
     } else if (_activeTool == 'Animation') {
-      content = SizedBox(height: 34, child: ListView(scrollDirection: Axis.horizontal, children: ['None', 'Fade In', 'Zoom Pop', 'Slide Up'].map((a) => Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(a, style: const TextStyle(fontSize: 11)), selected: _animationPreset == a, onSelected: (_) => setState(() => _animationPreset = a)))).toList()));
+      content = SizedBox(
+          height: 34,
+          child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: ['None', 'Fade In', 'Zoom Pop', 'Slide Up']
+                  .map((a) => Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                          label: Text(a, style: const TextStyle(fontSize: 11)),
+                          selected: _animationPreset == a,
+                          onSelected: (_) =>
+                              setState(() => _animationPreset = a))))
+                  .toList()));
     } else if (_activeTool == 'Mask' || _activeTool == 'Cutout') {
-      content = SizedBox(height: 34, child: ListView(scrollDirection: Axis.horizontal, children: ['None', 'Circle', 'Linear', 'Smart'].map((m) => Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(m, style: const TextStyle(fontSize: 11)), selected: (_activeTool == 'Mask' ? _maskMode : _cutoutMode) == m, onSelected: (_) => setState(() { if (_activeTool == 'Mask') _maskMode = m; else _cutoutMode = m; })))).toList()));
+      content = SizedBox(
+          height: 34,
+          child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: ['None', 'Circle', 'Linear', 'Smart']
+                  .map((m) => Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                          label: Text(m, style: const TextStyle(fontSize: 11)),
+                          selected: (_activeTool == 'Mask'
+                                  ? _maskMode
+                                  : _cutoutMode) ==
+                              m,
+                          onSelected: (_) => setState(() {
+                                if (_activeTool == 'Mask') {
+                                  _maskMode = m;
+                                } else {
+                                  _cutoutMode = m;
+                                }
+                              }))))
+                  .toList()));
     } else {
-      content = Text('$_activeTool ready', style: const TextStyle(color: Colors.white70, fontSize: 12));
+      content = Text('$_activeTool ready',
+          style: const TextStyle(color: Colors.white70, fontSize: 12));
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       color: const Color(0xFF14161D),
       child: Row(children: [
         Expanded(child: content),
-        IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(), onPressed: () => setState(() => _showToolDrawer = false), icon: const Icon(Icons.close, color: Colors.white54, size: 16)),
+        IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onPressed: () => setState(() => _showToolDrawer = false),
+            icon: const Icon(Icons.close, color: Colors.white54, size: 16)),
       ]),
     );
   }
 
   Widget _buildToolsBar() {
-    final list = _isInAudioMode ? (_addedAudioTracks.isEmpty ? _audioTopFourTools : _audioModeTools) : _mainVideoTools;
+    final list = _isInAudioMode
+        ? (_addedAudioTracks.isEmpty ? _audioTopFourTools : _audioModeTools)
+        : _mainVideoTools;
     return Container(
       height: 52,
       color: const Color(0xFF0E1015),
@@ -2889,18 +3129,31 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: () {
               if (_isInAudioMode) {
                 switch (tool.id) {
-                  case 'Music': unawaited(_openAudioScreen(startTab: 'Featured')); break;
-                  case 'Effects': unawaited(_openAudioScreen(startTab: 'Effects')); break;
+                  case 'Music':
+                    unawaited(_openAudioScreen(startTab: 'Featured'));
+                    break;
+                  case 'Effects':
+                    unawaited(_openAudioScreen(startTab: 'Effects'));
+                    break;
                   case 'Record':
                   case 'Pick':
-                    unawaited(FilePicker.platform.pickFiles(type: FileType.audio).then((res) {
+                    unawaited(FilePicker.platform
+                        .pickFiles(type: FileType.audio)
+                        .then((res) {
                       final p = res?.files.single.path;
                       if (p != null) {
-                        unawaited(_addTrackToTimeline(_ZapCutAudioTrack(id: 'picked_${DateTime.now().microsecondsSinceEpoch}', title: res!.files.single.name, artist: 'My Music', category: 'My Music', filePath: p)));
+                        unawaited(_addTrackToTimeline(_ZapCutAudioTrack(
+                            id: 'picked_${DateTime.now().microsecondsSinceEpoch}',
+                            title: res!.files.single.name,
+                            artist: 'My Music',
+                            category: 'My Music',
+                            filePath: p)));
                       }
                     }));
                     break;
-                  case 'AI Speech': unawaited(_openAudioScreen(startTab: 'My Music')); break;
+                  case 'AI Speech':
+                    unawaited(_openAudioScreen(startTab: 'My Music'));
+                    break;
                   case 'Split':
                     if (_addedAudioTracks.isNotEmpty) {
                       final idx = _findTargetAudioTrackIndex();
@@ -2909,7 +3162,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       setState(() {
                         _addedAudioTracks.replaceRange(idx, idx + 1, [
                           t.copyWith(id: '${t.id}_L', duration: half),
-                          t.copyWith(id: '${t.id}_R', startOffset: t.startOffset + half, duration: half),
+                          t.copyWith(
+                              id: '${t.id}_R',
+                              startOffset: t.startOffset + half,
+                              duration: half),
                         ]);
                       });
                     }
@@ -2925,52 +3181,90 @@ class _HomeScreenState extends State<HomeScreen> {
                   case 'Duplicate':
                     if (_addedAudioTracks.isNotEmpty) {
                       final t = _addedAudioTracks.last;
-                      setState(() => _addedAudioTracks.add(t.copyWith(id: 'dup_${DateTime.now().microsecondsSinceEpoch}', startOffset: t.startOffset + t.duration)));
+                      setState(() => _addedAudioTracks.add(t.copyWith(
+                          id: 'dup_${DateTime.now().microsecondsSinceEpoch}',
+                          startOffset: t.startOffset + t.duration)));
                     }
                     break;
                   case 'Loop':
                     _updateSelectedTrack((t) => t.copyWith(loop: !t.loop));
                     break;
                   case 'Move Here':
-                    _updateSelectedTrack((t) => t.copyWith(startOffset: Duration(milliseconds: _cursorMs.round())));
+                    _updateSelectedTrack((t) => t.copyWith(
+                        startOffset: Duration(milliseconds: _cursorMs.round())));
                     break;
                   default:
-                    setState(() => _activeAudioSubTool = _activeAudioSubTool == tool.id ? '' : tool.id);
+                    setState(() => _activeAudioSubTool =
+                        _activeAudioSubTool == tool.id ? '' : tool.id);
                 }
                 return;
               }
               switch (tool.id) {
-                case 'Audio': _enterAudioSubMode(initialTab: 'Featured'); break;
-                case 'PIP': unawaited(_addVideoClip()); break;
-                case 'Split': unawaited(_splitAtCursor()); break;
-                case 'Delete': unawaited(_deleteSelectedSegment()); break;
-                case 'Rotate': setState(() => _quarterTurns = (_quarterTurns + 1) % 4); break;
+                case 'Audio':
+                  _enterAudioSubMode(initialTab: 'Featured');
+                  break;
+                case 'PIP':
+                  unawaited(_addVideoClip());
+                  break;
+                case 'Split':
+                  unawaited(_splitAtCursor());
+                  break;
+                case 'Delete':
+                  unawaited(_deleteSelectedSegment());
+                  break;
+                case 'Rotate':
+                  setState(() => _quarterTurns = (_quarterTurns + 1) % 4);
+                  break;
                 case 'Duplicate':
                   if (_currentSegment != null) {
-                    setState(() => _segments.insert(_selectedSegmentIndex + 1, _currentSegment!.copyWith(id: 'dup_${DateTime.now().microsecondsSinceEpoch}')));
+                    setState(() => _segments.insert(
+                        _selectedSegmentIndex + 1,
+                        _currentSegment!.copyWith(
+                            id: 'dup_${DateTime.now().microsecondsSinceEpoch}')));
                   }
                   break;
                 case 'Freeze':
                   if (_currentSegment != null) {
-                    setState(() => _segments.insert(_selectedSegmentIndex + 1, _currentSegment!.copyWith(id: 'frz_${DateTime.now().microsecondsSinceEpoch}', startMs: _currentSegment!.startMs, endMs: (_currentSegment!.startMs + 1500).clamp(0, _currentSegment!.sourceDurationMs), isMuted: true, isFrozen: true)));
+                    setState(() => _segments.insert(
+                        _selectedSegmentIndex + 1,
+                        _currentSegment!.copyWith(
+                            id: 'frz_${DateTime.now().microsecondsSinceEpoch}',
+                            startMs: _currentSegment!.startMs,
+                            endMs: (_currentSegment!.startMs + 1500)
+                                .clamp(0, _currentSegment!.sourceDurationMs),
+                            isMuted: true,
+                            isFrozen: true)));
                   }
                   break;
                 case 'Capture':
                   unawaited(() async {
                     final bytes = await _captureBoundaryPng(_canvasBoundaryKey);
                     if (bytes != null && mounted) {
-                      await Gal.putImageBytes(bytes, name: 'ZapCut_Frame_${DateTime.now().millisecondsSinceEpoch}');
+                      await Gal.putImageBytes(bytes,
+                          name:
+                              'ZapCut_Frame_${DateTime.now().millisecondsSinceEpoch}');
                       _showStatusBanner('Frame Captured');
                     }
                   }());
                   break;
                 case 'Reverse':
-                  if (_currentSegment != null) setState(() => _currentSegment!.isReversed = !_currentSegment!.isReversed);
+                  if (_currentSegment != null) {
+                    setState(() => _currentSegment!.isReversed =
+                        !_currentSegment!.isReversed);
+                  }
                   break;
                 case 'Replace':
-                  unawaited(_picker.pickVideo(source: ImageSource.gallery).then((x) {
+                  unawaited(_picker
+                      .pickVideo(source: ImageSource.gallery)
+                      .then((x) {
                     if (x != null && _segments.isNotEmpty) {
-                      setState(() => _segments[_selectedSegmentIndex] = _ClipSegment(id: 'rep_${DateTime.now().microsecondsSinceEpoch}', file: File(x.path), sourceDurationMs: 15000, startMs: 0, endMs: 15000));
+                      setState(() => _segments[_selectedSegmentIndex] =
+                          _ClipSegment(
+                              id: 'rep_${DateTime.now().microsecondsSinceEpoch}',
+                              file: File(x.path),
+                              sourceDurationMs: 15000,
+                              startMs: 0,
+                              endMs: 15000));
                     }
                   }));
                   break;
@@ -2978,13 +3272,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (_segments.length >= 2) {
                     setState(() {
                       final item = _segments.removeAt(_selectedSegmentIndex);
-                      _segments.insert((_selectedSegmentIndex + 1) % _segments.length, item);
+                      _segments.insert(
+                          (_selectedSegmentIndex + 1) % _segments.length, item);
                     });
                   }
                   break;
-                case 'AI Cut': setState(() => _aiCutActive = !_aiCutActive); break;
-                case 'Enhance': setState(() => _enhanceActive = !_enhanceActive); break;
-                case 'Stabilizer': setState(() => _stabilizerActive = !_stabilizerActive); break;
+                case 'AI Cut':
+                  setState(() => _aiCutActive = !_aiCutActive);
+                  break;
+                case 'Enhance':
+                  setState(() => _enhanceActive = !_enhanceActive);
+                  break;
+                case 'Stabilizer':
+                  setState(() => _stabilizerActive = !_stabilizerActive);
+                  break;
                 default:
                   setState(() {
                     _activeTool = tool.id;
@@ -2997,9 +3298,14 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(tool.icon, size: 19, color: tool.accentColor ?? Colors.white),
+                  Icon(tool.icon,
+                      size: 19, color: tool.accentColor ?? Colors.white),
                   const SizedBox(height: 2),
-                  Text(tool.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5, color: Colors.white70)),
+                  Text(tool.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          const TextStyle(fontSize: 9.5, color: Colors.white70)),
                 ],
               ),
             ),
@@ -3014,7 +3320,11 @@ class _HomeScreenState extends State<HomeScreen> {
       return Image.file(seg.file!, fit: BoxFit.cover, gaplessPlayback: true);
     }
     if (seg.isBlank || seg.file == null) {
-      return Container(color: const Color(0xFF141720), alignment: Alignment.center, child: const Text('BLANK', style: TextStyle(color: Colors.white54, fontSize: 9)));
+      return Container(
+          color: const Color(0xFF141720),
+          alignment: Alignment.center,
+          child: const Text('BLANK',
+              style: TextStyle(color: Colors.white54, fontSize: 9)));
     }
     final thumbs = _clipThumbnailsCache[seg.file!.path];
     final first = _instantFirstFrameCache[seg.file!.path];
@@ -3025,11 +3335,17 @@ class _HomeScreenState extends State<HomeScreen> {
     final tileCount = math.max(1, math.min(14, (width / 54.0).ceil()));
     return Row(
       children: List.generate(tileCount, (tIdx) {
-        final f = (thumbs != null && thumbs.isNotEmpty) ? thumbs[tIdx % thumbs.length] : first;
+        final f = (thumbs != null && thumbs.isNotEmpty)
+            ? thumbs[tIdx % thumbs.length]
+            : first;
         return Expanded(
           child: (f != null && f.existsSync())
               ? Image.file(f, fit: BoxFit.cover, gaplessPlayback: true)
-              : Container(color: const Color(0xFF232836), alignment: Alignment.center, child: const Icon(Icons.movie, color: Colors.white54, size: 14)),
+              : Container(
+                  color: const Color(0xFF232836),
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.movie,
+                      color: Colors.white54, size: 14)),
         );
       }),
     );
@@ -3037,9 +3353,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildBottomTimelineRow() {
     final totalMs = _totalTimelineMs;
-    final clampedCursor = _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
+    final clampedCursor =
+        _cursorMs.clamp(0.0, totalMs > 0 ? totalMs : 0.0).toDouble();
     final isPlaying = _isPlayingUi || _isAudioPlaying;
-    final showMuteClip = !isPlaying && !_isDraggingTimeline && !_hideMuteAfterNaturalEnd;
+    final showMuteClip =
+        !isPlaying && !_isDraggingTimeline && !_hideMuteAfterNaturalEnd;
     const double pxPerSec = 36.0;
     final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
 
@@ -3052,19 +3370,37 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             children: [
               InkWell(
-                onTap: () => unawaited(_openZapCutGalleryPicker(initialTab: 'VIDEO', startInExplore: true)),
-                child: Container(width: 40, height: 40, decoration: BoxDecoration(color: const Color(0xFFFF3B30), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.add, color: Colors.white)),
+                onTap: () => unawaited(_openZapCutGalleryPicker(
+                    initialTab: 'VIDEO', startInExplore: true)),
+                child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFFF3B30),
+                        borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.add, color: Colors.white)),
               ),
               const SizedBox(width: 6),
               Expanded(
                 child: _segments.isEmpty
-                    ? Container(height: 54, alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 10), decoration: BoxDecoration(color: const Color(0xFF141720), borderRadius: BorderRadius.circular(6)), child: const Text('Tap + to add video or photo clip', style: TextStyle(color: Colors.white54, fontSize: 11)))
+                    ? Container(
+                        height: 54,
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                            color: const Color(0xFF141720),
+                            borderRadius: BorderRadius.circular(6)),
+                        child: const Text('Tap + to add video or photo clip',
+                            style:
+                                TextStyle(color: Colors.white54, fontSize: 11)))
                     : SizedBox(
                         height: 68,
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final halfWidth = constraints.maxWidth / 2;
-                            final progress = totalMs > 0 ? (clampedCursor / totalMs).clamp(0.0, 1.0) : 0.0;
+                            final progress = totalMs > 0
+                                ? (clampedCursor / totalMs).clamp(0.0, 1.0)
+                                : 0.0;
                             final clipLeft = halfWidth - (progress * clipsWidth);
                             final muteLeft = clipLeft - 56.0;
                             return GestureDetector(
@@ -3080,9 +3416,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               },
                               onHorizontalDragUpdate: (d) {
                                 if (totalMs <= 0) return;
-                                _previewCursorDuringDragFast(_cursorMs + (-d.delta.dx / pxPerSec) * 1000.0 * 2.2);
+                                _previewCursorDuringDragFast(_cursorMs +
+                                    (-d.delta.dx / pxPerSec) * 1000.0 * 2.2);
                               },
-                              onHorizontalDragEnd: (_) => unawaited(_commitSeekToCursor(_cursorMs, selectSegment: true)),
+                              onHorizontalDragEnd: (_) => unawaited(
+                                  _commitSeekToCursor(_cursorMs,
+                                      selectSegment: true)),
                               child: ClipRect(
                                 child: Stack(
                                   children: [
@@ -3091,20 +3430,38 @@ class _HomeScreenState extends State<HomeScreen> {
                                       top: 2,
                                       bottom: 2,
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           SizedBox(
                                             height: 44,
                                             child: Row(
-                                              children: List.generate(_segments.length, (i) {
+                                              children: List.generate(
+                                                  _segments.length, (i) {
                                                 final seg = _segments[i];
-                                                final w = math.max(28.0, (seg.durationMs / 1000.0) * pxPerSec);
+                                                final w = math.max(
+                                                    28.0,
+                                                    (seg.durationMs / 1000.0) *
+                                                        pxPerSec);
                                                 return GestureDetector(
-                                                  onTap: () => _selectSegmentAtIndex(i),
+                                                  onTap: () =>
+                                                      _selectSegmentAtIndex(i),
                                                   child: Container(
                                                     width: w,
-                                                    decoration: BoxDecoration(border: Border.all(color: i == _selectedSegmentIndex ? Colors.amber : Colors.white24, width: i == _selectedSegmentIndex ? 1.6 : 0.8)),
-                                                    child: _buildSegmentFrameStrip(seg, w),
+                                                    decoration: BoxDecoration(
+                                                        border: Border.all(
+                                                            color: i ==
+                                                                    _selectedSegmentIndex
+                                                                ? Colors.amber
+                                                                : Colors
+                                                                    .white24,
+                                                            width: i ==
+                                                                    _selectedSegmentIndex
+                                                                ? 1.6
+                                                                : 0.8)),
+                                                    child:
+                                                        _buildSegmentFrameStrip(
+                                                            seg, w),
                                                   ),
                                                 );
                                               }),
@@ -3114,7 +3471,21 @@ class _HomeScreenState extends State<HomeScreen> {
                                             width: clipsWidth,
                                             height: 16,
                                             child: Row(
-                                              children: List.generate(math.max(1, (clipsWidth / (pxPerSec * 2)).ceil()), (t) => SizedBox(width: pxPerSec * 2, child: Text(_formatRulerSec(t * 2000.0), style: const TextStyle(color: Colors.white60, fontSize: 9)))),
+                                              children: List.generate(
+                                                  math.max(
+                                                      1,
+                                                      (clipsWidth /
+                                                              (pxPerSec * 2))
+                                                          .ceil()),
+                                                  (t) => SizedBox(
+                                                      width: pxPerSec * 2,
+                                                      child: Text(
+                                                          _formatRulerSec(
+                                                              t * 2000.0),
+                                                          style: const TextStyle(
+                                                              color:
+                                                                  Colors.white60,
+                                                              fontSize: 9)))),
                                             ),
                                           ),
                                         ],
@@ -3132,17 +3503,40 @@ class _HomeScreenState extends State<HomeScreen> {
                                             child: Container(
                                               width: 50,
                                               height: 48,
-                                              decoration: BoxDecoration(color: const Color(0xFF1A1D26), borderRadius: BorderRadius.circular(6)),
-                                              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                                Icon(_isCurrentClipMuted ? Icons.volume_off : Icons.volume_up, color: _isCurrentClipMuted ? Colors.amber : Colors.white, size: 18),
-                                                const Text('Mute Clip', style: TextStyle(color: Colors.white70, fontSize: 8)),
-                                              ]),
+                                              decoration: BoxDecoration(
+                                                  color: const Color(0xFF1A1D26),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6)),
+                                              child: Column(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
+                                                  children: [
+                                                    Icon(
+                                                        _isCurrentClipMuted
+                                                            ? Icons.volume_off
+                                                            : Icons.volume_up,
+                                                        color:
+                                                            _isCurrentClipMuted
+                                                                ? Colors.amber
+                                                                : Colors.white,
+                                                        size: 18),
+                                                    const Text('Mute Clip',
+                                                        style: TextStyle(
+                                                            color:
+                                                                Colors.white70,
+                                                            fontSize: 8)),
+                                                  ]),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                    Positioned(left: halfWidth - 1.25, top: 0, bottom: 0, child: Container(width: 2.5, color: Colors.white)),
+                                    Positioned(
+                                        left: halfWidth - 1.25,
+                                        top: 0,
+                                        bottom: 0,
+                                        child: Container(
+                                            width: 2.5, color: Colors.white)),
                                   ],
                                 ),
                               ),
@@ -3157,8 +3551,10 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(_formatClock(clampedCursor), style: const TextStyle(color: Colors.white70, fontSize: 10)),
-              Text('${_segments.length} clip • ${_formatClock(totalMs)}', style: const TextStyle(color: Colors.white70, fontSize: 10)),
+              Text(_formatClock(clampedCursor),
+                  style: const TextStyle(color: Colors.white70, fontSize: 10)),
+              Text('${_segments.length} clip • ${_formatClock(totalMs)}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 10)),
             ],
           ),
         ],
@@ -3172,23 +3568,63 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: const Color(0xFF0A0B0E),
       appBar: AppBar(
         backgroundColor: const Color(0xFF12141A),
-        leading: IconButton(icon: const Icon(Icons.home_outlined, color: Colors.white), onPressed: () => setState(() => _mode = _StudioMode.hub)),
-        title: Row(children: [_buildZapCutLogo(size: 22), const SizedBox(width: 6), const Text('ZapCut', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800))]),
+        leading: IconButton(
+            icon: const Icon(Icons.home_outlined, color: Colors.white),
+            onPressed: () => setState(() => _mode = _StudioMode.hub)),
+        title: Row(children: [
+          _buildZapCutLogo(size: 22),
+          const SizedBox(width: 6),
+          const Text('ZapCut',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800))
+        ]),
         actions: [
-          TextButton.icon(onPressed: _returnToExploreDirectly, icon: const Icon(Icons.explore_outlined, color: Color(0xFFFFC700), size: 17), label: const Text('Explore', style: TextStyle(color: Color(0xFFFFC700), fontSize: 11.5, fontWeight: FontWeight.w800))),
+          TextButton.icon(
+              onPressed: _returnToExploreDirectly,
+              icon: const Icon(Icons.explore_outlined,
+                  color: Color(0xFFFFC700), size: 17),
+              label: const Text('Explore',
+                  style: TextStyle(
+                      color: Color(0xFFFFC700),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800))),
           DropdownButton<String>(
             value: _selectedExportRes,
             dropdownColor: const Color(0xFF1C202B),
             underline: const SizedBox.shrink(),
-            style: const TextStyle(color: Colors.cyanAccent, fontSize: 11.5, fontWeight: FontWeight.bold),
-            items: const [DropdownMenuItem(value: '720p', child: Text('720p')), DropdownMenuItem(value: '1080p', child: Text('1080p'))],
-            onChanged: (v) { if (v != null) setState(() => _selectedExportRes = v); },
+            style: const TextStyle(
+                color: Colors.cyanAccent,
+                fontSize: 11.5,
+                fontWeight: FontWeight.bold),
+            items: const [
+              DropdownMenuItem(value: '720p', child: Text('720p')),
+              DropdownMenuItem(value: '1080p', child: Text('1080p'))
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _selectedExportRes = v);
+            },
           ),
           TextButton(
             onPressed: _isSaving ? null : _exportVideo,
             child: _isSaving
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.amber))
-                : Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: Colors.amber, borderRadius: BorderRadius.circular(8)), child: const Text('Export', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 12))),
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.amber))
+                : Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                        color: Colors.amber,
+                        borderRadius: BorderRadius.circular(8)),
+                    child: const Text('Export',
+                        style: TextStyle(
+                            color: Colors.black,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12))),
           ),
         ],
       ),
@@ -3196,19 +3632,44 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           children: [
             if (_isSaving && _exportStatusText.isNotEmpty)
-              Container(width: double.infinity, color: Colors.amber.withValues(alpha: 0.16), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), child: Text(_exportStatusText, style: const TextStyle(color: Colors.amber, fontSize: 11))),
-            Expanded(flex: _isInAudioMode ? 4 : 5, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), child: _buildPreviewCanvas())),
+              Container(
+                  width: double.infinity,
+                  color: Colors.amber.withValues(alpha: 0.16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: Text(_exportStatusText,
+                      style:
+                          const TextStyle(color: Colors.amber, fontSize: 11))),
+            Expanded(
+                flex: _isInAudioMode ? 4 : 5,
+                child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    child: _buildPreviewCanvas())),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(children: [
-                  IconButton(onPressed: _undoStack.isNotEmpty ? _undo : null, icon: const Icon(Icons.undo, color: Colors.white70)),
-                  IconButton(onPressed: _redoStack.isNotEmpty ? _redo : null, icon: const Icon(Icons.redo, color: Colors.white70)),
+                  IconButton(
+                      onPressed: _undoStack.isNotEmpty ? _undo : null,
+                      icon: const Icon(Icons.undo, color: Colors.white70)),
+                  IconButton(
+                      onPressed: _redoStack.isNotEmpty ? _redo : null,
+                      icon: const Icon(Icons.redo, color: Colors.white70)),
                 ]),
-                IconButton(onPressed: _togglePlayPauseVideo, icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow, color: Colors.white, size: 28)),
+                IconButton(
+                    onPressed: _togglePlayPauseVideo,
+                    icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow,
+                        color: Colors.white, size: 28)),
                 _isInAudioMode
-                    ? IconButton(onPressed: () => unawaited(_confirmAndExitAudioSubMode()), icon: const Icon(Icons.check, color: Colors.amber))
-                    : IconButton(onPressed: () => setState(() => _fitMode = !_fitMode), icon: Icon(_fitMode ? Icons.fullscreen_exit : Icons.fullscreen, color: Colors.white70)),
+                    ? IconButton(
+                        onPressed: () => unawaited(_confirmAndExitAudioSubMode()),
+                        icon: const Icon(Icons.check, color: Colors.amber))
+                    : IconButton(
+                        onPressed: () => setState(() => _fitMode = !_fitMode),
+                        icon: Icon(
+                            _fitMode ? Icons.fullscreen_exit : Icons.fullscreen,
+                            color: Colors.white70)),
               ],
             ),
             _buildAudioSubToolPanel(),
@@ -3222,33 +3683,77 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildPhotoEditorView() {
-    Widget img = _photoFile != null && _photoFile!.existsSync() ? Image.file(_photoFile!, fit: BoxFit.contain) : const Center(child: Text('No photo', style: TextStyle(color: Colors.white54)));
+    Widget img = _photoFile != null && _photoFile!.existsSync()
+        ? Image.file(_photoFile!, fit: BoxFit.contain)
+        : const Center(
+            child: Text('No photo', style: TextStyle(color: Colors.white54)));
     if (_photoBrightness.abs() > 0.1) {
-      img = ColorFiltered(colorFilter: ColorFilter.matrix(<double>[1, 0, 0, 0, _photoBrightness, 0, 1, 0, 0, _photoBrightness, 0, 0, 1, 0, _photoBrightness, 0, 0, 0, 1, 0]), child: img);
+      img = ColorFiltered(
+          colorFilter: ColorFilter.matrix(<double>[
+            1, 0, 0, 0, _photoBrightness,
+            0, 1, 0, 0, _photoBrightness,
+            0, 0, 1, 0, _photoBrightness,
+            0, 0, 0, 1, 0,
+          ]),
+          child: img);
     }
-    img = Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(_photoFlipH ? -1.0 : 1.0, 1.0, 1.0), child: RotatedBox(quarterTurns: _photoQuarterTurns, child: img));
+    img = Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.diagonal3Values(_photoFlipH ? -1.0 : 1.0, 1.0, 1.0),
+        child: RotatedBox(quarterTurns: _photoQuarterTurns, child: img));
     return Scaffold(
       backgroundColor: const Color(0xFF0A0B0E),
       appBar: AppBar(
         backgroundColor: const Color(0xFF12141A),
-        leading: IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => setState(() => _mode = _StudioMode.hub)),
+        leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.white),
+            onPressed: () => setState(() => _mode = _StudioMode.hub)),
         title: const Text('ZapCut Photo', style: TextStyle(fontSize: 16)),
         actions: [
-          TextButton(onPressed: _returnToExploreDirectly, child: const Text('Explore', style: TextStyle(color: Color(0xFFFFC700), fontWeight: FontWeight.w800))),
-          if (_photoFile != null) TextButton(onPressed: () => unawaited(_addMediaFileToTimeline(_photoFile!, isImage: true)), child: const Text('+ Timeline', style: TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.w800))),
-          TextButton(onPressed: _isSavingPhoto ? null : _saveEditedPhoto, child: const Text('Save', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold))),
+          TextButton(
+              onPressed: _returnToExploreDirectly,
+              child: const Text('Explore',
+                  style: TextStyle(
+                      color: Color(0xFFFFC700), fontWeight: FontWeight.w800))),
+          if (_photoFile != null)
+            TextButton(
+                onPressed: () => unawaited(
+                    _addMediaFileToTimeline(_photoFile!, isImage: true)),
+                child: const Text('+ Timeline',
+                    style: TextStyle(
+                        color: Color(0xFF38BDF8), fontWeight: FontWeight.w800))),
+          TextButton(
+              onPressed: _isSavingPhoto ? null : _saveEditedPhoto,
+              child: const Text('Save',
+                  style: TextStyle(
+                      color: Colors.amber, fontWeight: FontWeight.bold))),
         ],
       ),
       body: Column(
         children: [
-          Expanded(child: Center(child: RepaintBoundary(key: _photoBoundaryKey, child: img))),
+          Expanded(
+              child: Center(
+                  child: RepaintBoundary(key: _photoBoundaryKey, child: img))),
           Container(
             padding: const EdgeInsets.all(10),
             color: const Color(0xFF14161D),
             child: Row(children: [
-              Expanded(child: Slider(value: _photoBrightness.clamp(-50.0, 50.0), min: -50.0, max: 50.0, activeColor: Colors.amber, onChanged: (v) => setState(() => _photoBrightness = v))),
-              IconButton(icon: const Icon(Icons.rotate_90_degrees_cw, color: Colors.white70), onPressed: () => setState(() => _photoQuarterTurns = (_photoQuarterTurns + 1) % 4)),
-              IconButton(icon: const Icon(Icons.flip, color: Colors.white70), onPressed: () => setState(() => _photoFlipH = !_photoFlipH)),
+              Expanded(
+                  child: Slider(
+                      value: _photoBrightness.clamp(-50.0, 50.0),
+                      min: -50.0,
+                      max: 50.0,
+                      activeColor: Colors.amber,
+                      onChanged: (v) =>
+                          setState(() => _photoBrightness = v))),
+              IconButton(
+                  icon: const Icon(Icons.rotate_90_degrees_cw,
+                      color: Colors.white70),
+                  onPressed: () => setState(() =>
+                      _photoQuarterTurns = (_photoQuarterTurns + 1) % 4)),
+              IconButton(
+                  icon: const Icon(Icons.flip, color: Colors.white70),
+                  onPressed: () => setState(() => _photoFlipH = !_photoFlipH)),
             ]),
           ),
         ],
@@ -3261,11 +3766,22 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: const Color(0xFF0A0B0E),
       appBar: AppBar(
         backgroundColor: const Color(0xFF12141A),
-        leading: IconButton(icon: const Icon(Icons.arrow_back, color: Colors.white), onPressed: () => setState(() => _mode = _StudioMode.hub)),
-        title: Text('ZapCut Collage (${_collageFiles.length})', style: const TextStyle(fontSize: 16)),
+        leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.white),
+            onPressed: () => setState(() => _mode = _StudioMode.hub)),
+        title: Text('ZapCut Collage (${_collageFiles.length})',
+            style: const TextStyle(fontSize: 16)),
         actions: [
-          TextButton(onPressed: _returnToExploreDirectly, child: const Text('Explore', style: TextStyle(color: Color(0xFFFFC700), fontWeight: FontWeight.w800))),
-          TextButton(onPressed: _isSavingCollage ? null : _saveCollageImage, child: const Text('Save', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold))),
+          TextButton(
+              onPressed: _returnToExploreDirectly,
+              child: const Text('Explore',
+                  style: TextStyle(
+                      color: Color(0xFFFFC700), fontWeight: FontWeight.w800))),
+          TextButton(
+              onPressed: _isSavingCollage ? null : _saveCollageImage,
+              child: const Text('Save',
+                  style: TextStyle(
+                      color: Colors.amber, fontWeight: FontWeight.bold))),
         ],
       ),
       body: Column(
@@ -3279,11 +3795,23 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: const Color(0xFF14161D),
                   child: GridView.builder(
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: _collageFiles.length <= 1 ? 1 : 2, crossAxisSpacing: _collageGap, mainAxisSpacing: _collageGap),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: _collageFiles.length <= 1 ? 1 : 2,
+                        crossAxisSpacing: _collageGap,
+                        mainAxisSpacing: _collageGap),
                     itemCount: _collageFiles.length,
                     itemBuilder: (ctx, i) => GestureDetector(
                       onTap: () => setState(() => _selectedCollageSlot = i),
-                      child: Container(decoration: BoxDecoration(border: Border.all(color: i == _selectedCollageSlot ? Colors.amber : Colors.white24)), child: Image.file(_collageFiles[i], fit: _collageSmartFit ? BoxFit.cover : BoxFit.contain)),
+                      child: Container(
+                          decoration: BoxDecoration(
+                              border: Border.all(
+                                  color: i == _selectedCollageSlot
+                                      ? Colors.amber
+                                      : Colors.white24)),
+                          child: Image.file(_collageFiles[i],
+                              fit: _collageSmartFit
+                                  ? BoxFit.cover
+                                  : BoxFit.contain)),
                     ),
                   ),
                 ),
@@ -3294,8 +3822,17 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.all(10),
             color: const Color(0xFF14161D),
             child: Row(children: [
-              FilterChip(label: const Text('Smart Fit', style: TextStyle(fontSize: 11)), selected: _collageSmartFit, onSelected: (v) => setState(() => _collageSmartFit = v)),
-              Expanded(child: Slider(value: _collageGap.clamp(0.0, 20.0), min: 0.0, max: 20.0, activeColor: Colors.amber, onChanged: (v) => setState(() => _collageGap = v))),
+              FilterChip(
+                  label: const Text('Smart Fit', style: TextStyle(fontSize: 11)),
+                  selected: _collageSmartFit,
+                  onSelected: (v) => setState(() => _collageSmartFit = v)),
+              Expanded(
+                  child: Slider(
+                      value: _collageGap.clamp(0.0, 20.0),
+                      min: 0.0,
+                      max: 20.0,
+                      activeColor: Colors.amber,
+                      onChanged: (v) => setState(() => _collageGap = v))),
             ]),
           ),
         ],
@@ -3309,21 +3846,54 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: const Color(0xFF0B0D18),
       appBar: AppBar(
         backgroundColor: const Color(0xFF12141A),
-        title: Row(children: [_buildZapCutLogo(size: 28), const SizedBox(width: 8), const Text('ZapCut', style: TextStyle(color: zapYellow, fontWeight: FontWeight.w900, fontSize: 21))]),
+        title: Row(children: [
+          _buildZapCutLogo(size: 28),
+          const SizedBox(width: 8),
+          const Text('ZapCut',
+              style: TextStyle(
+                  color: zapYellow,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 21))
+        ]),
         actions: [
-          TextButton.icon(onPressed: () => unawaited(_openZapCutGalleryPicker(initialTab: 'VIDEO', startInExplore: true)), icon: const Icon(Icons.explore, color: zapYellow, size: 18), label: const Text('Explore', style: TextStyle(color: zapYellow, fontWeight: FontWeight.w800))),
+          TextButton.icon(
+              onPressed: () => unawaited(_openZapCutGalleryPicker(
+                  initialTab: 'VIDEO', startInExplore: true)),
+              icon: const Icon(Icons.explore, color: zapYellow, size: 18),
+              label: const Text('Explore',
+                  style: TextStyle(
+                      color: zapYellow, fontWeight: FontWeight.w800))),
         ],
       ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _HubCard(title: 'Video', subtitle: 'MY VAULT & EXPLORE • Real Comedy Clips + Photo', icon: Icons.videocam_rounded, color: zapYellow, onTap: () => unawaited(_openZapCutGalleryPicker(initialTab: 'VIDEO'))),
-            const SizedBox(height: 12),
-            _HubCard(title: 'Photo', subtitle: 'MY VAULT & EXPLORE • Photo Editor & Timeline', icon: Icons.photo_library_rounded, color: const Color(0xFF38BDF8), onTap: () => unawaited(_openZapCutGalleryPicker(initialTab: 'PHOTO'))),
-            const SizedBox(height: 12),
-            _HubCard(title: 'Collage', subtitle: 'Multi-photo Grid & Spacing', icon: Icons.grid_view_rounded, color: const Color(0xFFFB7185), onTap: _pickPhotosForCollage),
-          ]),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _HubCard(
+                    title: 'Video',
+                    subtitle: 'MY VAULT & EXPLORE • Real Comedy Clips + Photo',
+                    icon: Icons.videocam_rounded,
+                    color: zapYellow,
+                    onTap: () => unawaited(
+                        _openZapCutGalleryPicker(initialTab: 'VIDEO'))),
+                const SizedBox(height: 12),
+                _HubCard(
+                    title: 'Photo',
+                    subtitle: 'MY VAULT & EXPLORE • Photo Editor & Timeline',
+                    icon: Icons.photo_library_rounded,
+                    color: const Color(0xFF38BDF8),
+                    onTap: () => unawaited(
+                        _openZapCutGalleryPicker(initialTab: 'PHOTO'))),
+                const SizedBox(height: 12),
+                _HubCard(
+                    title: 'Collage',
+                    subtitle: 'Multi-photo Grid & Spacing',
+                    icon: Icons.grid_view_rounded,
+                    color: const Color(0xFFFB7185),
+                    onTap: _pickPhotosForCollage),
+              ]),
         ),
       ),
     );
@@ -3332,10 +3902,14 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     switch (_mode) {
-      case _StudioMode.hub: return _buildHubView();
-      case _StudioMode.video: return _buildVideoEditorView();
-      case _StudioMode.photo: return _buildPhotoEditorView();
-      case _StudioMode.collage: return _buildCollageView();
+      case _StudioMode.hub:
+        return _buildHubView();
+      case _StudioMode.video:
+        return _buildVideoEditorView();
+      case _StudioMode.photo:
+        return _buildPhotoEditorView();
+      case _StudioMode.collage:
+        return _buildCollageView();
     }
   }
 }
@@ -3406,8 +3980,28 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     if (await outFile.exists() && await outFile.length() > 0) return outFile;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, 720, 900));
-    canvas.drawRect(const Rect.fromLTWH(0, 0, 720, 900), Paint()..shader = ui.Gradient.linear(Offset.zero, const Offset(720, 900), [item.gradientColors.first, item.gradientColors.last, const Color(0xFF0B0D18)], [0.0, 0.55, 1.0]));
-    final tp = TextPainter(text: TextSpan(text: item.title, style: const TextStyle(color: Color(0xFFFFC700), fontSize: 38, fontWeight: FontWeight.w900)), textDirection: TextDirection.ltr, maxLines: 2)..layout(maxWidth: 640);
+    canvas.drawRect(
+        const Rect.fromLTWH(0, 0, 720, 900),
+        Paint()
+          ..shader = ui.Gradient.linear(
+              Offset.zero,
+              const Offset(720, 900),
+              [
+                item.gradientColors.first,
+                item.gradientColors.last,
+                const Color(0xFF0B0D18)
+              ],
+              [0.0, 0.55, 1.0]));
+    final tp = TextPainter(
+        text: TextSpan(
+            text: item.title,
+            style: const TextStyle(
+                color: Color(0xFFFFC700),
+                fontSize: 38,
+                fontWeight: FontWeight.w900)),
+        textDirection: TextDirection.ltr,
+        maxLines: 2)
+      ..layout(maxWidth: 640);
     tp.paint(canvas, Offset((720 - tp.width) / 2, 410));
     final picture = recorder.endRecording();
     final image = await picture.toImage(720, 900);
@@ -3418,7 +4012,9 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
 
   Future<File> _downloadOrCreateEditableMedia(_ExploreClipItem item) async {
     final cached = _downloadedFiles[item.id];
-    if (cached != null && cached.existsSync() && await cached.length() > 0) return cached;
+    if (cached != null && cached.existsSync() && await cached.length() > 0) {
+      return cached;
+    }
     setState(() => _downloadingId = item.id);
     try {
       final posterFile = await _renderPosterImageFile(item);
@@ -3431,11 +4027,13 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
       final outFile = File('${dir.path}/zapcut_exp_${item.id}.mp4');
       if (item.remoteUrl != null && item.remoteUrl!.isNotEmpty) {
         try {
-          final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+          final client = HttpClient()
+            ..connectionTimeout = const Duration(seconds: 6);
           final req = await client.getUrl(Uri.parse(item.remoteUrl!));
           final resp = await req.close().timeout(const Duration(seconds: 8));
           if (resp.statusCode == 200) {
-            final bytes = await resp.fold<List<int>>([], (acc, chunk) => acc..addAll(chunk));
+            final bytes = await resp.fold<List<int>>(
+                [], (acc, chunk) => acc..addAll(chunk));
             if (bytes.length > 50000) {
               await outFile.writeAsBytes(bytes, flush: true);
               _downloadedFiles[item.id] = outFile;
@@ -3445,8 +4043,10 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
           }
         } catch (_) {}
       }
-      final s = await FFmpegKit.execute('-y -loop 1 -i "${posterFile.path}" -f lavfi -i sine=frequency=520:duration=4 -t 4 -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -c:v libx264 -preset ultrafast -c:a aac -shortest "${outFile.path}"');
-      if (ReturnCode.isSuccess(await s.getReturnCode()) && outFile.existsSync()) {
+      final s = await FFmpegKit.execute(
+          '-y -loop 1 -i "${posterFile.path}" -f lavfi -i sine=frequency=520:duration=4 -t 4 -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -c:v libx264 -preset ultrafast -c:a aac -shortest "${outFile.path}"');
+      if (ReturnCode.isSuccess(await s.getReturnCode()) &&
+          outFile.existsSync()) {
         _downloadedFiles[item.id] = outFile;
         _downloadedIds.add(item.id);
         return outFile;
@@ -3457,7 +4057,8 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     }
   }
 
-  Future<void> _openSingleItem(BuildContext context, _ExploreClipItem item, {bool photoEditorOnly = false}) async {
+  Future<void> _openSingleItem(BuildContext context, _ExploreClipItem item,
+      {bool photoEditorOnly = false}) async {
     if (_downloadingId != null || _isApplyingSelection) return;
     setState(() => _activePreviewId = null);
     final file = await _downloadOrCreateEditableMedia(item);
@@ -3472,14 +4073,16 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     }
   }
 
-  Future<void> _applySelectedTray(BuildContext context, List<_ExploreClipItem> catalog) async {
+  Future<void> _applySelectedTray(
+      BuildContext context, List<_ExploreClipItem> catalog) async {
     if (_selectedIds.isEmpty || _isApplyingSelection) return;
     setState(() {
       _isApplyingSelection = true;
       _activePreviewId = null;
     });
     try {
-      final chosen = catalog.where((item) => _selectedIds.contains(item.id)).toList();
+      final chosen =
+          catalog.where((item) => _selectedIds.contains(item.id)).toList();
       final files = <({File file, bool isPhoto})>[];
       for (final item in chosen) {
         final f = await _downloadOrCreateEditableMedia(item);
@@ -3506,8 +4109,12 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     final q = _searchQuery.trim().toLowerCase();
     final exploreList = _ZapCutExploreCatalog.items.where((item) {
       if (item.category != _selectedCategory) return false;
-      if (subFilters.isNotEmpty && _selectedSubFilter != 'All' && item.subTag != _selectedSubFilter) return false;
-      if (q.isNotEmpty && !item.title.toLowerCase().contains(q) && !item.subTag.toLowerCase().contains(q)) return false;
+      if (subFilters.isNotEmpty &&
+          _selectedSubFilter != 'All' &&
+          item.subTag != _selectedSubFilter) return false;
+      if (q.isNotEmpty &&
+          !item.title.toLowerCase().contains(q) &&
+          !item.subTag.toLowerCase().contains(q)) return false;
       return true;
     }).toList();
 
@@ -3519,22 +4126,39 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 12, 12, 10),
               child: Row(children: [
-                _SectionPill(label: 'MY VAULT', active: _section == 'MY_VAULT', onTap: () => setState(() { _section = 'MY_VAULT'; _activePreviewId = null; })),
+                _SectionPill(
+                    label: 'MY VAULT',
+                    active: _section == 'MY_VAULT',
+                    onTap: () => setState(() {
+                          _section = 'MY_VAULT';
+                          _activePreviewId = null;
+                        })),
                 const Spacer(),
-                _SectionPill(label: 'EXPLORE', active: _section == 'EXPLORE', onTap: () => setState(() => _section = 'EXPLORE')),
+                _SectionPill(
+                    label: 'EXPLORE',
+                    active: _section == 'EXPLORE',
+                    onTap: () => setState(() => _section = 'EXPLORE')),
                 const SizedBox(width: 28),
-                IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white70)),
+                IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: Colors.white70)),
               ]),
             ),
             if (_section == 'MY_VAULT') ...[
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                child: Row(children: ['VIDEO', 'PHOTO', 'ALL'].map((tab) {
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Row(
+                    children: ['VIDEO', 'PHOTO', 'ALL'].map((tab) {
                   final active = _mediaFilter == tab;
                   return Padding(
                     padding: const EdgeInsets.only(right: 10),
                     child: ChoiceChip(
-                      label: Text(tab, style: TextStyle(color: active ? Colors.black : Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                      label: Text(tab,
+                          style: TextStyle(
+                              color: active ? Colors.black : Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12)),
                       selected: active,
                       selectedColor: zapYellow,
                       backgroundColor: const Color(0xFF24232C),
@@ -3542,24 +4166,45 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                         setState(() => _mediaFilter = tab);
                         if (tab == 'PHOTO') {
                           final f = await widget.onPickPhotoFallback();
-                          if (f != null && context.mounted) { Navigator.pop(context); await widget.onOpenPhotoEditor(f); }
+                          if (f != null && context.mounted) {
+                            Navigator.pop(context);
+                            await widget.onOpenPhotoEditor(f);
+                          }
                         } else {
                           final f = await widget.onPickVideoFallback();
-                          if (f != null && context.mounted) { Navigator.pop(context); await widget.onAddVideoToTimeline(f); }
+                          if (f != null && context.mounted) {
+                            Navigator.pop(context);
+                            await widget.onAddVideoToTimeline(f);
+                          }
                         }
                       },
                     ),
                   );
                 }).toList()),
               ),
-              const Expanded(child: Center(child: Text('VIDEO ya PHOTO tap karke gallery se add karein', style: TextStyle(color: Colors.white54, fontSize: 12.5)))),
+              const Expanded(
+                  child: Center(
+                      child: Text(
+                          'VIDEO ya PHOTO tap karke gallery se add karein',
+                          style: TextStyle(
+                              color: Colors.white54, fontSize: 12.5)))),
             ] else ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                 child: TextField(
                   style: const TextStyle(color: Colors.white, fontSize: 12.5),
                   onChanged: (v) => setState(() => _searchQuery = v),
-                  decoration: InputDecoration(isDense: true, hintText: 'Search comedy clips, festival, animal...', hintStyle: const TextStyle(color: Colors.white54), prefixIcon: const Icon(Icons.search, color: Colors.white70, size: 18), filled: true, fillColor: const Color(0xFF1A1D26), border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none)),
+                  decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Search comedy clips, festival, animal...',
+                      hintStyle: const TextStyle(color: Colors.white54),
+                      prefixIcon: const Icon(Icons.search,
+                          color: Colors.white70, size: 18),
+                      filled: true,
+                      fillColor: const Color(0xFF1A1D26),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide.none)),
                 ),
               ),
               SizedBox(
@@ -3569,7 +4214,24 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: _ZapCutExploreCatalog.categories.map((cat) {
                     final sel = _selectedCategory == cat;
-                    return Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(cat, style: const TextStyle(fontSize: 12)), selected: sel, selectedColor: zapYellow, backgroundColor: const Color(0xFF24232C), labelStyle: TextStyle(color: sel ? Colors.black : Colors.white, fontWeight: FontWeight.w800), onSelected: (_) => setState(() { _selectedCategory = cat; _selectedSubFilter = 'All'; _activePreviewId = null; widget.onExploreStateChanged?.call(_selectedCategory, _selectedSubFilter); })));
+                    return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                            label:
+                                Text(cat, style: const TextStyle(fontSize: 12)),
+                            selected: sel,
+                            selectedColor: zapYellow,
+                            backgroundColor: const Color(0xFF24232C),
+                            labelStyle: TextStyle(
+                                color: sel ? Colors.black : Colors.white,
+                                fontWeight: FontWeight.w800),
+                            onSelected: (_) => setState(() {
+                                  _selectedCategory = cat;
+                                  _selectedSubFilter = 'All';
+                                  _activePreviewId = null;
+                                  widget.onExploreStateChanged?.call(
+                                      _selectedCategory, _selectedSubFilter);
+                                })));
                   }).toList(),
                 ),
               ),
@@ -3582,7 +4244,23 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     children: subFilters.map((sub) {
                       final sel = _selectedSubFilter == sub;
-                      return Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(sub, style: const TextStyle(fontSize: 11)), selected: sel, selectedColor: const Color(0xFF38BDF8), backgroundColor: const Color(0xFF1A1D26), labelStyle: TextStyle(color: sel ? Colors.black : Colors.white70, fontWeight: FontWeight.w700), onSelected: (_) => setState(() { _selectedSubFilter = sub; _activePreviewId = null; widget.onExploreStateChanged?.call(_selectedCategory, _selectedSubFilter); })));
+                      return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                              label: Text(sub,
+                                  style: const TextStyle(fontSize: 11)),
+                              selected: sel,
+                              selectedColor: const Color(0xFF38BDF8),
+                              backgroundColor: const Color(0xFF1A1D26),
+                              labelStyle: TextStyle(
+                                  color: sel ? Colors.black : Colors.white70,
+                                  fontWeight: FontWeight.w700),
+                              onSelected: (_) => setState(() {
+                                    _selectedSubFilter = sub;
+                                    _activePreviewId = null;
+                                    widget.onExploreStateChanged?.call(
+                                        _selectedCategory, _selectedSubFilter);
+                                  })));
                     }).toList(),
                   ),
                 ),
@@ -3590,7 +4268,11 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
               Expanded(
                 child: GridView.builder(
                   padding: const EdgeInsets.all(12),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.78),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 0.78),
                   itemCount: exploreList.length,
                   itemBuilder: (ctx, i) {
                     final item = exploreList[i];
@@ -3601,23 +4283,42 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                       isBusy: _downloadingId == item.id,
                       isPreviewActive: _activePreviewId == item.id,
                       cachedFile: _downloadedFiles[item.id],
-                      onRequestPreview: () => setState(() => _activePreviewId = _activePreviewId == item.id ? null : item.id),
+                      onRequestPreview: () => setState(() => _activePreviewId =
+                          _activePreviewId == item.id ? null : item.id),
                       onOpenPreviewModal: () {
                         setState(() => _activePreviewId = null);
-                        unawaited(Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _ClipPreviewModal(
-                          item: item,
-                          initialFile: _downloadedFiles[item.id],
-                          ensureFile: _downloadOrCreateEditableMedia,
-                          onAddToTimeline: () => unawaited(_openSingleItem(context, item)),
-                          onEditPhotoOnly: item.mediaType == 'photo' ? () => unawaited(_openSingleItem(context, item, photoEditorOnly: true)) : null,
-                          onBackToExplore: () {
-                            widget.onExploreStateChanged?.call(item.category, 'All');
-                            setState(() { _section = 'EXPLORE'; _selectedCategory = item.category; _selectedSubFilter = 'All'; });
-                          },
-                        ))));
+                        unawaited(Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                                builder: (_) => _ClipPreviewModal(
+                                      item: item,
+                                      initialFile: _downloadedFiles[item.id],
+                                      ensureFile: _downloadOrCreateEditableMedia,
+                                      onAddToTimeline: () => unawaited(
+                                          _openSingleItem(context, item)),
+                                      onEditPhotoOnly: item.mediaType == 'photo'
+                                          ? () => unawaited(_openSingleItem(
+                                              context, item,
+                                              photoEditorOnly: true))
+                                          : null,
+                                      onBackToExplore: () {
+                                        widget.onExploreStateChanged
+                                            ?.call(item.category, 'All');
+                                        setState(() {
+                                          _section = 'EXPLORE';
+                                          _selectedCategory = item.category;
+                                          _selectedSubFilter = 'All';
+                                        });
+                                      },
+                                    ))));
                       },
-                      onSelectToggle: () => setState(() { if (!_selectedIds.remove(item.id)) _selectedIds.add(item.id); }),
-                      onOpenEdit: () => unawaited(_openSingleItem(context, item)),
+                      onSelectToggle: () => setState(() {
+                        if (!_selectedIds.remove(item.id)) {
+                          _selectedIds.add(item.id);
+                        }
+                      }),
+                      onOpenEdit: () =>
+                          unawaited(_openSingleItem(context, item)),
                     );
                   },
                 ),
@@ -3627,9 +4328,19 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
                   color: const Color(0xFF141722),
                   child: Row(children: [
-                    Text('${_selectedIds.length} selected', style: const TextStyle(color: zapYellow, fontWeight: FontWeight.w800)),
+                    Text('${_selectedIds.length} selected',
+                        style: const TextStyle(
+                            color: zapYellow, fontWeight: FontWeight.w800)),
                     const Spacer(),
-                    ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF22C55E), foregroundColor: Colors.white), onPressed: _isApplyingSelection ? null : () => unawaited(_applySelectedTray(context, _ZapCutExploreCatalog.items)), child: const Text('Add Selected')),
+                    ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF22C55E),
+                            foregroundColor: Colors.white),
+                        onPressed: _isApplyingSelection
+                            ? null
+                            : () => unawaited(_applySelectedTray(
+                                context, _ZapCutExploreCatalog.items)),
+                        child: const Text('Add Selected')),
                   ]),
                 ),
             ],
@@ -3644,14 +4355,21 @@ class _SectionPill extends StatelessWidget {
   final String label;
   final bool active;
   final VoidCallback onTap;
-  const _SectionPill({required this.label, required this.active, required this.onTap});
+  const _SectionPill(
+      {required this.label, required this.active, required this.onTap});
   @override
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(color: active ? const Color(0xFFFFC700) : const Color(0xFF24232C), borderRadius: BorderRadius.circular(18)),
-          child: Text(label, style: TextStyle(color: active ? Colors.black : Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+          decoration: BoxDecoration(
+              color: active ? const Color(0xFFFFC700) : const Color(0xFF24232C),
+              borderRadius: BorderRadius.circular(18)),
+          child: Text(label,
+              style: TextStyle(
+                  color: active ? Colors.black : Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.5)),
         ),
       );
 }
@@ -3664,7 +4382,14 @@ class _ZapCutAudioPickerSheet extends StatefulWidget {
   final Future<bool> Function(_ZapCutAudioTrack track) onPreviewTrack;
   final Future<_ZapCutAudioTrack?> Function() onPickFromFiles;
   final Future<_ZapCutAudioTrack?> Function() onExtractFromVideo;
-  const _ZapCutAudioPickerSheet({required this.initialTab, required this.featuredSongs, required this.hindiSongs, required this.effectsSongs, required this.onPreviewTrack, required this.onPickFromFiles, required this.onExtractFromVideo});
+  const _ZapCutAudioPickerSheet(
+      {required this.initialTab,
+      required this.featuredSongs,
+      required this.hindiSongs,
+      required this.effectsSongs,
+      required this.onPreviewTrack,
+      required this.onPickFromFiles,
+      required this.onExtractFromVideo});
   @override
   State<_ZapCutAudioPickerSheet> createState() => _ZapCutAudioPickerSheetState();
 }
@@ -3688,69 +4413,183 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
 
   Future<void> _loadLocal() async {
     final list = await _ZapCutLocalAudioScanner.scanAllLocalAudio();
-    if (mounted) setState(() { _myMusic = list; _loadingLocal = false; });
+    if (mounted) {
+      setState(() {
+        _myMusic = list;
+        _loadingLocal = false;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     List<_ZapCutAudioTrack> source = _activeTab == 'My Music'
-        ? (_myMusicSubFilter == 'All' ? _myMusic : _myMusic.where((t) => t.artist.toLowerCase().contains(_myMusicSubFilter.toLowerCase())).toList())
+        ? (_myMusicSubFilter == 'All'
+            ? _myMusic
+            : _myMusic
+                .where((t) => t.artist
+                    .toLowerCase()
+                    .contains(_myMusicSubFilter.toLowerCase()))
+                .toList())
         : (_activeTab == 'Hindi Song'
-            ? widget.hindiSongs.where((t) => _moodFilter == 'Hot' || t.artist.toLowerCase().contains(_moodFilter.toLowerCase())).toList()
-            : (_activeTab == 'Effects' ? widget.effectsSongs : widget.featuredSongs.where((t) => _moodFilter == 'Hot' || t.artist.toLowerCase().contains(_moodFilter.toLowerCase())).toList()));
+            ? widget.hindiSongs
+                .where((t) =>
+                    _moodFilter == 'Hot' ||
+                    t.artist.toLowerCase().contains(_moodFilter.toLowerCase()))
+                .toList()
+            : (_activeTab == 'Effects'
+                ? widget.effectsSongs
+                : widget.featuredSongs
+                    .where((t) =>
+                        _moodFilter == 'Hot' ||
+                        t.artist
+                            .toLowerCase()
+                            .contains(_moodFilter.toLowerCase()))
+                    .toList()));
     final q = _query.trim().toLowerCase();
-    final filtered = q.isEmpty ? source : source.where((t) => t.title.toLowerCase().contains(q) || t.artist.toLowerCase().contains(q)).toList();
+    final filtered = q.isEmpty
+        ? source
+        : source
+            .where((t) =>
+                t.title.toLowerCase().contains(q) ||
+                t.artist.toLowerCase().contains(q))
+            .toList();
 
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.88,
       child: Column(children: [
         const SizedBox(height: 8),
-        Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4))),
+        Container(
+            width: 38,
+            height: 4,
+            decoration: BoxDecoration(
+                color: Colors.white24, borderRadius: BorderRadius.circular(4))),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(children: [
-            ...['Featured', 'My Music', 'Hindi Song', 'Effects'].map((t) => Padding(padding: const EdgeInsets.only(right: 14), child: ChoiceChip(label: Text(t, style: const TextStyle(fontSize: 12)), selected: _activeTab == t, onSelected: (_) => setState(() => _activeTab = t)))),
-            IconButton(onPressed: () => setState(() { _showSearch = !_showSearch; if (!_showSearch) _query = ''; }), icon: const Icon(Icons.search, color: Colors.white)),
-            IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, color: Colors.white)),
+            ...['Featured', 'My Music', 'Hindi Song', 'Effects'].map((t) =>
+                Padding(
+                    padding: const EdgeInsets.only(right: 14),
+                    child: ChoiceChip(
+                        label: Text(t, style: const TextStyle(fontSize: 12)),
+                        selected: _activeTab == t,
+                        onSelected: (_) => setState(() => _activeTab = t)))),
+            IconButton(
+                onPressed: () => setState(() {
+                      _showSearch = !_showSearch;
+                      if (!_showSearch) _query = '';
+                    }),
+                icon: const Icon(Icons.search, color: Colors.white)),
+            IconButton(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, color: Colors.white)),
           ]),
         ),
         if (_showSearch)
-          Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: TextField(autofocus: true, style: const TextStyle(color: Colors.white), onChanged: (v) => setState(() => _query = v), decoration: const InputDecoration(hintText: 'Search song...', filled: true, fillColor: Color(0xFF22252F)))),
+          Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: TextField(
+                  autofocus: true,
+                  style: const TextStyle(color: Colors.white),
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: const InputDecoration(
+                      hintText: 'Search song...',
+                      filled: true,
+                      fillColor: Color(0xFF22252F)))),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: InkWell(
             onTap: () async {
               final extracted = await widget.onExtractFromVideo();
-              if (extracted != null && context.mounted) Navigator.pop(context, extracted);
+              if (extracted != null && context.mounted) {
+                Navigator.pop(context, extracted);
+              }
             },
-            child: Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), decoration: BoxDecoration(color: const Color(0xFF22252F), borderRadius: BorderRadius.circular(10)), child: const Row(children: [Text('Extract audio from video', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)), Spacer(), Icon(Icons.folder_open_outlined, color: Colors.white70)])),
+            child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                    color: const Color(0xFF22252F),
+                    borderRadius: BorderRadius.circular(10)),
+                child: const Row(children: [
+                  Text('Extract audio from video',
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w600)),
+                  Spacer(),
+                  Icon(Icons.folder_open_outlined, color: Colors.white70)
+                ])),
           ),
         ),
         if (_activeTab == 'Featured' || _activeTab == 'Hindi Song')
-          SizedBox(height: 36, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 14), children: ['Hot', 'Chill', 'Happy', 'Romantic', 'Dreamy'].map((m) => Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(m, style: const TextStyle(fontSize: 11)), selected: _moodFilter == m, onSelected: (_) => setState(() => _moodFilter = m)))).toList()))
+          SizedBox(
+              height: 36,
+              child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  children: ['Hot', 'Chill', 'Happy', 'Romantic', 'Dreamy']
+                      .map((m) => Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                              label:
+                                  Text(m, style: const TextStyle(fontSize: 11)),
+                              selected: _moodFilter == m,
+                              onSelected: (_) =>
+                                  setState(() => _moodFilter = m))))
+                      .toList()))
         else if (_activeTab == 'My Music')
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: Row(children: [
-              ...['All', 'Recording', 'Ringtone'].map((sub) => Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(label: Text(sub, style: const TextStyle(fontSize: 11)), selected: _myMusicSubFilter == sub, onSelected: (_) => setState(() => _myMusicSubFilter = sub)))),
+              ...['All', 'Recording', 'Ringtone'].map((sub) => Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                      label: Text(sub, style: const TextStyle(fontSize: 11)),
+                      selected: _myMusicSubFilter == sub,
+                      onSelected: (_) =>
+                          setState(() => _myMusicSubFilter = sub)))),
               const Spacer(),
-              InkWell(onTap: () async { final picked = await widget.onPickFromFiles(); if (picked != null && context.mounted) Navigator.pop(context, picked); }, child: const Text('OPEN FROM', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700))),
+              InkWell(
+                  onTap: () async {
+                    final picked = await widget.onPickFromFiles();
+                    if (picked != null && context.mounted) {
+                      Navigator.pop(context, picked);
+                    }
+                  },
+                  child: const Text('OPEN FROM',
+                      style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700))),
             ]),
           ),
         Expanded(
           child: _activeTab == 'My Music' && _loadingLocal
-              ? const Center(child: CircularProgressIndicator(color: Colors.amber))
+              ? const Center(
+                  child: CircularProgressIndicator(color: Colors.amber))
               : ListView.builder(
                   itemCount: filtered.length,
                   itemBuilder: (ctx, i) {
                     final song = filtered[i];
                     final playing = _previewingId == song.id;
                     return ListTile(
-                      leading: IconButton(icon: Icon(playing ? Icons.pause : Icons.play_arrow, color: Colors.white), onPressed: () async { final ok = await widget.onPreviewTrack(song); if (mounted) setState(() => _previewingId = ok ? song.id : null); }),
-                      title: Text(song.title, style: const TextStyle(color: Colors.white)),
-                      subtitle: Text(song.artist, style: const TextStyle(color: Colors.white54)),
-                      trailing: IconButton(icon: const Icon(Icons.add_circle, color: Color(0xFFFF2E7E)), onPressed: () => Navigator.pop(context, song)),
+                      leading: IconButton(
+                          icon: Icon(playing ? Icons.pause : Icons.play_arrow,
+                              color: Colors.white),
+                          onPressed: () async {
+                            final ok = await widget.onPreviewTrack(song);
+                            if (mounted) {
+                              setState(() => _previewingId = ok ? song.id : null);
+                            }
+                          }),
+                      title: Text(song.title,
+                          style: const TextStyle(color: Colors.white)),
+                      subtitle: Text(song.artist,
+                          style: const TextStyle(color: Colors.white54)),
+                      trailing: IconButton(
+                          icon: const Icon(Icons.add_circle,
+                              color: Color(0xFFFF2E7E)),
+                          onPressed: () => Navigator.pop(context, song)),
                     );
                   },
                 ),
@@ -3766,18 +4605,39 @@ class _HubCard extends StatelessWidget {
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
-  const _HubCard({required this.title, required this.subtitle, required this.icon, required this.color, required this.onTap});
+  const _HubCard(
+      {required this.title,
+      required this.subtitle,
+      required this.icon,
+      required this.color,
+      required this.onTap});
   @override
   Widget build(BuildContext context) => InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: const Color(0xFF121522), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withValues(alpha: 0.4))),
+          decoration: BoxDecoration(
+              color: const Color(0xFF121522),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: color.withValues(alpha: 0.4))),
           child: Row(children: [
             Icon(icon, color: color, size: 28),
             const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)), const SizedBox(height: 2), Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 12))])),
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text(title,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 2),
+                  Text(subtitle,
+                      style:
+                          const TextStyle(color: Colors.white54, fontSize: 12))
+                ])),
             const Icon(Icons.chevron_right, color: Colors.white38),
           ]),
         ),
