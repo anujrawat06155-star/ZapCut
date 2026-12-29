@@ -10,12 +10,25 @@ import 'package:ffmpeg_kit_flutter_new_video/return_code.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 enum _StudioMode { hub, video, photo, collage }
+
+Future<File> _materializeAssetToTemp(String assetPath, String fileName) async {
+  final dir = await getTemporaryDirectory();
+  final outFile = File('${dir.path}/$fileName');
+  if (await outFile.exists() && await outFile.length() > 0) return outFile;
+  final data = await rootBundle.load(assetPath);
+  await outFile.writeAsBytes(
+    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    flush: true,
+  );
+  return outFile;
+}
 
 class _ExploreClipItem {
   final String id;
@@ -307,14 +320,11 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
 
   void _armTimeout() {
     _timeoutTimer?.cancel();
-    _timeoutTimer = Timer(const Duration(milliseconds: 4500), () {
+    _timeoutTimer = Timer(const Duration(milliseconds: 3500), () {
       if (!mounted) return;
       if (!_primaryFailed) {
-        setState(() {
-          _primaryFailed = true;
-          _timedOut = false;
-        });
-        _timeoutTimer = Timer(const Duration(milliseconds: 3500), () {
+        setState(() => _primaryFailed = true);
+        _timeoutTimer = Timer(const Duration(milliseconds: 2500), () {
           if (mounted) {
             setState(() {
               _fallbackFailed = true;
@@ -340,8 +350,6 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final c1 = item.gradientColors.first;
-    final c2 = item.gradientColors.last;
     final primaryUrl = (item.previewUrl != null && item.previewUrl!.isNotEmpty)
         ? item.previewUrl!
         : _fallbackPhotoUrl();
@@ -350,12 +358,20 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [c1, c2, const Color(0xFF090B14)],
+        Image.asset(
+          'assets/fallback_poster.jpg',
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  item.gradientColors.first,
+                  item.gradientColors.last,
+                  const Color(0xFF090B14),
+                ],
+              ),
             ),
           ),
         ),
@@ -369,16 +385,7 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
                 _timeoutTimer?.cancel();
                 return child;
               }
-              return const Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Color(0xFFFFC700),
-                  ),
-                ),
-              );
+              return const SizedBox.shrink();
             },
             errorBuilder: (_, __, ___) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -418,7 +425,7 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
             ),
             child: Text(
               _fallbackFailed
-                  ? (_timedOut ? 'NET T/O' : 'IMG ERR')
+                  ? (_timedOut ? 'LOCAL' : 'OFFLINE')
                   : item.category.toUpperCase(),
               style: TextStyle(
                 color: _fallbackFailed ? Colors.amberAccent : Colors.white,
@@ -546,10 +553,34 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
           return;
         }
         _ctrl = ctrl;
+        if (mounted) setState(() => _loading = false);
+        return;
       }
     } catch (_) {
-      _statusNote = 'Stream fallback preview';
+      _statusNote = 'Local asset preview';
     }
+
+    if (widget.item.mediaType == 'video') {
+      try {
+        final fallbackClip = await _materializeAssetToTemp(
+          'assets/fallback_clip.mp4',
+          'zapcut_fallback_clip.mp4',
+        );
+        final ctrl = VideoPlayerController.file(fallbackClip);
+        await ctrl.initialize().timeout(const Duration(seconds: 5));
+        await ctrl.setLooping(true);
+        await ctrl.setVolume(0);
+        await ctrl.play();
+        if (!mounted) {
+          await ctrl.dispose();
+          return;
+        }
+        _mediaFile = fallbackClip;
+        _ctrl = ctrl;
+        _statusNote = null;
+      } catch (_) {}
+    }
+
     if (mounted) setState(() => _loading = false);
   }
 
@@ -4080,6 +4111,15 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     final dir = await getTemporaryDirectory();
     final outFile = File('${dir.path}/zapcut_poster_${item.id}.png');
     if (await outFile.exists() && await outFile.length() > 0) return outFile;
+    try {
+      final bundledPoster = await _materializeAssetToTemp(
+        'assets/fallback_poster.jpg',
+        'zapcut_fallback_poster.jpg',
+      );
+      if (await bundledPoster.exists() && await bundledPoster.length() > 0) {
+        return bundledPoster;
+      }
+    } catch (_) {}
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, 720, 900));
     canvas.drawRect(
@@ -4119,23 +4159,28 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     }
     setState(() => _downloadingId = item.id);
     try {
-      final posterFile = await _renderPosterImageFile(item);
       if (item.mediaType == 'photo') {
+        final posterFile = await _renderPosterImageFile(item);
         _downloadedFiles[item.id] = posterFile;
         _downloadedIds.add(item.id);
         return posterFile;
       }
+
       final dir = await getTemporaryDirectory();
       final outFile = File('${dir.path}/zapcut_exp_${item.id}.mp4');
+
       if (item.remoteUrl != null && item.remoteUrl!.isNotEmpty) {
         try {
           final client = HttpClient()
             ..connectionTimeout = const Duration(seconds: 5);
           final req = await client.getUrl(Uri.parse(item.remoteUrl!));
+          req.headers.set('User-Agent', 'ZapCut-Android/1.0');
           final resp = await req.close().timeout(const Duration(seconds: 6));
           if (resp.statusCode == 200) {
             final bytes = await resp.fold<List<int>>(
-                [], (acc, chunk) => acc..addAll(chunk));
+              [],
+              (acc, chunk) => acc..addAll(chunk),
+            );
             if (bytes.length > 50000) {
               await outFile.writeAsBytes(bytes, flush: true);
               _downloadedFiles[item.id] = outFile;
@@ -4145,8 +4190,25 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
           }
         } catch (_) {}
       }
+
+      try {
+        final bundledClip = await _materializeAssetToTemp(
+          'assets/fallback_clip.mp4',
+          'zapcut_fallback_clip.mp4',
+        );
+        if (await bundledClip.exists() && await bundledClip.length() > 1000) {
+          _downloadedFiles[item.id] = bundledClip;
+          _downloadedIds.add(item.id);
+          return bundledClip;
+        }
+      } catch (_) {}
+
+      final posterFile = await _renderPosterImageFile(item);
       final s = await FFmpegKit.execute(
-          '-y -loop 1 -i "${posterFile.path}" -f lavfi -i sine=frequency=520:duration=5 -t 5 -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -c:v libx264 -preset ultrafast -c:a aac -shortest "${outFile.path}"');
+        '-y -loop 1 -i "${posterFile.path}" -f lavfi -i sine=frequency=520:duration=5 -t 5 '
+        '-vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" '
+        '-c:v libx264 -preset ultrafast -c:a aac -shortest "${outFile.path}"',
+      );
       if (ReturnCode.isSuccess(await s.getReturnCode()) &&
           outFile.existsSync() &&
           await outFile.length() > 1000) {
@@ -4170,7 +4232,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     final isVideoFile = file.path.toLowerCase().endsWith('.mp4');
     if (item.mediaType == 'photo' && photoEditorOnly) {
       await widget.onOpenPhotoEditor(file);
-    } else if (item.mediaType == 'photo' || !isVideoFile) {
+    } else if (item.mediaType == 'photo' && !isVideoFile) {
       await widget.onAddPhotoToTimeline(file);
     } else {
       await widget.onAddVideoToTimeline(file);
@@ -4191,7 +4253,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
       for (final item in chosen) {
         final f = await _downloadOrCreateEditableMedia(item);
         final isPhoto =
-            item.mediaType == 'photo' || !f.path.toLowerCase().endsWith('.mp4');
+            item.mediaType == 'photo' && !f.path.toLowerCase().endsWith('.mp4');
         files.add((file: f, isPhoto: isPhoto));
       }
       if (!context.mounted) return;
