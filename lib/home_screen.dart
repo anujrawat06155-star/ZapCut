@@ -20,9 +20,9 @@ enum _StudioMode { hub, video, photo, collage }
 class _ExploreClipItem {
   final String id;
   final String title;
-  final String category; // Clips, Festival, Background, Social, ZapCut, Picture
+  final String category;
   final String subTag;
-  final String mediaType; // 'video' | 'photo'
+  final String mediaType;
   final String durationLabel;
   final String? previewUrl;
   final String? remoteUrl;
@@ -291,10 +291,50 @@ class _ExplorePosterArtwork extends StatefulWidget {
 class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
   bool _primaryFailed = false;
   bool _fallbackFailed = false;
+  bool _timedOut = false;
+  Timer? _timeoutTimer;
 
   String _fallbackPhotoUrl() {
     final seed = widget.item.id.hashCode.abs() % 1000;
     return 'https://picsum.photos/seed/zapcut_$seed/720/1080';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _armTimeout();
+  }
+
+  void _armTimeout() {
+    _timeoutTimer?.cancel();
+    _timeoutTimer = Timer(const Duration(milliseconds: 4500), () {
+      if (!mounted) return;
+      if (!_primaryFailed) {
+        setState(() {
+          _primaryFailed = true;
+          _timedOut = false;
+        });
+        _timeoutTimer = Timer(const Duration(milliseconds: 3500), () {
+          if (mounted) {
+            setState(() {
+              _fallbackFailed = true;
+              _timedOut = true;
+            });
+          }
+        });
+      } else {
+        setState(() {
+          _fallbackFailed = true;
+          _timedOut = true;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timeoutTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -324,12 +364,15 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
             activeUrl,
             fit: BoxFit.cover,
             gaplessPlayback: true,
-            loadingBuilder: (context, child, progress) {
-              if (progress == null) return child;
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (frame != null || wasSynchronouslyLoaded) {
+                _timeoutTimer?.cancel();
+                return child;
+              }
               return const Center(
                 child: SizedBox(
-                  width: 24,
-                  height: 24,
+                  width: 22,
+                  height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     color: Color(0xFFFFC700),
@@ -343,6 +386,7 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
                 if (!_primaryFailed) {
                   setState(() => _primaryFailed = true);
                 } else if (!_fallbackFailed) {
+                  _timeoutTimer?.cancel();
                   setState(() => _fallbackFailed = true);
                 }
               });
@@ -373,7 +417,9 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
               border: Border.all(color: Colors.white24),
             ),
             child: Text(
-              _fallbackFailed ? 'IMG ERR' : item.category.toUpperCase(),
+              _fallbackFailed
+                  ? (_timedOut ? 'NET T/O' : 'IMG ERR')
+                  : item.category.toUpperCase(),
               style: TextStyle(
                 color: _fallbackFailed ? Colors.amberAccent : Colors.white,
                 fontSize: 9,
@@ -450,6 +496,7 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
   VideoPlayerController? _ctrl;
   File? _mediaFile;
   bool _loading = true;
+  String? _statusNote;
 
   @override
   void initState() {
@@ -465,7 +512,7 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
         final ctrl = VideoPlayerController.networkUrl(
           Uri.parse(widget.item.remoteUrl!),
         );
-        await ctrl.initialize().timeout(const Duration(seconds: 7));
+        await ctrl.initialize().timeout(const Duration(seconds: 6));
         await ctrl.setLooping(true);
         await ctrl.setVolume(0);
         await ctrl.play();
@@ -482,7 +529,7 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
 
       final file = widget.initialFile ??
           await widget.ensureFile(widget.item).timeout(
-                const Duration(seconds: 7),
+                const Duration(seconds: 6),
               );
       if (!mounted) return;
       _mediaFile = file;
@@ -490,7 +537,7 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
       if (widget.item.mediaType == 'video' &&
           file.path.toLowerCase().endsWith('.mp4')) {
         final ctrl = VideoPlayerController.file(file);
-        await ctrl.initialize().timeout(const Duration(seconds: 6));
+        await ctrl.initialize().timeout(const Duration(seconds: 5));
         await ctrl.setLooping(true);
         await ctrl.setVolume(0);
         await ctrl.play();
@@ -500,7 +547,9 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
         }
         _ctrl = ctrl;
       }
-    } catch (_) {}
+    } catch (_) {
+      _statusNote = 'Stream fallback preview';
+    }
     if (mounted) setState(() => _loading = false);
   }
 
@@ -540,6 +589,16 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
       ),
       body: Column(
         children: [
+          if (_statusNote != null)
+            Container(
+              width: double.infinity,
+              color: Colors.amber.withValues(alpha: 0.14),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Text(
+                _statusNote!,
+                style: const TextStyle(color: Colors.amber, fontSize: 11),
+              ),
+            ),
           Expanded(
             child: Center(
               child: _loading
@@ -677,7 +736,7 @@ class _ExploreVideoCardState extends State<_ExploreVideoCard> {
               : null);
       if (ctrl == null) return;
       _miniCtrl = ctrl;
-      await ctrl.initialize().timeout(const Duration(seconds: 6));
+      await ctrl.initialize().timeout(const Duration(seconds: 5));
       await ctrl.setLooping(true);
       await ctrl.setVolume(0);
       await ctrl.play();
@@ -1741,7 +1800,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
     await _ensureControllerForSegment(loc.index, seekLocalMs: loc.localMs);
     final ctrl = _controller;
-    if (ctrl == null || !ctrl.value.isInitialized) return;
+    if (ctrl == null || !ctrl.value.isInitialized) {
+      if (mounted) setState(() => _isPlayingUi = true);
+      _startImageClipTickerIfNeeded(loc.index);
+      return;
+    }
     await ctrl.setVolume(_effectivePlayerGain());
     await ctrl.setPlaybackSpeed(_effectiveSpeed());
     await ctrl.play();
@@ -2124,23 +2187,25 @@ class _HomeScreenState extends State<HomeScreen> {
     oldCtrl?.removeListener(_onPlayerTick);
     unawaited(oldCtrl?.dispose());
 
-    final ctrl = VideoPlayerController.file(seg.file!);
-    await ctrl.initialize();
-    ctrl.setLooping(false);
-    await ctrl.setVolume(segGain);
-    await ctrl.setPlaybackSpeed(_effectiveSpeed());
-    ctrl.addListener(_onPlayerTick);
-    if (!mounted) {
-      await ctrl.dispose();
-      return;
-    }
-    _controller = ctrl;
-    _loadedFilePath = seg.file!.path;
-    await _controller?.seekTo(Duration(
-        milliseconds: (seekLocalMs ?? seg.startMs)
-            .clamp(seg.startMs, seg.endMs)
-            .round()));
-    if (mounted) setState(() {});
+    try {
+      final ctrl = VideoPlayerController.file(seg.file!);
+      await ctrl.initialize().timeout(const Duration(seconds: 6));
+      ctrl.setLooping(false);
+      await ctrl.setVolume(segGain);
+      await ctrl.setPlaybackSpeed(_effectiveSpeed());
+      ctrl.addListener(_onPlayerTick);
+      if (!mounted) {
+        await ctrl.dispose();
+        return;
+      }
+      _controller = ctrl;
+      _loadedFilePath = seg.file!.path;
+      await _controller?.seekTo(Duration(
+          milliseconds: (seekLocalMs ?? seg.startMs)
+              .clamp(seg.startMs, seg.endMs)
+              .round()));
+      if (mounted) setState(() {});
+    } catch (_) {}
   }
 
   void _onPlayerTick() {
@@ -2222,13 +2287,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _addMediaFileToTimeline(File file,
       {bool isImage = false}) async {
     if (!mounted || !await file.exists()) return;
+    final defaultDurMs = isImage ? 4000.0 : 5000.0;
     final newSeg = _ClipSegment(
       id: 'seg_${DateTime.now().microsecondsSinceEpoch}',
       file: file,
       isImageClip: isImage,
-      sourceDurationMs: isImage ? 4000.0 : 5000.0,
+      sourceDurationMs: defaultDurMs,
       startMs: 0.0,
-      endMs: isImage ? 4000.0 : 5000.0,
+      endMs: defaultDurMs,
     );
     if (isImage) {
       _instantFirstFrameCache[file.path] = file;
@@ -2259,10 +2325,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!isImage) {
       try {
         final tempCtrl = VideoPlayerController.file(file);
-        await tempCtrl.initialize();
+        await tempCtrl.initialize().timeout(const Duration(seconds: 5));
         final rawMs = tempCtrl.value.duration.inMilliseconds;
         final realDurMs =
-            rawMs > 0 ? rawMs.clamp(1000, 3600000).toDouble() : 5000.0;
+            rawMs > 0 ? rawMs.clamp(1000, 3600000).toDouble() : defaultDurMs;
         await tempCtrl.dispose();
         if (!mounted) return;
         final segIndex = _segments.indexWhere((s) => s.id == newSeg.id);
@@ -3375,11 +3441,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final isPlaying = _isPlayingUi || _isAudioPlaying;
     final showMuteClip =
         !isPlaying && !_isDraggingTimeline && !_hideMuteAfterNaturalEnd;
-    const double pxPerSec = 36.0;
-    final double clipsWidth = math.max(48.0, (totalMs / 1000.0) * pxPerSec);
+    const double pxPerSec = 44.0;
+    final double clipsWidth = math.max(160.0, (totalMs / 1000.0) * pxPerSec);
     const double rulerStepSec = 2.0;
     final double rulerStepPx = pxPerSec * rulerStepSec;
-    final int rulerTicks = math.max(1, (clipsWidth / rulerStepPx).ceil());
+    final int rulerTicks = math.max(8, (clipsWidth / rulerStepPx).ceil());
 
     return Container(
       color: const Color(0xFF0E1015),
@@ -3414,7 +3480,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             style:
                                 TextStyle(color: Colors.white54, fontSize: 11)))
                     : SizedBox(
-                        height: 68,
+                        height: 70,
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final halfWidth = constraints.maxWidth / 2;
@@ -3460,7 +3526,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   _segments.length, (i) {
                                                 final seg = _segments[i];
                                                 final w = math.max(
-                                                    28.0,
+                                                    48.0,
                                                     (seg.durationMs / 1000.0) *
                                                         pxPerSec);
                                                 return GestureDetector(
@@ -3488,21 +3554,40 @@ class _HomeScreenState extends State<HomeScreen> {
                                             ),
                                           ),
                                           SizedBox(
-                                            width: clipsWidth,
-                                            height: 16,
+                                            width: rulerTicks * rulerStepPx,
+                                            height: 18,
                                             child: Row(
                                               children: List.generate(
-                                                  rulerTicks,
-                                                  (t) => SizedBox(
-                                                      width: rulerStepPx,
-                                                      child: Text(
-                                                          _formatRulerSec(t *
-                                                              rulerStepSec *
-                                                              1000.0),
-                                                          style: const TextStyle(
-                                                              color:
-                                                                  Colors.white60,
-                                                              fontSize: 9)))),
+                                                rulerTicks,
+                                                (t) => SizedBox(
+                                                  width: rulerStepPx,
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Container(
+                                                        width: 1.2,
+                                                        height: 5,
+                                                        color: Colors.amber
+                                                            .withValues(
+                                                                alpha: 0.7),
+                                                      ),
+                                                      Text(
+                                                        _formatRulerSec(t *
+                                                            rulerStepSec *
+                                                            1000.0),
+                                                        style: const TextStyle(
+                                                          color: Colors.white70,
+                                                          fontSize: 9,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -4045,9 +4130,9 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
       if (item.remoteUrl != null && item.remoteUrl!.isNotEmpty) {
         try {
           final client = HttpClient()
-            ..connectionTimeout = const Duration(seconds: 6);
+            ..connectionTimeout = const Duration(seconds: 5);
           final req = await client.getUrl(Uri.parse(item.remoteUrl!));
-          final resp = await req.close().timeout(const Duration(seconds: 8));
+          final resp = await req.close().timeout(const Duration(seconds: 6));
           if (resp.statusCode == 200) {
             final bytes = await resp.fold<List<int>>(
                 [], (acc, chunk) => acc..addAll(chunk));
@@ -4061,9 +4146,10 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
         } catch (_) {}
       }
       final s = await FFmpegKit.execute(
-          '-y -loop 1 -i "${posterFile.path}" -f lavfi -i sine=frequency=520:duration=4 -t 4 -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -c:v libx264 -preset ultrafast -c:a aac -shortest "${outFile.path}"');
+          '-y -loop 1 -i "${posterFile.path}" -f lavfi -i sine=frequency=520:duration=5 -t 5 -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black,format=yuv420p" -c:v libx264 -preset ultrafast -c:a aac -shortest "${outFile.path}"');
       if (ReturnCode.isSuccess(await s.getReturnCode()) &&
-          outFile.existsSync()) {
+          outFile.existsSync() &&
+          await outFile.length() > 1000) {
         _downloadedFiles[item.id] = outFile;
         _downloadedIds.add(item.id);
         return outFile;
@@ -4081,9 +4167,10 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     final file = await _downloadOrCreateEditableMedia(item);
     if (!context.mounted) return;
     Navigator.pop(context);
+    final isVideoFile = file.path.toLowerCase().endsWith('.mp4');
     if (item.mediaType == 'photo' && photoEditorOnly) {
       await widget.onOpenPhotoEditor(file);
-    } else if (item.mediaType == 'photo') {
+    } else if (item.mediaType == 'photo' || !isVideoFile) {
       await widget.onAddPhotoToTimeline(file);
     } else {
       await widget.onAddVideoToTimeline(file);
@@ -4103,7 +4190,9 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
       final files = <({File file, bool isPhoto})>[];
       for (final item in chosen) {
         final f = await _downloadOrCreateEditableMedia(item);
-        files.add((file: f, isPhoto: item.mediaType == 'photo'));
+        final isPhoto =
+            item.mediaType == 'photo' || !f.path.toLowerCase().endsWith('.mp4');
+        files.add((file: f, isPhoto: isPhoto));
       }
       if (!context.mounted) return;
       Navigator.pop(context);
