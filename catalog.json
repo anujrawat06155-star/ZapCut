@@ -1,0 +1,32 @@
+[
+  {
+    "id": "clp_hindi_1",
+    "title": "Hindi Comedy Twist #1",
+    "category": "Clips",
+    "subTag": "Hindi",
+    "mediaType": "video",
+    "durationLabel": "0:05",
+    "previewUrl": "https://picsum.photos/seed/hindi1/720/1080",
+    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
+  },
+  {
+    "id": "fst_diwali_1",
+    "title": "Diwali Poster #1",
+    "category": "Festival",
+    "subTag": "Diwali",
+    "mediaType": "photo",
+    "durationLabel": "PHOTO",
+    "previewUrl": "https://picsum.photos/seed/diwali1/720/1080",
+    "remoteUrl": null
+  },
+  {
+    "id": "zc_lion_1",
+    "title": "Lion Clip #1",
+    "category": "ZapCut",
+    "subTag": "Lion",
+    "mediaType": "video",
+    "durationLabel": "0:06",
+    "previewUrl": "https://picsum.photos/seed/lion1/720/1080",
+    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4"
+  }
+]
