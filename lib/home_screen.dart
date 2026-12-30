@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -55,6 +56,9 @@ class _ExploreClipItem {
 }
 
 class _ZapCutExploreCatalog {
+  static const String remoteCatalogUrl =
+      'https://raw.githubusercontent.com/anujrawat06155-star/ZapCut/main/catalog.json';
+
   static const List<String> categories = [
     'Clips',
     'Festival',
@@ -133,6 +137,9 @@ class _ZapCutExploreCatalog {
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4',
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4',
+    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4',
+    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4',
   ];
 
   static const List<String> _remotePosterUrls = [
@@ -156,13 +163,68 @@ class _ZapCutExploreCatalog {
 
   static final List<_ExploreClipItem> items = _buildCatalog();
 
-  static String _buildPreviewUrl(int index) =>
-      _remotePosterUrls[index % _remotePosterUrls.length];
+  static Future<List<_ExploreClipItem>> fetchRemoteItems() async {
+    try {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 5);
+      final req = await client.getUrl(Uri.parse(remoteCatalogUrl));
+      req.headers.set('User-Agent', 'ZapCut-Android/1.0');
+      final resp = await req.close().timeout(const Duration(seconds: 6));
+      if (resp.statusCode != 200) return const [];
+      final body = await resp.transform(utf8.decoder).join();
+      final decoded = jsonDecode(body);
+      if (decoded is! List) return const [];
 
-  static String? _buildRemoteUrl(int index, String mediaType) =>
-      mediaType == 'video'
-          ? _remoteClipUrls[index % _remoteClipUrls.length]
-          : null;
+      final List<_ExploreClipItem> parsed = [];
+      for (int i = 0; i < decoded.length; i++) {
+        final raw = decoded[i];
+        if (raw is! Map<String, dynamic>) continue;
+        final id = (raw['id'] ?? 'remote_$i').toString();
+        final title = (raw['title'] ?? 'ZapCut Item').toString();
+        final category = (raw['category'] ?? 'Clips').toString();
+        final subTag = (raw['subTag'] ?? 'All').toString();
+        final mediaType = (raw['mediaType'] ?? 'video').toString();
+        final durationLabel = (raw['durationLabel'] ??
+                (mediaType == 'photo' ? 'PHOTO' : '0:05'))
+            .toString();
+        final previewUrl = raw['previewUrl']?.toString();
+        final remoteUrl = raw['remoteUrl']?.toString();
+        parsed.add(
+          _ExploreClipItem(
+            id: id,
+            title: title,
+            category: category,
+            subTag: subTag,
+            mediaType: mediaType,
+            durationLabel: durationLabel,
+            previewUrl: previewUrl,
+            remoteUrl: remoteUrl,
+            gradientColors: _palettes[i % _palettes.length],
+          ),
+        );
+      }
+      return parsed;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static String _buildPreviewUrl(int index,
+      {String? category, String? subTag}) {
+    final seed =
+        '${category ?? 'gen'}_${subTag ?? 'all'}_$index'.hashCode.abs() %
+            100000;
+    return 'https://picsum.photos/seed/zc_${category ?? 'mix'}_$seed/720/1080';
+  }
+
+  static String? _buildRemoteUrl(int index, String mediaType,
+      {String? category, String? subTag}) {
+    if (mediaType != 'video') return null;
+    final mix = index +
+        (category?.hashCode.abs() ?? 0) +
+        (subTag?.hashCode.abs() ?? 0);
+    return _remoteClipUrls[mix % _remoteClipUrls.length];
+  }
 
   static List<_ExploreClipItem> _buildCatalog() {
     final List<_ExploreClipItem> list = [];
@@ -190,8 +252,9 @@ class _ZapCutExploreCatalog {
           subTag: lang,
           mediaType: 'video',
           durationLabel: '0:0$sec',
-          previewUrl: _buildPreviewUrl(i),
-          remoteUrl: _buildRemoteUrl(i, 'video'),
+          previewUrl: _buildPreviewUrl(i, category: 'Clips', subTag: lang),
+          remoteUrl:
+              _buildRemoteUrl(i, 'video', category: 'Clips', subTag: lang),
           gradientColors: _palettes[i % _palettes.length],
         ),
       );
@@ -211,8 +274,9 @@ class _ZapCutExploreCatalog {
           subTag: fest,
           mediaType: mediaType,
           durationLabel: isPhoto ? 'PHOTO' : '0:0${4 + (i % 5)}',
-          previewUrl: _buildPreviewUrl(i + 1),
-          remoteUrl: _buildRemoteUrl(i + 1, mediaType),
+          previewUrl: _buildPreviewUrl(i + 1, category: 'Festival', subTag: fest),
+          remoteUrl: _buildRemoteUrl(i + 1, mediaType,
+              category: 'Festival', subTag: fest),
           gradientColors: _palettes[(i + 2) % _palettes.length],
         ),
       );
@@ -221,16 +285,19 @@ class _ZapCutExploreCatalog {
     for (int i = 0; i < 500; i++) {
       final isPhoto = i % 4 == 0;
       final mediaType = isPhoto ? 'photo' : 'video';
+      final bgTag = 'BG ${(i % 25) + 1}';
       list.add(
         _ExploreClipItem(
           id: 'bg_$i',
           title: 'Design BG #${i + 1}',
           category: 'Background',
-          subTag: 'BG ${(i % 25) + 1}',
+          subTag: bgTag,
           mediaType: mediaType,
           durationLabel: isPhoto ? 'PHOTO' : '0:0${5 + (i % 5)}',
-          previewUrl: _buildPreviewUrl(i + 2),
-          remoteUrl: _buildRemoteUrl(i + 2, mediaType),
+          previewUrl:
+              _buildPreviewUrl(i + 2, category: 'Background', subTag: bgTag),
+          remoteUrl: _buildRemoteUrl(i + 2, mediaType,
+              category: 'Background', subTag: bgTag),
           gradientColors: _palettes[(i + 3) % _palettes.length],
         ),
       );
@@ -238,16 +305,18 @@ class _ZapCutExploreCatalog {
 
     for (int i = 0; i < 500; i++) {
       final style = _comedyStyles[(i + 3) % _comedyStyles.length];
+      final tag = i % 2 == 0 ? 'Reels' : 'Shorts';
       list.add(
         _ExploreClipItem(
           id: 'soc_$i',
           title: '$style Hook #${i + 1}',
           category: 'Social',
-          subTag: i % 2 == 0 ? 'Reels' : 'Shorts',
+          subTag: tag,
           mediaType: 'video',
           durationLabel: '0:0${3 + (i % 5)}',
-          previewUrl: _buildPreviewUrl(i + 3),
-          remoteUrl: _buildRemoteUrl(i + 3, 'video'),
+          previewUrl: _buildPreviewUrl(i + 3, category: 'Social', subTag: tag),
+          remoteUrl:
+              _buildRemoteUrl(i + 3, 'video', category: 'Social', subTag: tag),
           gradientColors: _palettes[(i + 5) % _palettes.length],
         ),
       );
@@ -266,8 +335,10 @@ class _ZapCutExploreCatalog {
           subTag: animal,
           mediaType: mediaType,
           durationLabel: isPhoto ? 'IMG' : '0:0${4 + (i % 6)}',
-          previewUrl: _buildPreviewUrl(i + 4),
-          remoteUrl: _buildRemoteUrl(i + 4, mediaType),
+          previewUrl:
+              _buildPreviewUrl(i + 4, category: 'ZapCut', subTag: animal),
+          remoteUrl: _buildRemoteUrl(i + 4, mediaType,
+              category: 'ZapCut', subTag: animal),
           gradientColors: _palettes[(i + 6) % _palettes.length],
         ),
       );
@@ -282,7 +353,7 @@ class _ZapCutExploreCatalog {
           subTag: 'Frame',
           mediaType: 'photo',
           durationLabel: 'PHOTO',
-          previewUrl: _buildPreviewUrl(i),
+          previewUrl: _remotePosterUrls[i % _remotePosterUrls.length],
           gradientColors: _palettes[(i + 1) % _palettes.length],
         ),
       );
@@ -310,6 +381,23 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
   String _fallbackPhotoUrl() {
     final seed = widget.item.id.hashCode.abs() % 1000;
     return 'https://picsum.photos/seed/zapcut_$seed/720/1080';
+  }
+
+  Color _categoryTint(String category) {
+    switch (category) {
+      case 'Festival':
+        return const Color(0xFFFF6B00);
+      case 'Background':
+        return const Color(0xFF0EA5E9);
+      case 'Social':
+        return const Color(0xFFEC4899);
+      case 'ZapCut':
+        return const Color(0xFF10B981);
+      case 'Picture':
+        return const Color(0xFFA855F7);
+      default:
+        return const Color(0xFFFFC700);
+    }
   }
 
   @override
@@ -374,6 +462,10 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
               ),
             ),
           ),
+        ),
+        Container(
+          color: _categoryTint(item.category)
+              .withValues(alpha: _fallbackFailed ? 0.28 : 0.08),
         ),
         if (!_fallbackFailed)
           Image.network(
@@ -896,7 +988,8 @@ class _ExploreVideoCardState extends State<_ExploreVideoCard> {
                                   ? const Color(0xFF22C55E)
                                   : Colors.black.withValues(alpha: 0.6),
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white70, width: 1),
+                              border:
+                                  Border.all(color: Colors.white70, width: 1),
                             ),
                             child: Icon(
                               widget.isSelected ? Icons.check : Icons.add,
@@ -4084,6 +4177,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
   late String _selectedCategory;
   late String _selectedSubFilter;
   String _searchQuery = '';
+  List<_ExploreClipItem> _remoteItems = const [];
   final Set<String> _downloadedIds = {};
   final Map<String, File> _downloadedFiles = {};
   final Set<String> _selectedIds = {};
@@ -4098,6 +4192,13 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     _mediaFilter = widget.initialTab;
     _selectedCategory = widget.initialCategory;
     _selectedSubFilter = widget.initialSubFilter;
+    unawaited(_loadRemoteCatalog());
+  }
+
+  Future<void> _loadRemoteCatalog() async {
+    final items = await _ZapCutExploreCatalog.fetchRemoteItems();
+    if (!mounted || items.isEmpty) return;
+    setState(() => _remoteItems = items);
   }
 
   List<String> _subFiltersForCategory(String category) {
@@ -4275,7 +4376,11 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     const zapYellow = Color(0xFFFFC700);
     final subFilters = _subFiltersForCategory(_selectedCategory);
     final q = _searchQuery.trim().toLowerCase();
-    final exploreList = _ZapCutExploreCatalog.items.where((item) {
+    final combinedCatalog = <_ExploreClipItem>[
+      ..._remoteItems,
+      ..._ZapCutExploreCatalog.items,
+    ];
+    final exploreList = combinedCatalog.where((item) {
       if (item.category != _selectedCategory) return false;
       if (subFilters.isNotEmpty &&
           _selectedSubFilter != 'All' &&
@@ -4506,8 +4611,8 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                             foregroundColor: Colors.white),
                         onPressed: _isApplyingSelection
                             ? null
-                            : () => unawaited(_applySelectedTray(
-                                context, _ZapCutExploreCatalog.items)),
+                            : () => unawaited(
+                                _applySelectedTray(context, combinedCatalog)),
                         child: const Text('Add Selected')),
                   ]),
                 ),
@@ -4747,7 +4852,8 @@ class _ZapCutAudioPickerSheetState extends State<_ZapCutAudioPickerSheet> {
                           onPressed: () async {
                             final ok = await widget.onPreviewTrack(song);
                             if (mounted) {
-                              setState(() => _previewingId = ok ? song.id : null);
+                              setState(
+                                  () => _previewingId = ok ? song.id : null);
                             }
                           }),
                       title: Text(song.title,
