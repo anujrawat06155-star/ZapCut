@@ -359,7 +359,7 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
       fit: StackFit.expand,
       children: [
         Image.asset(
-          'assets/fallback_poster.jpg',
+          'fallback_poster.jpg',
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => Container(
             decoration: BoxDecoration(
@@ -563,7 +563,7 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
     if (widget.item.mediaType == 'video') {
       try {
         final fallbackClip = await _materializeAssetToTemp(
-          'assets/fallback_clip.mp4',
+          'fallback_clip.mp4',
           'zapcut_fallback_clip.mp4',
         );
         final ctrl = VideoPlayerController.file(fallbackClip);
@@ -4113,7 +4113,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     if (await outFile.exists() && await outFile.length() > 0) return outFile;
     try {
       final bundledPoster = await _materializeAssetToTemp(
-        'assets/fallback_poster.jpg',
+        'fallback_poster.jpg',
         'zapcut_fallback_poster.jpg',
       );
       if (await bundledPoster.exists() && await bundledPoster.length() > 0) {
@@ -4193,7 +4193,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
 
       try {
         final bundledClip = await _materializeAssetToTemp(
-          'assets/fallback_clip.mp4',
+          'fallback_clip.mp4',
           'zapcut_fallback_clip.mp4',
         );
         if (await bundledClip.exists() && await bundledClip.length() > 1000) {
