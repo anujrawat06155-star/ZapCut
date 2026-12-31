@@ -372,85 +372,14 @@ class _ZapCutExploreCatalog {
   }
 }
 
-class _ExplorePosterArtwork extends StatefulWidget {
+class _ExplorePosterArtwork extends StatelessWidget {
   final _ExploreClipItem item;
 
   const _ExplorePosterArtwork({required this.item});
 
   @override
-  State<_ExplorePosterArtwork> createState() => _ExplorePosterArtworkState();
-}
-
-class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
-  bool _primaryFailed = false;
-  bool _fallbackFailed = false;
-  bool _timedOut = false;
-  Timer? _timeoutTimer;
-
-  String _fallbackPhotoUrl() {
-    final seed = widget.item.id.hashCode.abs() % 10000;
-    return 'https://picsum.photos/seed/zapcut_$seed/720/1080';
-  }
-
-  Color _categoryTint(String category) {
-    switch (category) {
-      case 'Festival':
-        return const Color(0xFFFF6B00);
-      case 'Background':
-        return const Color(0xFF0EA5E9);
-      case 'Social':
-        return const Color(0xFFEC4899);
-      case 'ZapCut':
-        return const Color(0xFF10B981);
-      case 'Picture':
-        return const Color(0xFFA855F7);
-      default:
-        return const Color(0xFFFFC700);
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _armTimeout();
-  }
-
-  void _armTimeout() {
-    _timeoutTimer?.cancel();
-    _timeoutTimer = Timer(const Duration(milliseconds: 3500), () {
-      if (!mounted) return;
-      if (!_primaryFailed) {
-        setState(() => _primaryFailed = true);
-        _timeoutTimer = Timer(const Duration(milliseconds: 2500), () {
-          if (mounted) {
-            setState(() {
-              _fallbackFailed = true;
-              _timedOut = true;
-            });
-          }
-        });
-      } else {
-        setState(() {
-          _fallbackFailed = true;
-          _timedOut = true;
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timeoutTimer?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final item = widget.item;
-    final primaryUrl = (item.previewUrl != null && item.previewUrl!.isNotEmpty)
-        ? item.previewUrl!
-        : _fallbackPhotoUrl();
-    final activeUrl = !_primaryFailed ? primaryUrl : _fallbackPhotoUrl();
+    final previewUrl = item.previewUrl?.trim() ?? '';
 
     return Stack(
       fit: StackFit.expand,
@@ -468,34 +397,25 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
             ),
           ),
         ),
-        Container(
-          color: _categoryTint(item.category)
-              .withValues(alpha: _fallbackFailed ? 0.28 : 0.08),
-        ),
-        if (!_fallbackFailed)
+        if (previewUrl.isNotEmpty)
           Image.network(
-            activeUrl,
+            previewUrl,
             fit: BoxFit.cover,
             gaplessPlayback: true,
-            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-              if (frame != null || wasSynchronouslyLoaded) {
-                _timeoutTimer?.cancel();
-                return child;
-              }
-              return const SizedBox.shrink();
+            loadingBuilder: (context, child, progress) {
+              if (progress == null) return child;
+              return const Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Color(0xFFFFC700),
+                  ),
+                ),
+              );
             },
-            errorBuilder: (_, __, ___) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!mounted) return;
-                if (!_primaryFailed) {
-                  setState(() => _primaryFailed = true);
-                } else if (!_fallbackFailed) {
-                  _timeoutTimer?.cancel();
-                  setState(() => _fallbackFailed = true);
-                }
-              });
-              return const SizedBox.shrink();
-            },
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
         Container(
           decoration: BoxDecoration(
@@ -503,7 +423,7 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.black.withValues(alpha: 0.12),
+                Colors.black.withValues(alpha: 0.10),
                 Colors.transparent,
                 Colors.black.withValues(alpha: 0.72),
               ],
@@ -521,11 +441,9 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
               border: Border.all(color: Colors.white24),
             ),
             child: Text(
-              _fallbackFailed
-                  ? (_timedOut ? 'CARD' : 'OFFLINE')
-                  : item.category.toUpperCase(),
-              style: TextStyle(
-                color: _fallbackFailed ? Colors.amberAccent : Colors.white,
+              item.category.toUpperCase(),
+              style: const TextStyle(
+                color: Colors.white,
                 fontSize: 9,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.8,
@@ -534,40 +452,16 @@ class _ExplorePosterArtworkState extends State<_ExplorePosterArtwork> {
           ),
         ),
         Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: Colors.black54,
-                child: Icon(
-                  item.mediaType == 'photo'
-                      ? Icons.photo_rounded
-                      : Icons.play_arrow_rounded,
-                  color: Colors.white,
-                  size: 26,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.65),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  item.subTag.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFFFFC700),
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ),
-            ],
+          child: CircleAvatar(
+            radius: 22,
+            backgroundColor: Colors.black54,
+            child: Icon(
+              item.mediaType == 'photo'
+                  ? Icons.photo_rounded
+                  : Icons.play_arrow_rounded,
+              color: Colors.white,
+              size: 26,
+            ),
           ),
         ),
       ],
@@ -4257,6 +4151,32 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     setState(() => _downloadingId = item.id);
     try {
       if (item.mediaType == 'photo') {
+        if (item.previewUrl != null && item.previewUrl!.isNotEmpty) {
+          HttpClient? imgClient;
+          try {
+            final dir = await getTemporaryDirectory();
+            final imgFile = File('${dir.path}/zapcut_photo_${item.id}.jpg');
+            imgClient = HttpClient()
+              ..connectionTimeout = const Duration(seconds: 5);
+            final req = await imgClient.getUrl(Uri.parse(item.previewUrl!));
+            final resp = await req.close().timeout(const Duration(seconds: 6));
+            if (resp.statusCode == 200) {
+              final bytes = await resp.fold<List<int>>(
+                [],
+                (acc, chunk) => acc..addAll(chunk),
+              );
+              if (bytes.length > 2000) {
+                await imgFile.writeAsBytes(bytes, flush: true);
+                _downloadedFiles[item.id] = imgFile;
+                _downloadedIds.add(item.id);
+                return imgFile;
+              }
+            }
+          } catch (_) {
+          } finally {
+            imgClient?.close(force: true);
+          }
+        }
         final posterFile = await _renderPosterImageFile(item);
         _downloadedFiles[item.id] = posterFile;
         _downloadedIds.add(item.id);
@@ -4267,10 +4187,11 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
       final outFile = File('${dir.path}/zapcut_exp_${item.id}.mp4');
 
       if (item.remoteUrl != null && item.remoteUrl!.isNotEmpty) {
+        HttpClient? vidClient;
         try {
-          final client = HttpClient()
+          vidClient = HttpClient()
             ..connectionTimeout = const Duration(seconds: 5);
-          final req = await client.getUrl(Uri.parse(item.remoteUrl!));
+          final req = await vidClient.getUrl(Uri.parse(item.remoteUrl!));
           req.headers.set('User-Agent', 'ZapCut-Android/1.0');
           final resp = await req.close().timeout(const Duration(seconds: 6));
           if (resp.statusCode == 200) {
@@ -4285,7 +4206,10 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
               return outFile;
             }
           }
-        } catch (_) {}
+        } catch (_) {
+        } finally {
+          vidClient?.close(force: true);
+        }
       }
 
       try {
