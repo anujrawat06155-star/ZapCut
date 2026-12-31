@@ -13,11 +13,138 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 enum _StudioMode { hub, video, photo, collage }
+
+class ExploreMediaItem {
+  final String id;
+  final String title;
+  final String category;
+  final String subTag;
+  final String mediaType;
+  final String durationLabel;
+  final String previewUrl;
+  final String? remoteUrl;
+
+  const ExploreMediaItem({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.subTag,
+    required this.mediaType,
+    required this.durationLabel,
+    required this.previewUrl,
+    this.remoteUrl,
+  });
+
+  factory ExploreMediaItem.fromJson(Map<String, dynamic> json) {
+    return ExploreMediaItem(
+      id: (json['id'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      category: (json['category'] ?? 'Clips').toString(),
+      subTag: (json['subTag'] ?? '').toString(),
+      mediaType: (json['mediaType'] ?? 'photo').toString(),
+      durationLabel: (json['durationLabel'] ?? '').toString(),
+      previewUrl: (json['previewUrl'] ?? '').toString(),
+      remoteUrl: json['remoteUrl']?.toString(),
+    );
+  }
+}
+
+class ExploreCatalogService {
+  static const String catalogUrl =
+      'https://raw.githubusercontent.com/anujrawat06155-star/ZapCut/main/catalog.json';
+
+  static Future<List<ExploreMediaItem>> fetchRemoteCatalog() async {
+    final uri =
+        Uri.parse('$catalogUrl?t=${DateTime.now().millisecondsSinceEpoch}');
+    final res = await http.get(uri).timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) {
+      throw Exception('Catalog HTTP ${res.statusCode}');
+    }
+    final decoded = jsonDecode(res.body);
+    if (decoded is! List) {
+      throw Exception('Invalid catalog.json format');
+    }
+    return decoded
+        .whereType>()
+        .map(ExploreMediaItem.fromJson)
+        .where((item) => item.id.isNotEmpty && item.previewUrl.isNotEmpty)
+        .toList();
+  }
+
+  static List<ExploreMediaItem> mergeCatalog({
+    required List<ExploreMediaItem> remoteItems,
+    required List<ExploreMediaItem> localFallback,
+  }) {
+    if (remoteItems.isEmpty) return localFallback;
+
+    final remoteCategories =
+        remoteItems.map((e) => e.category.toLowerCase()).toSet();
+    final seenIds = remoteItems.map((e) => e.id).toSet();
+
+    final filteredFallback = localFallback.where((item) {
+      final catMatch = remoteCategories.contains(item.category.toLowerCase());
+      return !catMatch && !seenIds.contains(item.id);
+    });
+
+    return [...remoteItems, ...filteredFallback];
+  }
+
+  static Future<List<ExploreMediaItem>> loadMergedCatalog({
+    required List<ExploreMediaItem> localFallback,
+  }) async {
+    try {
+      final remote = await fetchRemoteCatalog();
+      return mergeCatalog(remoteItems: remote, localFallback: localFallback);
+    } catch (_) {
+      return localFallback;
+    }
+  }
+
+  static Widget poster(ExploreMediaItem item, VoidCallback onRetry) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.network(
+            item.previewUrl,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            loadingBuilder: (context, child, progress) {
+              if (progress == null) return child;
+              return Container(color: const Color(0xFF1F2430));
+            },
+            errorBuilder: (context, error, stackTrace) {
+              return Container(
+                color: const Color(0xFF241B1B),
+                alignment: Alignment.center,
+                child: TextButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh, size: 16, color: Colors.white),
+                  label: const Text('Retry',
+                      style: TextStyle(color: Colors.white)),
+                ),
+              );
+            },
+          ),
+          if (item.mediaType == 'video')
+            const Positioned(
+              right: 8,
+              top: 8,
+              child: Icon(Icons.play_circle_fill,
+                  color: Colors.white, size: 22),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 Future<File> _materializeAssetToTemp(String assetPath, String fileName) async {
   final dir = await getTemporaryDirectory();
@@ -53,12 +180,20 @@ class _ExploreClipItem {
     this.remoteUrl,
     required this.gradientColors,
   });
+
+  ExploreMediaItem toMediaItem() => ExploreMediaItem(
+        id: id,
+        title: title,
+        category: category,
+        subTag: subTag,
+        mediaType: mediaType,
+        durationLabel: durationLabel,
+        previewUrl: previewUrl ?? '',
+        remoteUrl: remoteUrl,
+      );
 }
 
 class _ZapCutExploreCatalog {
-  static const String remoteCatalogUrl =
-      'https://raw.githubusercontent.com/anujrawat06155-star/ZapCut/main/catalog.json';
-
   static const List<String> categories = [
     'Clips',
     'Festival',
@@ -162,61 +297,6 @@ class _ZapCutExploreCatalog {
   ];
 
   static final List<_ExploreClipItem> items = _buildCatalog();
-
-  static Future<List<_ExploreClipItem>> fetchRemoteItems() async {
-    HttpClient? client;
-    try {
-      client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
-      final uri = Uri.parse(
-        '$remoteCatalogUrl?t=${DateTime.now().millisecondsSinceEpoch}',
-      );
-      final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'ZapCut-Android/1.0');
-      req.headers.set('Cache-Control', 'no-cache');
-      final resp = await req.close().timeout(const Duration(seconds: 6));
-      if (resp.statusCode != 200) return const [];
-      final body = await resp.transform(utf8.decoder).join();
-      final decoded = jsonDecode(body);
-      if (decoded is! List) return const [];
-
-      final List<_ExploreClipItem> parsed = [];
-      for (int i = 0; i < decoded.length; i++) {
-        final raw = decoded[i];
-        if (raw is! Map) continue;
-        final id = (raw['id'] ?? 'remote_$i').toString();
-        final title = (raw['title'] ?? 'ZapCut Item').toString();
-        final category = (raw['category'] ?? 'Clips').toString();
-        final subTag = (raw['subTag'] ?? 'All').toString();
-        final mediaType = (raw['mediaType'] ?? 'video').toString();
-        final durationLabel = (raw['durationLabel'] ??
-                (mediaType == 'photo' ? 'PHOTO' : '0:05'))
-            .toString();
-        final previewUrl = raw['previewUrl']?.toString();
-        final remoteUrl = raw['remoteUrl']?.toString();
-        parsed.add(
-          _ExploreClipItem(
-            id: id,
-            title: title,
-            category: category,
-            subTag: subTag,
-            mediaType: mediaType,
-            durationLabel: durationLabel,
-            previewUrl: (previewUrl != null && previewUrl.isNotEmpty)
-                ? previewUrl
-                : null,
-            remoteUrl:
-                (remoteUrl != null && remoteUrl.isNotEmpty) ? remoteUrl : null,
-            gradientColors: _palettes[i % _palettes.length],
-          ),
-        );
-      }
-      return parsed;
-    } catch (_) {
-      return const [];
-    } finally {
-      client?.close(force: true);
-    }
-  }
 
   static String _buildPreviewUrl(int index,
       {String? category, String? subTag}) {
@@ -374,97 +454,32 @@ class _ZapCutExploreCatalog {
 
 class _ExplorePosterArtwork extends StatelessWidget {
   final _ExploreClipItem item;
+  final VoidCallback? onRetry;
 
-  const _ExplorePosterArtwork({required this.item});
+  const _ExplorePosterArtwork({required this.item, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
     final previewUrl = item.previewUrl?.trim() ?? '';
+    if (previewUrl.isNotEmpty) {
+      return ExploreCatalogService.poster(
+        item.toMediaItem(),
+        onRetry ?? () {},
+      );
+    }
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                item.gradientColors.first,
-                item.gradientColors.last,
-                const Color(0xFF090B14),
-              ],
-            ),
-          ),
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            item.gradientColors.first,
+            item.gradientColors.last,
+            const Color(0xFF090B14),
+          ],
         ),
-        if (previewUrl.isNotEmpty)
-          Image.network(
-            previewUrl,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            loadingBuilder: (context, child, progress) {
-              if (progress == null) return child;
-              return const Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Color(0xFFFFC700),
-                  ),
-                ),
-              );
-            },
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-          ),
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.black.withValues(alpha: 0.10),
-                Colors.transparent,
-                Colors.black.withValues(alpha: 0.72),
-              ],
-            ),
-          ),
-        ),
-        Positioned(
-          top: 10,
-          right: 10,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.65),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: Colors.white24),
-            ),
-            child: Text(
-              item.category.toUpperCase(),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 9,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.8,
-              ),
-            ),
-          ),
-        ),
-        Center(
-          child: CircleAvatar(
-            radius: 22,
-            backgroundColor: Colors.black54,
-            child: Icon(
-              item.mediaType == 'photo'
-                  ? Icons.photo_rounded
-                  : Icons.play_arrow_rounded,
-              color: Colors.white,
-              size: 26,
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -624,7 +639,8 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
           Expanded(
             child: Center(
               child: _loading
-                  ? _ExplorePosterArtwork(item: item)
+                  ? _ExplorePosterArtwork(
+                      item: item, onRetry: () => setState(() {}))
                   : (_ctrl != null && _ctrl!.value.isInitialized)
                       ? AspectRatio(
                           aspectRatio: _ctrl!.value.aspectRatio > 0
@@ -634,7 +650,8 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
                         )
                       : (_mediaFile != null && _mediaFile!.existsSync())
                           ? Image.file(_mediaFile!, fit: BoxFit.contain)
-                          : _ExplorePosterArtwork(item: item),
+                          : _ExplorePosterArtwork(
+                              item: item, onRetry: () => setState(() {})),
             ),
           ),
           SafeArea(
@@ -836,7 +853,8 @@ class _ExploreVideoCardState extends State<_ExploreVideoCard> {
                       ),
                     )
                   else
-                    _ExplorePosterArtwork(item: item),
+                    _ExplorePosterArtwork(
+                        item: item, onRetry: () => setState(() {})),
                   Positioned(
                     top: 6,
                     left: 6,
@@ -4071,12 +4089,23 @@ class _ZapCutMediaTabsSheet extends StatefulWidget {
 }
 
 class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
+  static const List<List<Color>> _palettes = [
+    [Color(0xFFFFC700), Color(0xFFFF5E00)],
+    [Color(0xFFFF2E7E), Color(0xFFFF9E00)],
+    [Color(0xFF00E5FF), Color(0xFF7B2CBF)],
+    [Color(0xFF00FF87), Color(0xFF60EFFF)],
+    [Color(0xFFFF007F), Color(0xFFFFD600)],
+    [Color(0xFF38BDF8), Color(0xFF818CF8)],
+    [Color(0xFF22C55E), Color(0xFF0F172A)],
+    [Color(0xFFF43F5E), Color(0xFFFBBF24)],
+  ];
+
   late String _section;
   late String _mediaFilter;
   late String _selectedCategory;
   late String _selectedSubFilter;
   String _searchQuery = '';
-  List<_ExploreClipItem> _remoteItems = const [];
+  List<_ExploreClipItem> _mergedItems = _ZapCutExploreCatalog.items;
   final Set<String> _downloadedIds = {};
   final Map<String, File> _downloadedFiles = {};
   final Set<String> _selectedIds = {};
@@ -4091,13 +4120,42 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     _mediaFilter = widget.initialTab;
     _selectedCategory = widget.initialCategory;
     _selectedSubFilter = widget.initialSubFilter;
-    unawaited(_loadRemoteCatalog());
+    unawaited(_loadMergedCatalog());
   }
 
-  Future<void> _loadRemoteCatalog() async {
-    final items = await _ZapCutExploreCatalog.fetchRemoteItems();
-    if (!mounted || items.isEmpty) return;
-    setState(() => _remoteItems = items);
+  Future<void> _loadMergedCatalog() async {
+    final localMedia =
+        _ZapCutExploreCatalog.items.map((e) => e.toMediaItem()).toList();
+    final merged =
+        await ExploreCatalogService.loadMergedCatalog(localFallback: localMedia);
+    if (!mounted || merged.isEmpty) return;
+
+    final localById = {
+      for (final item in _ZapCutExploreCatalog.items) item.id: item,
+    };
+
+    final converted = List<_ExploreClipItem>.generate(merged.length, (i) {
+      final m = merged[i];
+      final existing = localById[m.id];
+      return _ExploreClipItem(
+        id: m.id,
+        title: m.title,
+        category: m.category,
+        subTag: m.subTag,
+        mediaType: m.mediaType,
+        durationLabel: m.durationLabel.isNotEmpty
+            ? m.durationLabel
+            : (m.mediaType == 'photo' ? 'PHOTO' : '0:05'),
+        previewUrl: m.previewUrl.isNotEmpty ? m.previewUrl : null,
+        remoteUrl: (m.remoteUrl != null && m.remoteUrl!.isNotEmpty)
+            ? m.remoteUrl
+            : null,
+        gradientColors:
+            existing?.gradientColors ?? _palettes[i % _palettes.length],
+      );
+    });
+
+    setState(() => _mergedItems = converted);
   }
 
   List<String> _subFiltersForCategory(String category) {
@@ -4296,12 +4354,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     const zapYellow = Color(0xFFFFC700);
     final subFilters = _subFiltersForCategory(_selectedCategory);
     final q = _searchQuery.trim().toLowerCase();
-    final remoteIds = _remoteItems.map((e) => e.id).toSet();
-    final combinedCatalog = <_ExploreClipItem>[
-      ..._remoteItems,
-      ..._ZapCutExploreCatalog.items.where((e) => !remoteIds.contains(e.id)),
-    ];
-    final exploreList = combinedCatalog.where((item) {
+    final exploreList = _mergedItems.where((item) {
       if (item.category != _selectedCategory) return false;
       if (subFilters.isNotEmpty &&
           _selectedSubFilter != 'All' &&
@@ -4533,7 +4586,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                         onPressed: _isApplyingSelection
                             ? null
                             : () => unawaited(
-                                _applySelectedTray(context, combinedCatalog)),
+                                _applySelectedTray(context, _mergedItems)),
                         child: const Text('Add Selected')),
                   ]),
                 ),
