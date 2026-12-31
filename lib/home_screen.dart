@@ -27,7 +27,6 @@ class _ExploreClipItem {
     required this.gradientColors,
   });
 }
-
 class _ZapCutExploreCatalog {
   static const String remoteCatalogUrl =
       'https://raw.githubusercontent.com/anujrawat06155-star/ZapCut/main/catalog.json';
