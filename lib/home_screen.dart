@@ -13,7 +13,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
@@ -62,19 +61,33 @@ class ExploreCatalogService {
   static Future<List<ExploreMediaItem>> fetchRemoteCatalog() async {
     final uri =
         Uri.parse('$catalogUrl?t=${DateTime.now().millisecondsSinceEpoch}');
-    final res = await http.get(uri).timeout(const Duration(seconds: 12));
-    if (res.statusCode != 200) {
-      throw Exception('Catalog HTTP ${res.statusCode}');
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final req = await client.getUrl(uri);
+      final res = await req.close().timeout(const Duration(seconds: 12));
+      if (res.statusCode != 200) {
+        throw Exception('Catalog HTTP ${res.statusCode}');
+      }
+      final body = await res.transform(utf8.decoder).join();
+      final decoded = jsonDecode(body);
+      if (decoded is! List) {
+        throw Exception('Invalid catalog.json format');
+      }
+      final List<ExploreMediaItem> parsed = [];
+      for (final raw in decoded) {
+        if (raw is Map) {
+          final map = raw.map((k, v) => MapEntry(k.toString(), v));
+          final item = ExploreMediaItem.fromJson(map);
+          if (item.id.isNotEmpty && item.previewUrl.isNotEmpty) {
+            parsed.add(item);
+          }
+        }
+      }
+      return parsed;
+    } finally {
+      client.close(force: true);
     }
-    final decoded = jsonDecode(res.body);
-    if (decoded is! List) {
-      throw Exception('Invalid catalog.json format');
-    }
-    return decoded
-        .whereType>()
-        .map(ExploreMediaItem.fromJson)
-        .where((item) => item.id.isNotEmpty && item.previewUrl.isNotEmpty)
-        .toList();
   }
 
   static List<ExploreMediaItem> mergeCatalog({
