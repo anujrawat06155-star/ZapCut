@@ -1,142 +1,92 @@
 [
   {
     "id": "clp_hindi_1",
-    "title": "Hindi Clip • Big Buck Bunny",
+    "title": "Hindi • Desi Office Twist #1",
     "category": "Clips",
     "subTag": "Hindi",
     "mediaType": "video",
-    "durationLabel": "0:10",
-    "previewUrl": "https://picsum.photos/seed/zc_clips_hindi_1/720/1080",
-    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+    "durationLabel": "0:05",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerBlazes.jpg",
+    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
   },
   {
     "id": "clp_bhojpuri_1",
-    "title": "Bhojpuri Clip • Elephant Dream",
+    "title": "Bhojpuri • Train Seat Drama #1",
     "category": "Clips",
     "subTag": "Bhojpuri",
     "mediaType": "video",
-    "durationLabel": "0:12",
-    "previewUrl": "https://picsum.photos/seed/zc_clips_bhoj_1/720/1080",
-    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4"
+    "durationLabel": "0:06",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerEscapes.jpg",
+    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4"
   },
   {
     "id": "clp_punjabi_1",
-    "title": "Punjabi Clip • Joyrides",
+    "title": "Punjabi • Cricket Gully Fail #1",
     "category": "Clips",
     "subTag": "Punjabi",
     "mediaType": "video",
-    "durationLabel": "0:08",
-    "previewUrl": "https://picsum.photos/seed/zc_clips_pun_1/720/1080",
-    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4"
-  },
-  {
-    "id": "clp_english_1",
-    "title": "English Clip • Sintel",
-    "category": "Clips",
-    "subTag": "English",
-    "mediaType": "video",
-    "durationLabel": "0:15",
-    "previewUrl": "https://picsum.photos/seed/zc_clips_eng_1/720/1080",
-    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"
+    "durationLabel": "0:05",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerFun.jpg",
+    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
   },
   {
     "id": "fst_diwali_1",
-    "title": "Diwali Special Frame",
+    "title": "Diwali Poster #1",
     "category": "Festival",
     "subTag": "Diwali",
     "mediaType": "photo",
     "durationLabel": "PHOTO",
-    "previewUrl": "https://picsum.photos/seed/zc_fest_diwali_1/720/1080",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerJoyrides.jpg",
     "remoteUrl": null
   },
   {
     "id": "fst_holi_1",
-    "title": "Holi Color Reel",
+    "title": "Holi Poster #1",
     "category": "Festival",
     "subTag": "Holi",
-    "mediaType": "video",
-    "durationLabel": "0:06",
-    "previewUrl": "https://picsum.photos/seed/zc_fest_holi_1/720/1080",
-    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
-  },
-  {
-    "id": "fst_garba_1",
-    "title": "Garba Night Poster",
-    "category": "Festival",
-    "subTag": "Garba",
     "mediaType": "photo",
     "durationLabel": "PHOTO",
-    "previewUrl": "https://picsum.photos/seed/zc_fest_garba_1/720/1080",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerMeltdowns.jpg",
     "remoteUrl": null
   },
   {
-    "id": "bg_neon_1",
-    "title": "Neon Background 1",
+    "id": "bg_1",
+    "title": "Design BG #1",
     "category": "Background",
     "subTag": "BG 1",
     "mediaType": "photo",
     "durationLabel": "PHOTO",
-    "previewUrl": "https://picsum.photos/seed/zc_bg_neon_1/720/1080",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/TearsOfSteel.jpg",
     "remoteUrl": null
   },
   {
-    "id": "bg_motion_2",
-    "title": "Motion Background 2",
-    "category": "Background",
-    "subTag": "BG 2",
-    "mediaType": "video",
-    "durationLabel": "0:08",
-    "previewUrl": "https://picsum.photos/seed/zc_bg_motion_2/720/1080",
-    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4"
-  },
-  {
-    "id": "soc_reels_1",
-    "title": "Reels Hook • Bullrun",
+    "id": "soc_1",
+    "title": "Desi Office Twist Hook #1",
     "category": "Social",
     "subTag": "Reels",
     "mediaType": "video",
-    "durationLabel": "0:09",
-    "previewUrl": "https://picsum.photos/seed/zc_soc_reels_1/720/1080",
-    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/WeAreGoingOnBullrun.mp4"
+    "durationLabel": "0:04",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg",
+    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"
   },
   {
-    "id": "soc_shorts_1",
-    "title": "Shorts Hook • Blazes",
-    "category": "Social",
-    "subTag": "Shorts",
-    "mediaType": "video",
-    "durationLabel": "0:07",
-    "previewUrl": "https://picsum.photos/seed/zc_soc_shorts_1/720/1080",
-    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
-  },
-  {
-    "id": "zc_lion_1",
-    "title": "Lion Clip • Tears of Steel",
+    "id": "zc_elephant_1",
+    "title": "Elephant Image #1",
     "category": "ZapCut",
-    "subTag": "Lion",
-    "mediaType": "video",
-    "durationLabel": "0:11",
-    "previewUrl": "https://picsum.photos/seed/zc_animal_lion_1/720/1080",
-    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
-  },
-  {
-    "id": "zc_dog_1",
-    "title": "Dog Photo Card",
-    "category": "ZapCut",
-    "subTag": "Dog",
+    "subTag": "Elephant",
     "mediaType": "photo",
     "durationLabel": "IMG",
-    "previewUrl": "https://picsum.photos/seed/zc_animal_dog_1/720/1080",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/WeAreGoingOnBullrun.jpg",
     "remoteUrl": null
   },
   {
-    "id": "pic_art_1",
-    "title": "Frame Art 1",
+    "id": "pic_frame_1",
+    "title": "Frame Art #1",
     "category": "Picture",
     "subTag": "Frame",
     "mediaType": "photo",
     "durationLabel": "PHOTO",
-    "previewUrl": "https://picsum.photos/seed/zc_pic_art_1/720/1080",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerBlazes.jpg",
     "remoteUrl": null
   }
 ]
