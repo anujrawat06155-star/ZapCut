@@ -79,7 +79,7 @@ class ExploreCatalogService {
         if (raw is Map) {
           final map = raw.map((k, v) => MapEntry(k.toString(), v));
           final item = ExploreMediaItem.fromJson(map);
-          if (item.id.isNotEmpty && item.previewUrl.isNotEmpty) {
+          if (item.id.isNotEmpty) {
             parsed.add(item);
           }
         }
@@ -96,16 +96,16 @@ class ExploreCatalogService {
   }) {
     if (remoteItems.isEmpty) return localFallback;
 
-    final remoteCategories =
-        remoteItems.map((e) => e.category.toLowerCase()).toSet();
-    final seenIds = remoteItems.map((e) => e.id).toSet();
+    final seenIds = <String>{};
+    final result = <ExploreMediaItem>[];
 
-    final filteredFallback = localFallback.where((item) {
-      final catMatch = remoteCategories.contains(item.category.toLowerCase());
-      return !catMatch && !seenIds.contains(item.id);
-    });
-
-    return [...remoteItems, ...filteredFallback];
+    for (final item in remoteItems) {
+      if (seenIds.add(item.id)) result.add(item);
+    }
+    for (final item in localFallback) {
+      if (seenIds.add(item.id)) result.add(item);
+    }
+    return result;
   }
 
   static Future<List<ExploreMediaItem>> loadMergedCatalog({
@@ -119,33 +119,81 @@ class ExploreCatalogService {
     }
   }
 
+  static Widget _fallbackPoster(ExploreMediaItem item, VoidCallback onRetry) {
+    final seed = item.id.hashCode.abs();
+    const palettes = [
+      [Color(0xFFFF512F), Color(0xFFDD2476)],
+      [Color(0xFF1FA2FF), Color(0xFF12D8FA)],
+      [Color(0xFF833AB4), Color(0xFFFD1D1D)],
+      [Color(0xFF11998E), Color(0xFF38EF7D)],
+      [Color(0xFFF7971E), Color(0xFFFFD200)],
+      [Color(0xFF373B44), Color(0xFF4286F4)],
+    ];
+    final colors = palettes[seed % palettes.length];
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ),
+      ),
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.subTag.isNotEmpty ? item.subTag : item.category,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          Text(
+            item.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomRight,
+            child: InkWell(
+              onTap: onRetry,
+              child: const Icon(Icons.refresh, color: Colors.white70, size: 16),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   static Widget poster(ExploreMediaItem item, VoidCallback onRetry) {
+    final url = item.previewUrl.trim();
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            item.previewUrl,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            loadingBuilder: (context, child, progress) {
-              if (progress == null) return child;
-              return Container(color: const Color(0xFF1F2430));
-            },
-            errorBuilder: (context, error, stackTrace) {
-              return Container(
-                color: const Color(0xFF241B1B),
-                alignment: Alignment.center,
-                child: TextButton.icon(
-                  onPressed: onRetry,
-                  icon: const Icon(Icons.refresh, size: 16, color: Colors.white),
-                  label: const Text('Retry',
-                      style: TextStyle(color: Colors.white)),
-                ),
-              );
-            },
-          ),
+          if (url.isNotEmpty)
+            Image.network(
+              url,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return _fallbackPoster(item, onRetry);
+              },
+              errorBuilder: (_, __, ___) => _fallbackPoster(item, onRetry),
+            )
+          else
+            _fallbackPoster(item, onRetry),
           if (item.mediaType == 'video')
             const Positioned(
               right: 8,
@@ -481,18 +529,9 @@ class _ExplorePosterArtwork extends StatelessWidget {
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            item.gradientColors.first,
-            item.gradientColors.last,
-            const Color(0xFF090B14),
-          ],
-        ),
-      ),
+    return ExploreCatalogService._fallbackPoster(
+      item.toMediaItem(),
+      onRetry ?? () {},
     );
   }
 }
@@ -4289,6 +4328,21 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
           'zapcut_fallback_clip.mp4',
         );
         if (await bundledClip.exists() && await bundledClip.length() > 1000) {
+          final seed = item.id.hashCode.abs();
+          final startSec = (seed % 12).toString();
+          final eqHue = (((seed % 120) - 60) * 0.5).toStringAsFixed(1);
+          final s = await FFmpegKit.execute(
+            '-y -ss $startSec -t 5 -i "${bundledClip.path}" '
+            '-vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black,hue=h=$eqHue,format=yuv420p" '
+            '-c:v libx264 -preset ultrafast -c:a aac "${outFile.path}"',
+          );
+          if (ReturnCode.isSuccess(await s.getReturnCode()) &&
+              outFile.existsSync() &&
+              await outFile.length() > 1000) {
+            _downloadedFiles[item.id] = outFile;
+            _downloadedIds.add(item.id);
+            return outFile;
+          }
           _downloadedFiles[item.id] = bundledClip;
           _downloadedIds.add(item.id);
           return bundledClip;
