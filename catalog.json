@@ -1,32 +1,22 @@
 [
   {
-    "id": "clp_hindi_1",
-    "title": "Hindi • Desi Office Twist #1",
+    "id": "real_clp_1",
+    "title": "Desi Comedy Clip #1",
     "category": "Clips",
     "subTag": "Hindi",
     "mediaType": "video",
-    "durationLabel": "0:05",
-    "previewUrl": "https://YOUR_HOST/images/hindi_1.jpg",
-    "remoteUrl": "https://YOUR_HOST/videos/hindi_1.mp4"
-  },
-  {
-    "id": "clp_bhojpuri_1",
-    "title": "Bhojpuri • Train Seat Drama #1",
-    "category": "Clips",
-    "subTag": "Bhojpuri",
-    "mediaType": "video",
     "durationLabel": "0:06",
-    "previewUrl": "https://YOUR_HOST/images/bhojpuri_1.jpg",
-    "remoteUrl": "https://YOUR_HOST/videos/bhojpuri_1.mp4"
+    "previewUrl": "https://YOUR_HOST/thumb_1.jpg",
+    "remoteUrl": "https://YOUR_HOST/clip_1.mp4"
   },
   {
-    "id": "fst_diwali_1",
+    "id": "real_pic_1",
     "title": "Diwali Poster #1",
     "category": "Festival",
     "subTag": "Diwali",
     "mediaType": "photo",
     "durationLabel": "PHOTO",
-    "previewUrl": "https://YOUR_HOST/images/diwali_1.jpg",
+    "previewUrl": "https://YOUR_HOST/poster_1.jpg",
     "remoteUrl": null
   }
 ]
