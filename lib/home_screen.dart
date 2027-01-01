@@ -189,13 +189,25 @@ class ExploreCatalogService {
           if (url.isNotEmpty)
             Image.network(
               url,
+              key: ValueKey('${item.id}_$url'),
               headers: _headers,
               cacheWidth: 540,
               fit: BoxFit.cover,
               gaplessPlayback: true,
               loadingBuilder: (context, child, progress) {
                 if (progress == null) return child;
-                return _fallbackPoster(item, onRetry);
+                return Container(
+                  color: const Color(0xFF1A1D26),
+                  alignment: Alignment.center,
+                  child: const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFFFFC700),
+                    ),
+                  ),
+                );
               },
               errorBuilder: (_, __, ___) => _fallbackPoster(item, onRetry),
             )
@@ -2412,6 +2424,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (isImage) {
       _instantFirstFrameCache[file.path] = file;
+      await _controller?.pause();
+      _loadedFilePath = null;
     } else {
       unawaited(_extractFirstFrameInstant(file));
       unawaited(_extractClipThumbnailsIfNeeded(file));
@@ -4274,7 +4288,54 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     return outFile;
   }
 
+  Future<File> _downloadPhotoOnly(_ExploreClipItem item) async {
+    final mediaKey = '${item.id}_${(item.previewUrl ?? '').hashCode}';
+    final cached = _downloadedFiles[mediaKey];
+    if (cached != null && cached.existsSync() && await cached.length() > 0) {
+      return cached;
+    }
+    setState(() => _downloadingId = item.id);
+    try {
+      if (item.previewUrl != null && item.previewUrl!.isNotEmpty) {
+        HttpClient? imgClient;
+        try {
+          final dir = await getTemporaryDirectory();
+          final imgFile = File('${dir.path}/zapcut_photo_${mediaKey}.jpg');
+          imgClient = HttpClient()
+            ..connectionTimeout = const Duration(seconds: 5);
+          final req = await imgClient.getUrl(Uri.parse(item.previewUrl!));
+          req.headers.set('User-Agent', 'ZapCut-Android/1.0');
+          final resp = await req.close().timeout(const Duration(seconds: 6));
+          if (resp.statusCode == 200) {
+            final bytes = await resp.fold<List<int>>(
+              [],
+              (acc, chunk) => acc..addAll(chunk),
+            );
+            if (bytes.length > 2000) {
+              await imgFile.writeAsBytes(bytes, flush: true);
+              _downloadedFiles[mediaKey] = imgFile;
+              _downloadedIds.add(item.id);
+              return imgFile;
+            }
+          }
+        } catch (_) {
+        } finally {
+          imgClient?.close(force: true);
+        }
+      }
+      final posterFile = await _renderPosterImageFile(item);
+      _downloadedFiles[mediaKey] = posterFile;
+      _downloadedIds.add(item.id);
+      return posterFile;
+    } finally {
+      if (mounted) setState(() => _downloadingId = null);
+    }
+  }
+
   Future<File> _downloadOrCreateEditableMedia(_ExploreClipItem item) async {
+    if (item.mediaType == 'photo') {
+      return _downloadPhotoOnly(item);
+    }
     final mediaKey =
         '${item.id}_${(item.remoteUrl ?? item.previewUrl ?? '').hashCode}';
     final cached = _downloadedFiles[mediaKey];
@@ -4283,40 +4344,6 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
     }
     setState(() => _downloadingId = item.id);
     try {
-      if (item.mediaType == 'photo') {
-        if (item.previewUrl != null && item.previewUrl!.isNotEmpty) {
-          HttpClient? imgClient;
-          try {
-            final dir = await getTemporaryDirectory();
-            final imgFile = File('${dir.path}/zapcut_photo_${mediaKey}.jpg');
-            imgClient = HttpClient()
-              ..connectionTimeout = const Duration(seconds: 5);
-            final req = await imgClient.getUrl(Uri.parse(item.previewUrl!));
-            req.headers.set('User-Agent', 'ZapCut-Android/1.0');
-            final resp = await req.close().timeout(const Duration(seconds: 6));
-            if (resp.statusCode == 200) {
-              final bytes = await resp.fold<List<int>>(
-                [],
-                (acc, chunk) => acc..addAll(chunk),
-              );
-              if (bytes.length > 2000) {
-                await imgFile.writeAsBytes(bytes, flush: true);
-                _downloadedFiles[mediaKey] = imgFile;
-                _downloadedIds.add(item.id);
-                return imgFile;
-              }
-            }
-          } catch (_) {
-          } finally {
-            imgClient?.close(force: true);
-          }
-        }
-        final posterFile = await _renderPosterImageFile(item);
-        _downloadedFiles[mediaKey] = posterFile;
-        _downloadedIds.add(item.id);
-        return posterFile;
-      }
-
       final dir = await getTemporaryDirectory();
       final outFile = File('${dir.path}/zapcut_exp_${mediaKey}.mp4');
 
@@ -4396,13 +4423,15 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
       {bool photoEditorOnly = false}) async {
     if (_downloadingId != null || _isApplyingSelection) return;
     setState(() => _activePreviewId = null);
-    final file = await _downloadOrCreateEditableMedia(item);
+    final isPhotoItem = item.mediaType == 'photo';
+    final file = isPhotoItem
+        ? await _downloadPhotoOnly(item)
+        : await _downloadOrCreateEditableMedia(item);
     if (!context.mounted) return;
     Navigator.pop(context);
-    final isVideoFile = file.path.toLowerCase().endsWith('.mp4');
-    if (item.mediaType == 'photo' && photoEditorOnly) {
+    if (isPhotoItem && photoEditorOnly) {
       await widget.onOpenPhotoEditor(file);
-    } else if (item.mediaType == 'photo' && !isVideoFile) {
+    } else if (isPhotoItem) {
       await widget.onAddPhotoToTimeline(file);
     } else {
       await widget.onAddVideoToTimeline(file);
@@ -4421,10 +4450,11 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
           catalog.where((item) => _selectedIds.contains(item.id)).toList();
       final files = <({File file, bool isPhoto})>[];
       for (final item in chosen) {
-        final f = await _downloadOrCreateEditableMedia(item);
-        final isPhoto =
-            item.mediaType == 'photo' && !f.path.toLowerCase().endsWith('.mp4');
-        files.add((file: f, isPhoto: isPhoto));
+        final isPhotoItem = item.mediaType == 'photo';
+        final f = isPhotoItem
+            ? await _downloadPhotoOnly(item)
+            : await _downloadOrCreateEditableMedia(item);
+        files.add((file: f, isPhoto: isPhotoItem));
       }
       if (!context.mounted) return;
       Navigator.pop(context);
@@ -4614,8 +4644,9 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                   itemCount: exploreList.length,
                   itemBuilder: (ctx, i) {
                     final item = exploreList[i];
-                    final cacheKey =
-                        '${item.id}_${(item.remoteUrl ?? item.previewUrl ?? '').hashCode}';
+                    final cacheKey = item.mediaType == 'photo'
+                        ? '${item.id}_${(item.previewUrl ?? '').hashCode}'
+                        : '${item.id}_${(item.remoteUrl ?? item.previewUrl ?? '').hashCode}';
                     return _ExploreVideoCard(
                       item: item,
                       isSelected: _selectedIds.contains(item.id),
