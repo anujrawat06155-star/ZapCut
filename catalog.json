@@ -30,6 +30,16 @@
     "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
   },
   {
+    "id": "clp_english_1",
+    "title": "English • Street Twist #1",
+    "category": "Clips",
+    "subTag": "English",
+    "mediaType": "video",
+    "durationLabel": "0:06",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerJoyrides.jpg",
+    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4"
+  },
+  {
     "id": "fst_diwali_1",
     "title": "Diwali Poster #1",
     "category": "Festival",
@@ -56,8 +66,18 @@
     "subTag": "BG 1",
     "mediaType": "photo",
     "durationLabel": "PHOTO",
-    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/TearsOfSteel.jpg",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerEscapes.jpg",
     "remoteUrl": null
+  },
+  {
+    "id": "bg_2",
+    "title": "Design BG #2",
+    "category": "Background",
+    "subTag": "BG 2",
+    "mediaType": "video",
+    "durationLabel": "0:05",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerMeltdowns.jpg",
+    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4"
   },
   {
     "id": "soc_1",
@@ -66,8 +86,18 @@
     "subTag": "Reels",
     "mediaType": "video",
     "durationLabel": "0:04",
-    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/Sintel.jpg",
-    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerFun.jpg",
+    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4"
+  },
+  {
+    "id": "soc_2",
+    "title": "Joyride Shorts #2",
+    "category": "Social",
+    "subTag": "Shorts",
+    "mediaType": "video",
+    "durationLabel": "0:06",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerJoyrides.jpg",
+    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4"
   },
   {
     "id": "zc_elephant_1",
@@ -76,8 +106,18 @@
     "subTag": "Elephant",
     "mediaType": "photo",
     "durationLabel": "IMG",
-    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/WeAreGoingOnBullrun.jpg",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerBlazes.jpg",
     "remoteUrl": null
+  },
+  {
+    "id": "zc_lion_1",
+    "title": "Lion Clip #1",
+    "category": "ZapCut",
+    "subTag": "Lion",
+    "mediaType": "video",
+    "durationLabel": "0:05",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerEscapes.jpg",
+    "remoteUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4"
   },
   {
     "id": "pic_frame_1",
@@ -87,6 +127,16 @@
     "mediaType": "photo",
     "durationLabel": "PHOTO",
     "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerBlazes.jpg",
+    "remoteUrl": null
+  },
+  {
+    "id": "pic_frame_2",
+    "title": "Frame Art #2",
+    "category": "Picture",
+    "subTag": "Frame",
+    "mediaType": "photo",
+    "durationLabel": "PHOTO",
+    "previewUrl": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/images/ForBiggerFun.jpg",
     "remoteUrl": null
   }
 ]
