@@ -58,6 +58,10 @@ class ExploreCatalogService {
   static const String catalogUrl =
       'https://raw.githubusercontent.com/anujrawat06155-star/ZapCut/main/catalog.json';
 
+  static const Map<String, String> _headers = {
+    'User-Agent': 'ZapCut-Android/1.0',
+  };
+
   static Future<List<ExploreMediaItem>> fetchRemoteCatalog() async {
     final uri =
         Uri.parse('$catalogUrl?t=${DateTime.now().millisecondsSinceEpoch}');
@@ -65,6 +69,7 @@ class ExploreCatalogService {
       ..connectionTimeout = const Duration(seconds: 10);
     try {
       final req = await client.getUrl(uri);
+      _headers.forEach(req.headers.set);
       final res = await req.close().timeout(const Duration(seconds: 12));
       if (res.statusCode != 200) {
         throw Exception('Catalog HTTP ${res.statusCode}');
@@ -184,6 +189,8 @@ class ExploreCatalogService {
           if (url.isNotEmpty)
             Image.network(
               url,
+              headers: _headers,
+              cacheWidth: 540,
               fit: BoxFit.cover,
               gaplessPlayback: true,
               loadingBuilder: (context, child, progress) {
@@ -694,11 +701,14 @@ class _ClipPreviewModalState extends State<_ClipPreviewModal> {
                   ? _ExplorePosterArtwork(
                       item: item, onRetry: () => setState(() {}))
                   : (_ctrl != null && _ctrl!.value.isInitialized)
-                      ? AspectRatio(
-                          aspectRatio: _ctrl!.value.aspectRatio > 0
-                              ? _ctrl!.value.aspectRatio
-                              : 16 / 9,
-                          child: VideoPlayer(_ctrl!),
+                      ? KeyedSubtree(
+                          key: ValueKey('${item.id}_${item.remoteUrl}'),
+                          child: AspectRatio(
+                            aspectRatio: _ctrl!.value.aspectRatio > 0
+                                ? _ctrl!.value.aspectRatio
+                                : 16 / 9,
+                            child: VideoPlayer(_ctrl!),
+                          ),
                         )
                       : (_mediaFile != null && _mediaFile!.existsSync())
                           ? Image.file(_mediaFile!, fit: BoxFit.contain)
@@ -809,6 +819,14 @@ class _ExploreVideoCardState extends State<_ExploreVideoCard> {
   @override
   void didUpdateWidget(covariant _ExploreVideoCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.item.id != oldWidget.item.id ||
+        widget.item.remoteUrl != oldWidget.item.remoteUrl) {
+      unawaited(_stopMiniPreview());
+      if (widget.isPreviewActive) {
+        unawaited(_startMiniPreview());
+      }
+      return;
+    }
     if (widget.isPreviewActive && !oldWidget.isPreviewActive) {
       unawaited(_startMiniPreview());
     } else if (!widget.isPreviewActive && oldWidget.isPreviewActive) {
@@ -892,16 +910,19 @@ class _ExploreVideoCardState extends State<_ExploreVideoCard> {
                 fit: StackFit.expand,
                 children: [
                   if (showLiveVideo)
-                    FittedBox(
-                      fit: BoxFit.cover,
-                      child: SizedBox(
-                        width: _miniCtrl!.value.size.width > 0
-                            ? _miniCtrl!.value.size.width
-                            : 720,
-                        height: _miniCtrl!.value.size.height > 0
-                            ? _miniCtrl!.value.size.height
-                            : 1280,
-                        child: VideoPlayer(_miniCtrl!),
+                    KeyedSubtree(
+                      key: ValueKey('${item.id}_${item.remoteUrl}'),
+                      child: FittedBox(
+                        fit: BoxFit.cover,
+                        child: SizedBox(
+                          width: _miniCtrl!.value.size.width > 0
+                              ? _miniCtrl!.value.size.width
+                              : 720,
+                          height: _miniCtrl!.value.size.height > 0
+                              ? _miniCtrl!.value.size.height
+                              : 1280,
+                          child: VideoPlayer(_miniCtrl!),
+                        ),
                       ),
                     )
                   else
@@ -4254,7 +4275,9 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
   }
 
   Future<File> _downloadOrCreateEditableMedia(_ExploreClipItem item) async {
-    final cached = _downloadedFiles[item.id];
+    final mediaKey =
+        '${item.id}_${(item.remoteUrl ?? item.previewUrl ?? '').hashCode}';
+    final cached = _downloadedFiles[mediaKey];
     if (cached != null && cached.existsSync() && await cached.length() > 0) {
       return cached;
     }
@@ -4265,10 +4288,11 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
           HttpClient? imgClient;
           try {
             final dir = await getTemporaryDirectory();
-            final imgFile = File('${dir.path}/zapcut_photo_${item.id}.jpg');
+            final imgFile = File('${dir.path}/zapcut_photo_${mediaKey}.jpg');
             imgClient = HttpClient()
               ..connectionTimeout = const Duration(seconds: 5);
             final req = await imgClient.getUrl(Uri.parse(item.previewUrl!));
+            req.headers.set('User-Agent', 'ZapCut-Android/1.0');
             final resp = await req.close().timeout(const Duration(seconds: 6));
             if (resp.statusCode == 200) {
               final bytes = await resp.fold<List<int>>(
@@ -4277,7 +4301,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
               );
               if (bytes.length > 2000) {
                 await imgFile.writeAsBytes(bytes, flush: true);
-                _downloadedFiles[item.id] = imgFile;
+                _downloadedFiles[mediaKey] = imgFile;
                 _downloadedIds.add(item.id);
                 return imgFile;
               }
@@ -4288,13 +4312,13 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
           }
         }
         final posterFile = await _renderPosterImageFile(item);
-        _downloadedFiles[item.id] = posterFile;
+        _downloadedFiles[mediaKey] = posterFile;
         _downloadedIds.add(item.id);
         return posterFile;
       }
 
       final dir = await getTemporaryDirectory();
-      final outFile = File('${dir.path}/zapcut_exp_${item.id}.mp4');
+      final outFile = File('${dir.path}/zapcut_exp_${mediaKey}.mp4');
 
       if (item.remoteUrl != null && item.remoteUrl!.isNotEmpty) {
         HttpClient? vidClient;
@@ -4311,7 +4335,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
             );
             if (bytes.length > 50000) {
               await outFile.writeAsBytes(bytes, flush: true);
-              _downloadedFiles[item.id] = outFile;
+              _downloadedFiles[mediaKey] = outFile;
               _downloadedIds.add(item.id);
               return outFile;
             }
@@ -4339,11 +4363,11 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
           if (ReturnCode.isSuccess(await s.getReturnCode()) &&
               outFile.existsSync() &&
               await outFile.length() > 1000) {
-            _downloadedFiles[item.id] = outFile;
+            _downloadedFiles[mediaKey] = outFile;
             _downloadedIds.add(item.id);
             return outFile;
           }
-          _downloadedFiles[item.id] = bundledClip;
+          _downloadedFiles[mediaKey] = bundledClip;
           _downloadedIds.add(item.id);
           return bundledClip;
         }
@@ -4358,7 +4382,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
       if (ReturnCode.isSuccess(await s.getReturnCode()) &&
           outFile.existsSync() &&
           await outFile.length() > 1000) {
-        _downloadedFiles[item.id] = outFile;
+        _downloadedFiles[mediaKey] = outFile;
         _downloadedIds.add(item.id);
         return outFile;
       }
@@ -4590,13 +4614,15 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                   itemCount: exploreList.length,
                   itemBuilder: (ctx, i) {
                     final item = exploreList[i];
+                    final cacheKey =
+                        '${item.id}_${(item.remoteUrl ?? item.previewUrl ?? '').hashCode}';
                     return _ExploreVideoCard(
                       item: item,
                       isSelected: _selectedIds.contains(item.id),
                       isDownloaded: _downloadedIds.contains(item.id),
                       isBusy: _downloadingId == item.id,
                       isPreviewActive: _activePreviewId == item.id,
-                      cachedFile: _downloadedFiles[item.id],
+                      cachedFile: _downloadedFiles[cacheKey],
                       onRequestPreview: () => setState(() => _activePreviewId =
                           _activePreviewId == item.id ? null : item.id),
                       onOpenPreviewModal: () {
@@ -4606,7 +4632,7 @@ class _ZapCutMediaTabsSheetState extends State<_ZapCutMediaTabsSheet> {
                             MaterialPageRoute<void>(
                                 builder: (_) => _ClipPreviewModal(
                                       item: item,
-                                      initialFile: _downloadedFiles[item.id],
+                                      initialFile: _downloadedFiles[cacheKey],
                                       ensureFile: _downloadOrCreateEditableMedia,
                                       onAddToTimeline: () => unawaited(
                                           _openSingleItem(context, item)),
